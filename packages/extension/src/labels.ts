@@ -18,7 +18,7 @@ const catalog = {
     "selectTitle": "Select your project",
     "selectHint": "Choose a local workspace folder explicitly. Nothing connects to a service.",
     "readyTitle": "Project selected",
-    "readyHint": "Import one local OpenAPI contract. No HTTP request will be sent.",
+    "readyHint": "Import a local OpenAPI contract or declare a manual operation. No HTTP request will be sent.",
     "privacy": "Local-first",
     "privacyHint": "No network traffic, telemetry, or credentials. Contract execution is not available.",
     "scope": "Development preview",
@@ -54,7 +54,18 @@ const catalog = {
     "securityAnonymous": "Anonymous alternative",
     "securityIncomplete": "Incomplete security inventory; review diagnostics.",
     "securityAlternative": "Alternative",
-    "securityScopes": "Scopes or roles"
+    "securityScopes": "Scopes or roles",
+    "addManual": "Add manual operation",
+    "manualTitle": "Manual inventory",
+    "manualHint": "Manual declarations are not verified API behavior. This session is not saved.",
+    "manual": "Manual",
+    "manualSource": "Session (not saved)",
+    "manualMethod": "Select an HTTP method",
+    "manualPath": "Declare an operation path",
+    "manualPathHint": "Use a relative path template such as /orders/{id}; do not enter credentials or real identifiers.",
+    "replaceInventoryWarning": "Replace the current inventory? Unsaved manual declarations or the imported snapshot will be discarded.",
+    "confirmReplace": "Replace inventory",
+    "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
     "lang": "es",
@@ -75,7 +86,7 @@ const catalog = {
     "selectTitle": "Seleccioná tu proyecto",
     "selectHint": "Elegí explícitamente una carpeta local. No se establece ninguna conexión con servicios.",
     "readyTitle": "Proyecto seleccionado",
-    "readyHint": "Importá un contrato OpenAPI local. No se enviará ninguna solicitud HTTP.",
+    "readyHint": "Importá un contrato OpenAPI local o declará una operación manual. No se enviará ninguna solicitud HTTP.",
     "privacy": "Local-first",
     "privacyHint": "Sin tráfico de red, telemetría ni credenciales. La ejecución de contratos no está disponible.",
     "scope": "Versión de desarrollo",
@@ -111,7 +122,18 @@ const catalog = {
     "securityAnonymous": "Alternativa anónima",
     "securityIncomplete": "Inventario de seguridad incompleto; revisá los diagnósticos.",
     "securityAlternative": "Alternativa",
-    "securityScopes": "Permisos o roles"
+    "securityScopes": "Permisos o roles",
+    "addManual": "Agregar operación manual",
+    "manualTitle": "Inventario manual",
+    "manualHint": "Las declaraciones manuales no son comportamiento verificado. Esta sesión no se guarda.",
+    "manual": "Manual",
+    "manualSource": "Sesión (sin guardar)",
+    "manualMethod": "Seleccioná un método HTTP",
+    "manualPath": "Declará una ruta de operación",
+    "manualPathHint": "Usá una plantilla como /orders/{id}; no ingreses credenciales ni identificadores reales.",
+    "replaceInventoryWarning": "¿Reemplazar el inventario actual? Se descartarán las declaraciones manuales sin guardar o el inventario importado.",
+    "confirmReplace": "Reemplazar inventario",
+    "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
     "lang": "pt-BR",
@@ -132,7 +154,7 @@ const catalog = {
     "selectTitle": "Selecione seu projeto",
     "selectHint": "Escolha explicitamente uma pasta local. Nenhuma conexão com serviços será estabelecida.",
     "readyTitle": "Projeto selecionado",
-    "readyHint": "Importe um contrato OpenAPI local. Nenhuma solicitação HTTP será enviada.",
+    "readyHint": "Importe um contrato OpenAPI local ou declare uma operação manual. Nenhuma solicitação HTTP será enviada.",
     "privacy": "Local-first",
     "privacyHint": "Sem tráfego de rede, telemetria ou credenciais. A execução de contratos não está disponível.",
     "scope": "Versão de desenvolvimento",
@@ -168,7 +190,18 @@ const catalog = {
     "securityAnonymous": "Alternativa anônima",
     "securityIncomplete": "Inventário de segurança incompleto; revise os diagnósticos.",
     "securityAlternative": "Alternativa",
-    "securityScopes": "Escopos ou funções"
+    "securityScopes": "Escopos ou funções",
+    "addManual": "Adicionar operação manual",
+    "manualTitle": "Inventário manual",
+    "manualHint": "Declarações manuais não são comportamento verificado. Esta sessão não é salva.",
+    "manual": "Manual",
+    "manualSource": "Sessão (não salva)",
+    "manualMethod": "Selecione um método HTTP",
+    "manualPath": "Declare um caminho de operação",
+    "manualPathHint": "Use um modelo como /orders/{id}; não informe credenciais nem identificadores reais.",
+    "replaceInventoryWarning": "Substituir o inventário atual? As declarações manuais não salvas ou o inventário importado serão descartados.",
+    "confirmReplace": "Substituir inventário",
+    "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
 
