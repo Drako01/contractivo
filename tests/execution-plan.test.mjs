@@ -109,8 +109,8 @@ test('explicit body expectation changes the plan hash, is visible, and invalidat
   for (const locale of ['en', 'es-AR', 'pt-BR']) {
     const labels = labelsFor(locale);
     const state = { trusted: true, hasWorkspace: true, project: 'fixture', inventory, environment, preview: explicit, plan };
-    assert.ok(renderPanel('a'.repeat(32), labels, state).includes(labels.bodyPresent));
-    assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.bodyConfigure));
+    assert.ok(renderPanel('a'.repeat(32), labels, state).includes(labels.manualBodyPresent));
+    assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.manualBodyConfigure));
   }
   assert.equal(panelAction({ action: 'configure-body' }), 'configure-body');
   assert.equal(panelAction({ action: 'configure-body', expectation: 'absent' }), undefined);

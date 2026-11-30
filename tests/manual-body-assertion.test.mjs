@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createServer } from 'node:http';
-import { assertBody } from '../packages/core/src/body-assertion.ts';
+import { assertBody } from '../packages/core/src/manual-body-assertion.ts';
 import { manualInventory } from '../packages/adapters/src/manual-inventory.ts';
 import { localEnvironment } from '../packages/core/src/environment.ts';
 import { staticRequestPreview } from '../packages/core/src/request-preview.ts';
@@ -40,7 +40,7 @@ test('explicit body assertion executes on real local responses without retaining
     const preview = { ...staticRequestPreview(inventory.operations[0], environment), bodyExpectation: expectation };
     const plan = createExecutionPlan('b'.repeat(32), inventory, environment, preview, Date.now());
     const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
-    assert.equal(result.body.verdict, verdict);
+    assert.equal(result.manualBody.verdict, verdict);
     assert.equal(result.assertion.verdict, 'SKIP');
     assert.ok(!JSON.stringify(result).includes('private-body-canary'));
     for (const locale of ['en', 'es-AR', 'pt-BR']) {
@@ -48,9 +48,9 @@ test('explicit body assertion executes on real local responses without retaining
       const state = { trusted: true, hasWorkspace: true, project: 'fixture', inventory, environment, preview,
         observation: { hash: plan.sha256, ...result } };
       const html = renderPanel('a'.repeat(32), labels, state);
-      assert.ok(html.includes(labels.bodyScope));
+      assert.ok(html.includes(labels.manualBodyScope));
       assert.ok(!html.includes('private-body-canary'));
-      assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.bodyScope));
+      assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.manualBodyScope));
     }
   }
 });

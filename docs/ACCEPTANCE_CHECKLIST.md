@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #31 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #32 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
-| RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas declaradas OpenAPI y expectativa manual de presencia/ausencia de bytes del cuerpo | Fixture status/header/media/body | M2 |
+| RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
@@ -218,5 +218,10 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 ## M2 — noveno incremento
 
-- PR #31: SHA `2236f4db7bd73e7d1ca826ee23af5a702e681d0c`, Quality PASS (frozen install, typecheck, tests, build y Extension Host smoke) ([Quality](https://github.com/Drako01/contractivo/actions/runs/46507703611)); squash merge `d94c52b09541c29c2c802653d8dfc8cb4c706a3c`.
-- RF-07/RF-09/RF-26/RF-33/RF-39/RNF-03/RNF-07: expectativa manual opcional de cuerpo presente/ausente, seleccionada nativamente, ligada al hash exacto, visible en preview/plan y consentimiento, cambio invalida autorización. Aserción independiente del status y sin retención de bytes; HEAD/204/304 y redirecciones no prueban ausencia en red. Tests unitarios, integración loopback y localización NOT RUN/PENDING para SHA nuevo. Sin validación de contenido/schema, otros operadores HTTP ni aceptación visual/manual completa.
+- PR #31: SHA `2236f4db7bd73e7d1ca826ee23af5a702e681d0c`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46507703611)); squash merge `d94c52b09541c29c2c802653d8dfc8cb4c706a3c`.
+- RF-09/RF-26/RF-33/RF-39: cobertura de bytes de cuerpo entregados, ausencia de representación declarada y 205, sin inferir obligatoriedad de una representación ni validar framing de HEAD/204/304; resultados independientes, fixture real, privacidad y render EN/ES/PT-BR. Tests NOT RUN/PENDING en nuevo SHA. Aserciones manuales, schema/datos, validación de framing y aceptación E2E pendientes.
+
+## M2 — décimo incremento
+
+- PR #32: SHA `f56eac5d04754be46f516f11da611b7aa99bd185`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46508094153)); squash merge `b9ddeba7830c34965487d1b102b740a8b32b11d1`.
+- RF-07/RF-09/RF-26/RF-33/RF-39/RNF-03/RNF-07: expectativa manual opcional de cuerpo presente/ausente, seleccionada nativamente, ligada al hash exacto, visible en preview/plan y consentimiento, cambio invalida autorización. Aserción independiente de cobertura declarada de PR #32 y sin retención de bytes; HEAD/204/304 y redirecciones no prueban ausencia en red. Tests unitarios, integración loopback y localización NOT RUN/PENDING para SHA nuevo. Sin validación de contenido/schema, otros operadores HTTP ni aceptación visual/manual completa.

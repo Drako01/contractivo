@@ -159,3 +159,40 @@ test('real fixture checks required header names by matched status, with localize
     }
   }
 });
+
+import { assertDeclaredBody } from '../packages/core/src/body-assertion.ts';
+
+test('body coverage distinguishes absence, undeclared bytes, optional content and unobserved payloads', () => {
+  const check = (bytes, declared, code = 200, method = 'GET') => {
+    const observation = { outcome: 'observed', status: code, bytes };
+    return assertDeclaredBody(assertDeclaredStatus(observation, [String(code)], true), observation, method, declared);
+  };
+  assert.deepEqual(check(0, false), { verdict: 'PASS', reason: 'empty' });
+  assert.deepEqual(check(3, false), { verdict: 'FAIL', reason: 'undeclaredBody' });
+  assert.equal(check(3, true).verdict, 'PASS');
+  assert.equal(check(0, true).verdict, 'INCONCLUSIVE');
+  assert.equal(check(0, false, 204).verdict, 'SKIP');
+  assert.equal(check(0, true, 200, 'HEAD').verdict, 'SKIP');
+  assert.equal(check(3, true, 205).verdict, 'FAIL');
+  const redirect = { outcome: 'redirect', status: 302, bytes: 0 };
+  assert.equal(assertDeclaredBody(assertDeclaredStatus(redirect, ['302'], true), redirect, 'GET', false).verdict, 'INCONCLUSIVE');
+  const cancelled = { outcome: 'cancelled' };
+  assert.equal(assertDeclaredBody(assertDeclaredStatus(cancelled, ['200'], true), cancelled, 'GET', false).verdict, 'CANCELLED');
+});
+
+test('real body coverage reports undeclared bytes without retaining payload and renders in all locales', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  const context = setup(fixture.origin, { 200: { description: 'no declared content' } });
+  const result = await executeDeclaredAssertions(context.inventory, context.plan, new AbortController().signal);
+  assert.equal(result.body.verdict, 'FAIL');
+  assert.ok(!JSON.stringify(result).includes('fixture-only'));
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const state = { trusted: true, hasWorkspace: true, project: 'fixture', ...context,
+      observation: { hash: context.plan.sha256, ...result } };
+    const html = renderPanel('a'.repeat(32), labels, state);
+    assert.ok(html.includes(labels.bodyUndeclared));
+    assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.bodyTitle));
+  }
+});
