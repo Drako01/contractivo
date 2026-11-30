@@ -20,7 +20,7 @@ Fuente de alcance: [PRODUCT_SCOPE](PRODUCT_SCOPE.md). Estado: M1 en implementaci
 
 ### M1: cimientos
 
-Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventario JSON 3.0/3.1 con procedencia, límites y referencias no resueltas explícitas. Segundo incremento: YAML local de documento único, sin alias ni tags personalizados, y TypeScript strict. Tercer incremento: resolución de cadenas JSON Pointer internas para Path Items, con diagnósticos de punteros, ciclos directos y referencias externas. Referencias entre archivos y expansión de schemas, lint/build, formateo validado y host quedan pendientes; no cerrar gates hasta validar.
+Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventario JSON 3.0/3.1 con procedencia, límites y referencias no resueltas explícitas. Segundo incremento: YAML local de documento único, sin alias ni tags personalizados, y TypeScript strict. Tercer incremento: resolución de cadenas JSON Pointer internas para Path Items, con diagnósticos de punteros, ciclos directos y referencias externas. Cuarto incremento: extensión compilable, lanzador Activity Bar, WebviewPanel central, selector local con trust y catálogo EN/ES/PT-BR. Referencias entre archivos, expansión de schemas, importación en UI, lint/formateo validado y prueba Extension Host real quedan pendientes; no cerrar gates hasta validar.
 - [ ] Bootstrap pnpm workspace, lockfile, tsconfig, build y lint/format/test.
 - [ ] Modelo de dominio, ID estable, veredictos, interfaces de puertos.
 - [ ] Importación local JSON/YAML con bounded parser y fuente.

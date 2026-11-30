@@ -1,0 +1,6 @@
+{
+  "extension.description": "Local-first API and business contract intelligence.",
+  "command.open": "Open Control Center",
+  "view.launcher": "Launcher",
+  "trust.description": "Contract access requires a trusted local workspace."
+}

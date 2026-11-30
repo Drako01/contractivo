@@ -1,0 +1,64 @@
+{
+  "name": "contractivo",
+  "displayName": "Contractivo",
+  "description": "%extension.description%",
+  "version": "0.1.0",
+  "publisher": "armotusitio",
+  "author": {
+    "name": "Alejandro Daniel Di Stefano",
+    "url": "https://armotusitio.com.ar"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Drako01/contractivo.git"
+  },
+  "engines": {
+    "vscode": "^1.99.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "assets/icon.png",
+  "main": "./dist/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onView:contractivo.launcher",
+    "onCommand:contractivo.openControlCenter"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "%trust.description%"
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "contractivo.openControlCenter",
+        "title": "%command.open%",
+        "category": "Contractivo"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "contractivo",
+          "title": "Contractivo",
+          "icon": "assets/activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "contractivo": [
+        {
+          "id": "contractivo.launcher",
+          "name": "%view.launcher%"
+        }
+      ]
+    }
+  }
+}

@@ -7,7 +7,7 @@
   <p><a href="docs/README_ES.md">Español</a> · <a href="docs/PRODUCT_SCOPE.md">Product scope</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="branding/README.md">Brand identity</a></p>
 </div>
 
-> **Project status: M1 development.** The initial local JSON/YAML OpenAPI inventory and domain model are implemented. Internal JSON Pointer chains for Path Items are supported; external references, schema expansion, the extension, CLI and integrations remain under development. There is no installable VSIX at this stage.
+> **Project status: M1 development.** The initial local JSON/YAML OpenAPI inventory and domain model are implemented. Internal JSON Pointer chains for Path Items are supported; external references, schema expansion, the full extension workflow, CLI and integrations remain under development. A central Control Center development shell is available for local workspace selection; there is no released VSIX at this stage.
 
 ## Why Contractivo?
 
@@ -71,7 +71,10 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
+pnpm build
 ```
+
+For local extension-host evaluation only, open `packages/extension` as a development extension after building. The initial Control Center supports project selection; contract import in the editor is not yet available. The Activity Bar single-click behavior and visual accessibility still require real host validation.
 
 These tests cover the initial inventory only; no extension installation or network execution is available yet. Follow the roadmap and open an [issue](https://github.com/Drako01/contractivo/issues) to discuss a use case or contribute a proposal. Target distribution: Visual Studio Marketplace and Open VSX, subject to release qualification.
 

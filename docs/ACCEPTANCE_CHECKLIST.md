@@ -4,7 +4,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
-| RF-01 Selector y aislamiento | Pendiente | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
+| RF-01 Selector y aislamiento | Parcial: selector local con trust | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: fragmentos internos y Path Items | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
@@ -29,14 +29,14 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar
 | RF-23 Compare | Pendiente | Comparables y cambios de expectativa | M5 |
 | RF-24 History | Pendiente | Retención, corrupción y proyecto aislado | M5 |
 | RF-25 Reports | Pendiente | Golden JSON, MD, JUnit sin secretos | M5 |
-| RF-26 Control Center | Pendiente | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
+| RF-26 Control Center | Parcial: panel central y launcher | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
 | RF-27 CLI | Pendiente | Paridad, validación y exit codes | M6 |
 | RF-28 CI gates | Pendiente | Strict y regression-only con unknown bloqueante | M6 |
 | RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
 | RF-30 Formatos | Pendiente | Import parcial sin scripts y pérdidas visibles | M6 |
 | RF-31 Generación | Pendiente | Seed, máximos y revisión | M4 |
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
-| RF-33 UX/i18n | Pendiente | EN ES PT-BR, teclado/zoom/contraste | M7 |
+| RF-33 UX/i18n | Parcial: catálogo del panel inicial | EN ES PT-BR, teclado/zoom/contraste | M7 |
 | RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
 | RF-35 Trazabilidad | Parcial: origen e ID | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
@@ -86,3 +86,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - Segundo incremento: 2026-11-30 UTC, SHA `51e39c7573f3ea938286f78886a03fb7ef8b6f10`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS, `pnpm test` 8 PASS, 0 FAIL ([Quality](https://github.com/Drako01/contractivo/actions/runs/46488538130)).
 - Tercer incremento: JSON Pointer interno y resolución de cadenas puras de Path Items. NOT RUN al preparar el commit. No se expanden grafos de schemas ni se abren archivos referenciados; ciclos directos se diagnostican, ciclos recursivos de schemas quedan pendientes.
+
+## M1 — cuarto incremento
+
+- Tercer incremento: 2026-11-30 UTC, SHA `d58dc98a1436f3bb9249f72b4108b6ab9d03b43f`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS y `pnpm test` 12 PASS, 0 FAIL ([Quality](https://github.com/Drako01/contractivo/actions/runs/46488992507)). Primer CI falló por clasificación de índice no numérico; corregido y validado.
+- Cuarto incremento: panel central, selector y trust, tres catálogos, compilación esbuild. NOT RUN al crear commit; el clic Activity Bar, lifecycle, temas y accesibilidad deben probarse en Extension Host real antes de cerrar RF-26.
