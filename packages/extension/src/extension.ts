@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
 import { availableRequestPreviews } from '../../adapters/src/request-preview.ts';
@@ -53,6 +54,10 @@ class ControlCenter implements vscode.Disposable {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
+        else if (action === 'approve-plan') await this.approvePlan(panel);
+        else if (action === 'revoke-plan' && this.selected && this.isCurrent(panel, this.selected)) {
+          this.sessions.revokeApproval();
+        }
         else if (action === 'build-plan' && this.selected && this.isCurrent(panel, this.selected)) {
           try { this.sessions.buildPlan(Date.now()); }
           catch { await vscode.window.showInformationMessage(labels.planUnavailable); }
@@ -76,7 +81,10 @@ class ControlCenter implements vscode.Disposable {
     });
     panel.onDidDispose(() => {
       receiver.dispose();
-      if (this.panel === panel) this.panel = undefined;
+      if (this.panel === panel) {
+        this.sessions.revokeApproval();
+        this.panel = undefined;
+      }
     });
     this.refresh();
   }
@@ -96,6 +104,45 @@ class ControlCenter implements vscode.Disposable {
       this.manualFailed = false;
     }
     this.sessions.select(uri);
+  }
+
+  private async approvePlan(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    const snapshot = this.inventory;
+    const plan = this.sessions.plan(Date.now());
+    if (!root || !snapshot || !plan || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
+      this.sessions.plan(Date.now()) === plan;
+    const choice = await vscode.window.showWarningMessage(labels.approvalWarning, {
+      modal: true,
+      detail: [
+        plan.request.method + ' ' + plan.request.url,
+        labels.planHash + ': ' + plan.sha256,
+        labels.planExpires + ': ' + new Date(plan.expiresAt).toISOString(),
+        labels.environmentBudget + ': ' + plan.request.requestCount,
+        labels.previewTimeout + ': ' + plan.request.requestTimeoutMs + ' ms',
+        labels.planRunTimeout + ': ' + plan.runTimeoutMs + ' ms',
+        labels.previewBytes + ': ' + plan.request.maxResponseBytes + ' B',
+      ].join('\n'),
+    }, labels.approvalConfirm);
+    if (choice !== labels.approvalConfirm || !current()) return;
+    if (snapshot.source.kind === 'openapi') {
+      const folder = localFolders().find((item) => item.uri.toString() === root);
+      if (!folder) return;
+      try {
+        const latest = await importWorkspaceContract(folder.uri.fsPath, join(folder.uri.fsPath, ...snapshot.source.path.split('/')));
+        if (!current()) return;
+        if (latest.source.sha256 !== snapshot.source.sha256) throw new Error('SOURCE_CHANGED');
+      } catch {
+        if (current()) {
+          this.sessions.preview = undefined;
+          await vscode.window.showInformationMessage(labels.approvalSourceChanged);
+        }
+        return;
+      }
+    }
+    if (current()) this.sessions.approve(plan, Date.now());
   }
 
   private async previewRequest(panel: vscode.WebviewPanel): Promise<void> {
@@ -260,6 +307,7 @@ class ControlCenter implements vscode.Disposable {
     this.operationPage = inventoryPage(this.inventory?.operations ?? [], this.operationPage).page;
     this.diagnosticPage = inventoryPage(this.inventory?.diagnostics ?? [], this.diagnosticPage).page;
     if (!this.panel) return;
+    const now = Date.now();
     this.panel.webview.html = renderPanel(randomBytes(16).toString('hex'), labelsFor(vscode.env.language), {
       trusted: vscode.workspace.isTrusted,
       hasWorkspace: folders.length > 0,
@@ -267,7 +315,8 @@ class ControlCenter implements vscode.Disposable {
       inventory: this.inventory,
       environment: this.sessions.environment,
       preview: this.sessions.preview,
-      plan: this.sessions.plan(Date.now()),
+      plan: this.sessions.plan(now),
+      approved: this.sessions.isApproved(now),
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,
