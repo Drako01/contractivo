@@ -10,12 +10,12 @@ export type PanelState = Readonly<{
   manualFailed?: boolean;
 }>;
 
-export function panelAction(value: unknown): 'select-project' | 'import-contract' | 'add-manual' | undefined {
+export function panelAction(value: unknown): 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const fields = Object.keys(value);
   if (fields.length !== 1 || fields[0] !== 'action') return undefined;
   const action = (value as Record<string, unknown>).action;
-  return action === 'select-project' || action === 'import-contract' || action === 'add-manual' ? action : undefined;
+  return action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ? action : undefined;
 }
 
 export function isProjectSelection(value: unknown): boolean {
@@ -75,7 +75,9 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
                 '</li>').join('') + '</ul>') + '</li>').join('') + '</ol>') + '</details>' : '';
       return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + contentSummary + securitySummary + '</li>';
     }).join('') + '</ul>' : '<p>' + e(labels.emptyOperations) + '</p>') +
-    (inventory.operations.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') + '</section>' +
+    (inventory.operations.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') +
+    (manual && inventory.operations.length ? '<button type="button" id="edit-manual" class="secondary">' + e(labels.editManual) + '</button> ' +
+      '<button type="button" id="remove-manual" class="secondary">' + e(labels.removeManual) + '</button>' : '') + '</section>' +
     '<section class="panel" aria-labelledby="diagnostics"><h2 id="diagnostics">' + e(labels.diagnostics) + ' (' + inventory.diagnostics.length + ')</h2>' +
     (inventory.diagnostics.length ? '<ul class="entries">' + inventory.diagnostics.slice(0, 100).map((diagnostic) => '<li><strong>' + e(diagnostic.code) + '</strong> <code>' + e(diagnostic.pointer) + '</code></li>').join('') + '</ul>' : '<p>' + e(labels.noDiagnostics) + '</p>') +
     (inventory.diagnostics.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') + '</section>';
@@ -88,5 +90,5 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
     details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));</script></body></html>';
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));</script></body></html>';
 }
