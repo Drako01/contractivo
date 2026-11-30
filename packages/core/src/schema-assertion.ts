@@ -3,6 +3,8 @@ import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
 import { compileNumericRule, matchesNumeric } from './numeric-schema.ts';
 import type { NumericRule } from './numeric-schema.ts';
+import { isSchemaFormat, matchesFormat, formatType } from './schema-format.ts';
+import type { SchemaFormat } from './schema-format.ts';
 
 const types = ['object', 'array', 'string', 'boolean', 'number', 'integer', 'null'] as const;
 type JsonType = (typeof types)[number];
@@ -21,6 +23,7 @@ type SupportedRule = Readonly<{
   itemCount?: Bounds;
   propertyCount?: Bounds;
   numeric?: NumericRule;
+  format?: SchemaFormat;
   enum?: readonly Scalar[];
   const?: Scalar;
   composition?: readonly Composition[];
@@ -97,7 +100,7 @@ export function compileRootSchema(
     }
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
       'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
-      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys, 'not', 'enum',
+      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys, 'not', 'enum', 'format',
       ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples', 'if', 'then', 'else', 'const'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
     const explicitType = Object.hasOwn(value, 'type');
@@ -150,6 +153,11 @@ export function compileRootSchema(
     if (dialect === '3.0' && ((explicitType && declared.includes('null')) || (value.nullable !== undefined && typeof value.nullable !== 'boolean'))) return undefined;
     const expected: JsonType[] = [...declared];
     if (dialect === '3.0' && value.nullable === true) expected.push('null');
+    let format: SchemaFormat | undefined;
+    if (Object.hasOwn(value, 'format')) {
+      if (!explicitType || !isSchemaFormat(value.format) || !expected.includes(formatType(value.format))) return undefined;
+      format = value.format;
+    }
     const properties: { name: string; rule: SupportedRule }[] = [];
     if (Object.hasOwn(value, 'properties')) {
       if (!expected.includes('object') || !record(value.properties) || Object.keys(value.properties).length > 64) return undefined;
@@ -191,6 +199,7 @@ export function compileRootSchema(
     if (!exactIntegerSource && (length || itemCount || propertyCount)) return undefined;
     return Object.freeze({ kind: 'type', types: Object.freeze(expected),
       ...(numeric ? { numeric } : {}),
+      ...(format ? { format } : {}),
       ...(enumeration ? { enum: enumeration } : {}),
       ...(constant !== undefined ? { const: constant } : {}),
       ...(compositions.length ? { composition: Object.freeze(compositions) } : {}),
@@ -221,6 +230,7 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
   if (rule.const !== undefined && (!spend(budget) || !matchesScalar(rule.const, shape))) return false;
   if (rule.enum && !rule.enum.some((value) => spend(budget) && matchesScalar(value, shape))) return false;
   if (budget.exhausted) return false;
+  if (rule.format && !matchesFormat(rule.format, shape)) return false;
   if (shape.kind === 'number' && rule.numeric && (!shape.decimal || !matchesNumeric(rule.numeric, shape.decimal))) return false;
   if (shape.kind === 'string' && !within(shape.length, rule.length)) return false;
   if (shape.kind === 'array' && !within(shape.items.length, rule.itemCount)) return false;
@@ -286,9 +296,10 @@ export function assertRootSchema(rule: SchemaRule, json: string | undefined): Sc
   const result = (verdict: Verdict, reason: SchemaAssertion['reason']): SchemaAssertion => Object.freeze({ verdict, reason });
   if (rule.kind === 'unsupported') return result('UNSUPPORTED', 'unsupported');
   if (json === undefined || json.length === 0) return result('INCONCLUSIVE', 'notObserved');
-  const numeric = requires(rule, (child) => Boolean(child.numeric || typeof child.const === 'number' ||
+  const numeric = requires(rule, (child) => Boolean(child.numeric || (child.format && formatType(child.format) === 'integer') || typeof child.const === 'number' ||
     child.enum?.some((value) => typeof value === 'number')));
-  const literals = requires(rule, (child) => child.const !== undefined || child.enum !== undefined);
+  const literals = requires(rule, (child) => child.const !== undefined || child.enum !== undefined ||
+    Boolean(child.format && formatType(child.format) === 'string'));
   const parsed = parseObservedShape(json, numeric, literals);
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
   const budget: MatchBudget = { remaining: 1_000_000, exhausted: false };
