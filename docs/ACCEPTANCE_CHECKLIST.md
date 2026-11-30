@@ -5,7 +5,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Pendiente | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
-| RF-02 OpenAPI | Parcial: inventario JSON | Importar 3.0/3.1 con dialecto y procedencia | M1 |
+| RF-02 OpenAPI | Parcial: inventario JSON/YAML | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: diagnóstico sin resolución | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
@@ -76,3 +76,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 ## M1 — primer incremento
 
 - Inventario JSON y modelo de operación: `node --experimental-strip-types --test tests/*.test.mjs`. Estado al crear el commit: NOT RUN; verificar evidencia del SHA en el PR. No se declara validación completa de OpenAPI, YAML, referencias ni ejecución.
+
+## M1 — segundo incremento
+
+- Evidencia del primer incremento: 2026-11-30 UTC, SHA `59a11a827f45694a4182e8218b46ad39c27c65f7`, Ubuntu / Node 22.16.0, frozen install y `pnpm test`: 5 PASS, 0 FAIL ([Quality](https://github.com/Drako01/contractivo/actions/runs/46488120067)). Inventario solamente.
+- Segundo incremento: YAML local y `pnpm typecheck`; NOT RUN al preparar el commit. Alias, tags y claves no string rechazados. No se afirma validación completa del esquema ni resolución de referencias.

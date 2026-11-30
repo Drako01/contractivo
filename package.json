@@ -8,6 +8,14 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write packages tests fixtures package.json tsconfig.json",
+    "format:check": "prettier --check packages tests fixtures package.json tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "prettier": "3.5.3",
+    "typescript": "5.8.3"
   }
 }

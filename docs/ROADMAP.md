@@ -20,7 +20,7 @@ Fuente de alcance: [PRODUCT_SCOPE](PRODUCT_SCOPE.md). Estado: M1 en implementaci
 
 ### M1: cimientos
 
-Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventario JSON 3.0/3.1 con procedencia, límites y referencias no resueltas explícitas. YAML, resolución, toolchain completo y host quedan pendientes; no cerrar gates hasta validar.
+Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventario JSON 3.0/3.1 con procedencia, límites y referencias no resueltas explícitas. Segundo incremento: YAML local de documento único, sin alias ni tags personalizados, y TypeScript strict. Resolución, lint/build, formateo validado y host quedan pendientes; no cerrar gates hasta validar.
 - [ ] Bootstrap pnpm workspace, lockfile, tsconfig, build y lint/format/test.
 - [ ] Modelo de dominio, ID estable, veredictos, interfaces de puertos.
 - [ ] Importación local JSON/YAML con bounded parser y fuente.

@@ -7,7 +7,7 @@
   <p><a href="docs/README_ES.md">Español</a> · <a href="docs/PRODUCT_SCOPE.md">Product scope</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="branding/README.md">Brand identity</a></p>
 </div>
 
-> **Project status: M1 development.** The initial local JSON OpenAPI inventory and domain model are implemented. YAML, reference resolution, the extension, CLI and integrations remain under development. There is no installable VSIX at this stage.
+> **Project status: M1 development.** The initial local JSON/YAML OpenAPI inventory and domain model are implemented. Reference resolution, the extension, CLI and integrations remain under development. There is no installable VSIX at this stage.
 
 ## Why Contractivo?
 
@@ -64,11 +64,12 @@ The project is not intended to replace Postman, Bruno, load-testing engines or a
 
 ## Development and availability
 
-The initial dependency-free inventory tests run on Node.js 22.16 or later:
+The local inventory tests and strict TypeScript check run on Node.js 22.16 or later:
 
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
+pnpm typecheck
 pnpm test
 ```
 
