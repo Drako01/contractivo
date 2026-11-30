@@ -1,0 +1,6 @@
+{
+  "extension.description": "Inteligência de contratos de API e negócios local-first.",
+  "command.open": "Abrir Central de Controle",
+  "view.launcher": "Inicializador",
+  "trust.description": "O acesso a contratos exige um espaço de trabalho local confiável."
+}
