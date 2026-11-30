@@ -22,3 +22,7 @@ Autor: Alejandro Daniel Di Stefano · [ArmoTuSitio.com.ar](https://armotusitio.c
 ## Experiencia de usuario
 
 Un clic en el icono de Contractivo de la Activity Bar abre o enfoca directamente el Control Center en el área central de desarrollo, nunca en la barra lateral. [Vivativo](https://github.com/Drako01/vivativo) es la referencia de diseño y UX/UI.
+
+### Ejecución local en desarrollo (M2)
+
+El Control Center admite una solicitud literal GET/HEAD a una API loopback descartable y autorizada, con plan SHA-256, consentimiento de un solo uso, confirmación nativa, límites y cancelación. La observación conserva únicamente estado HTTP y cantidad de bytes; no es un veredicto de contrato. Aserciones, destinos externos y aceptación E2E siguen pendientes.
