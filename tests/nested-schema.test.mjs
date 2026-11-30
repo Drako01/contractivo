@@ -189,3 +189,63 @@ test('real fixture validates typed undeclared properties without retaining names
     assert.ok(!JSON.stringify(result).includes('fixture-only'));
   }
 });
+
+test('composition honors allOf, anyOf, exact oneOf and sibling constraints in both dialects', () => {
+  for (const dialect of ['3.0', '3.1']) {
+    const allOf = { allOf: [{ type: 'number', minimum: 1 }, { type: 'number', maximum: 2 }] };
+    assert.equal(check(allOf, '1.5', dialect).verdict, 'PASS');
+    assert.equal(check(allOf, '0.9999999999999999999', dialect).verdict, 'FAIL');
+    assert.equal(check(allOf, '2.0000000000000000001', dialect).verdict, 'FAIL');
+    const branches = [{ type: 'integer' }, { type: 'number' }];
+    assert.equal(check({ anyOf: branches }, '1', dialect).verdict, 'PASS');
+    assert.equal(check({ oneOf: branches }, '1', dialect).verdict, 'FAIL');
+    assert.equal(check({ oneOf: branches }, '1.5', dialect).verdict, 'PASS');
+    assert.equal(check({ oneOf: branches }, 'null', dialect).verdict, 'FAIL');
+    assert.equal(check({ type: 'number', minimum: 2, anyOf: branches }, '1.5', dialect).verdict, 'FAIL');
+    assert.equal(check({ anyOf: branches, allOf: [{ type: 'integer' }] }, '1.5', dialect).verdict, 'FAIL');
+    const nested = { type: 'object', properties: { value: { oneOf: [{ type: 'string' }, { type: 'number' }] } } };
+    assert.equal(check(nested, '{"value":"ok"}', dialect).verdict, 'PASS');
+    assert.equal(check(nested, '{"value":false}', dialect).verdict, 'FAIL');
+  }
+  assert.equal(check({ anyOf: [{ type: 'string', nullable: true }, { type: 'number' }] }, 'null', '3.0').verdict, 'PASS');
+  assert.equal(check({ anyOf: [{ type: 'null' }, { type: 'number' }] }, 'null').verdict, 'PASS');
+  assert.equal(check({ anyOf: [{ type: 'null' }] }, 'null', '3.0').verdict, 'UNSUPPORTED');
+});
+
+test('composition fails closed on unsupported branches, invalid lists and evaluation budget', () => {
+  for (const schema of [
+    { anyOf: [] }, { oneOf: {} }, { allOf: Array(17).fill({ type: 'string' }) },
+    { anyOf: [{ type: 'string' }, { $ref: '#/components/schemas/Other' }] },
+    { anyOf: [{ type: 'string' }], maxLength: 1 },
+  ]) assert.equal(check(schema, '"a"').verdict, 'UNSUPPORTED');
+  let deep = { type: 'string' };
+  for (let i = 0; i < 18; i++) deep = { allOf: [deep] };
+  assert.equal(check(deep, '"a"').verdict, 'UNSUPPORTED');
+  const wide = { allOf: Array.from({ length: 16 }, () => ({ type: 'array', items: { type: 'number' } })) };
+  assert.equal(check(wide, '[' + Array(70000).fill('1').join(',') + ']').reason, 'observationLimit');
+  const invalid = { oneOf: [{ type: 'object' }, { type: 'string' }] };
+  assert.equal(check(invalid, '{"a":1,"a":2}').reason, 'ambiguousJson');
+});
+
+test('real fixture evaluates overlapping response schema composition and preserves privacy', async (t) => {
+  for (const mode of ['good', 'regressed']) {
+    const fixture = await startShopFixture(mode);
+    t.after(() => fixture.close());
+    const schema = { allOf: [
+      { type: 'object', required: ['quantity'] },
+      { type: 'object', properties: { quantity: { oneOf: [
+        { type: 'integer', minimum: 1 }, { type: 'number', exclusiveMaximum: 0 },
+      ] } } },
+    ] };
+    const inventory = importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: {
+      '/orders/synthetic-1': { get: { responses: { 200: { content: { 'application/json': { schema } } } } } },
+    } }), 'fixture.json');
+    const environment = localEnvironment(fixture.origin);
+    const preview = staticRequestPreview(inventory.operations[0], environment);
+    const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+    const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+    assert.equal(result.schema.verdict, mode === 'good' ? 'PASS' : 'FAIL');
+    assert.ok(!JSON.stringify(result.schema).includes('quantity'));
+    assert.ok(!JSON.stringify(result).includes('fixture-only'));
+  }
+});
