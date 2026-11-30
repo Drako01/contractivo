@@ -1,7 +1,7 @@
 import type { Diagnostic } from './openapi-json.ts';
 import type { MetadataResolver } from './local-reference.ts';
 import { MAX_OBJECT_FIELDS, safeBindingName, safeObjectField } from '../../core/src/request-bindings.ts';
-import type { ArraySerialization, ObjectField, ObjectSerialization, ScalarType } from '../../core/src/request-bindings.ts';
+import type { ArraySerialization, ObjectField, ObjectSerialization, PathStyle, ScalarType } from '../../core/src/request-bindings.ts';
 import { compileRootSchema } from '../../core/src/schema-assertion.ts';
 import type { SchemaRule } from '../../core/src/schema-assertion.ts';
 
@@ -17,6 +17,7 @@ export type DeclaredParameter = Readonly<{
   objectSerialization?: ObjectSerialization;
   validationRule?: SchemaRule;
   constrained?: true;
+  pathStyle?: PathStyle;
 }>;
 
 const locations = new Set<string>(['path', 'query', 'header', 'cookie']);
@@ -26,7 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization' | 'objectFields' | 'objectSerialization' | 'validationRule' | 'constrained'>;
+type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization' | 'objectFields' | 'objectSerialization' | 'validationRule' | 'constrained' | 'pathStyle'>;
 
 function primitiveSchema(value: unknown): ScalarType | undefined {
   if (!isRecord(value)) return undefined;
@@ -53,6 +54,7 @@ function objectMetadata(schema: Record<string, unknown>, location: unknown, styl
   }
   let serialization: ObjectSerialization;
   if (location === 'path' && style === 'simple') serialization = explode === true ? 'object-pairs' : 'object-csv';
+  else if (location === 'path' && (style === 'label' || style === 'matrix')) serialization = 'object-csv';
   else if (location === 'query' && style === 'form') serialization = explode === false ? 'object-csv' : 'object-form';
   else if (location === 'query' && style === 'deepObject' && explode === true) serialization = 'object-deep';
   else return {};
@@ -69,19 +71,26 @@ function wireMetadata(raw: Record<string, unknown>): SerializationMetadata {
       (raw.explode !== undefined && typeof raw.explode !== 'boolean')) return {};
   if (Object.keys(raw).some((key) => !['name','in','required','schema','description','deprecated','style','explode','allowReserved','allowEmptyValue','example','examples'].includes(key))) return {};
   const style = raw.style ?? (raw.in === 'path' ? 'simple' : 'form');
+  const pathStyle: PathStyle | undefined = raw.in === 'path' && (style === 'label' || style === 'matrix')
+    ? style === 'label' ? raw.explode === true ? 'label-explode' : 'label' : raw.explode === true ? 'matrix-explode' : 'matrix'
+    : undefined;
+  const pathMetadata = pathStyle ? { pathStyle } : {};
   const scalar = primitiveSchema(raw.schema);
-  if (scalar && style === (raw.in === 'path' ? 'simple' : 'form')) return { scalarType: scalar };
-  if (raw.schema.type === 'object') return objectMetadata(raw.schema, raw.in, style, raw.explode);
+  if (scalar && (style === (raw.in === 'path' ? 'simple' : 'form') || pathStyle)) return { scalarType: scalar, ...pathMetadata };
+  if (raw.schema.type === 'object') {
+    const object = objectMetadata(raw.schema, raw.in, style, raw.explode);
+    return object.objectFields ? { ...object, ...pathMetadata } : {};
+  }
   if (raw.schema.type !== 'array' || Object.keys(raw.schema).some((key) => !['type','items','minItems','maxItems','uniqueItems','contains','minContains','maxContains','title','description','example','examples','enum','const'].includes(key)) || !Object.hasOwn(raw.schema, 'items')) return {};
   const item = primitiveSchema(raw.schema.items);
   if (!item) return {};
   let serialization: ArraySerialization;
-  if (raw.in === 'path' && style === 'simple') serialization = 'csv';
+  if (raw.in === 'path' && (style === 'simple' || pathStyle)) serialization = 'csv';
   else if (raw.in === 'query' && style === 'form') serialization = raw.explode === false ? 'csv' : 'repeat';
   else if (raw.in === 'query' && raw.explode !== true && style === 'spaceDelimited') serialization = 'space';
   else if (raw.in === 'query' && raw.explode !== true && style === 'pipeDelimited') serialization = 'pipe';
   else return {};
-  return { arrayItemType: item, arraySerialization: serialization };
+  return { arrayItemType: item, arraySerialization: serialization, ...pathMetadata };
 }
 
 type ParameterDialect = '3.0' | '3.1' | 'unsupported';

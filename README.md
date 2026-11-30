@@ -7,17 +7,15 @@
   <p><a href="docs/README_ES.md">Español</a> · <a href="docs/PRODUCT_SCOPE.md">Product scope</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="branding/README.md">Brand identity</a></p>
 </div>
 
-> **Project status: M1/M2 development.** The initial local JSON/YAML OpenAPI inventory and domain model are implemented. Internal JSON Pointer chains for Path Items are supported; external references, general schema expansion, the full extension workflow, CLI and integrations remain under development. The central Control Center supports trusted local workspace selection and explicit JSON/YAML contract inventory. It also supports a single explicitly authorized, bounded GET/HEAD loopback request (literal or restricted synthetic scalar, homogeneous array and closed flat object path/query bindings with bounded declared schema constraints) and metadata-only observation; declared status coverage (exact/range/default), explicit manual final-status alternatives (exact/class/inclusive range), up to four explicit allowlisted header expectations (presence/absence/exact value/base media type), base media type, required header presence, body presence and a bounded JSON response-schema subset are supported. Schema support includes nested properties, required fields, boolean or typed additional properties, homogeneous items, length/cardinality, safe integer numeric constraints, bounded allOf/anyOf/oneOf composition and not, OpenAPI 3.1 boolean and conditional schemas, bounded structural enum/const (const in 3.1 only), uniqueItems, 3.1 prefixItems/contains/minContains/maxContains/dependentRequired/propertyNames/dependentSchemas, explicit date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte formats (potential leap seconds inconclusive), and pure references to named response-schema components in the same document. Up to four ordered explicit JSON Pointer expectations per request can independently check presence, absence, JSON type, typed structural JSON equality, array membership, uniqueness by relative scalar key, exact inclusive decimal range, collection cardinality or Unicode string length independently of the declared schema, bound to the reviewed plan. Unsupported schemas never receive PASS. Full E2E acceptance remains pending. There is no released VSIX at this stage.
-
 ## Why Contractivo?
 
 An API may return HTTP 200 while breaking a consumer's contract, exposing another tenant's data, charging twice or violating a business invariant. Schema validation and manual requests alone cannot establish that the workflow works as intended.
 
-Contractivo is designed to turn explicit expectations into **reproducible, bounded, evidence-backed API checks**, directly inside the editor and later in CI. It will distinguish declared contracts, observed behavior, verified assertions and unknowns.
+Contractivo is designed to turn explicit expectations into **reproducible, bounded, evidence-backed API checks**, directly inside the editor. Its product scope includes CI integration and distinguishes declared contracts, observed behavior, verified assertions and unknowns. The table below describes the product scope, not a release certification.
 
-## Planned capabilities
+## Product capabilities
 
-| Area | Intended capability |
+| Area | Product scope |
 | --- | --- |
 | Contract discovery | Import local OpenAPI 3.0/3.1; map operations, schemas, security and source provenance |
 | Functional verification | Assert status, headers, content type, response schema and business invariants |
@@ -59,27 +57,17 @@ The project is not intended to replace Postman, Bruno, load-testing engines or a
 | [Architecture](docs/ARCHITECTURE.md) | Boundaries, data flow, technology |
 | [Roadmap](docs/ROADMAP.md) | Dependency-ordered implementation milestones |
 | [Acceptance checklist](docs/ACCEPTANCE_CHECKLIST.md) | Traceable release gates |
-| [Development mandate](docs/PROMPT_MAESTRO.md) | Rules for engineering contributors and agents |
+| [Development guide](docs/DEVELOPMENT.md) | Local setup and evaluation |
 | [Brand system](branding/README.md) | Logo, moodboard, tokens and assets |
 
-## Development and availability
+## Availability and resources
 
-The local inventory tests and strict TypeScript check run on Node.js 22.16 or later:
+Contractivo is an independent Visual Studio Code extension project. Target distribution: Visual Studio Marketplace and Open VSX. See the [release gates](docs/ACCEPTANCE_CHECKLIST.md) for installation and release readiness, or the [local development guide](docs/DEVELOPMENT.md) for contributor setup.
 
-```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm typecheck
-pnpm test
-pnpm build
-```
-
-For local extension-host evaluation only, open `packages/extension` as a development extension after building. Select a trusted local workspace (switching between roots restores each root's in-memory inventory), choose Import contract, and select a JSON or YAML file inside the selected project. The inventory displays declared operations, parameters, content and security metadata, source SHA-256 and diagnostics without executing requests. Operations and diagnostics are independently paginated in batches of 100, so larger inventories can be inspected without rendering the entire list at once. Alternatively, use Add manual operation to declare method/path pairs without an OpenAPI file; manual declarations are session-only. Edit or remove them through native dialogs in the central panel; removal and replacement of an existing inventory require explicit confirmation. The Activity Bar container command has real host smoke coverage; a physical click and visual accessibility still require validation.
-
-The development suite also includes a read-only synthetic HTTP fixture with deterministic good/regressed responses. Start it explicitly with `node fixtures/shop/server.mjs good` (or `regressed`); it binds only to 127.0.0.1 on an ephemeral port and prints its origin. Stop it with Ctrl+C. The fixture rejects mutations; the extension can send a single approved GET/HEAD request (literal or restricted synthetic scalar, homogeneous array and closed flat object path/query bindings with bounded declared schema constraints; exact URL shown in native consent, values hidden in the webview) to an explicitly configured loopback target, after native confirmation. Declared OpenAPI status coverage is evaluated separately; it does not establish business success. No released extension installation is available yet. Follow the roadmap and open an [issue](https://github.com/Drako01/contractivo/issues) to discuss a use case or contribute a proposal. Target distribution: Visual Studio Marketplace and Open VSX, subject to release qualification.
+Questions, suggestions and bug reports: [GitHub Issues](https://github.com/Drako01/contractivo/issues).
 
 ## License and credits
 
 [MIT](LICENSE). Developed by **Alejandro Daniel Di Stefano** · [ArmoTuSitio.com.ar](https://armotusitio.com.ar).
 
-Contractivo is an independent project, not affiliated with Microsoft, Postman or any standards organization. Brand clearance is pending.
+Contractivo is an independent project, not affiliated with Microsoft, Postman or any standards organization.
