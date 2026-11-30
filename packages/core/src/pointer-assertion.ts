@@ -3,16 +3,16 @@ import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
 import { matchesNumeric, parseNumericLexeme } from './numeric-schema.ts';
 
-export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length'] as const;
+export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length', 'contains'] as const;
 export type PointerOperator = (typeof pointerOperators)[number];
 // Literal operands are canonical JSON text, never parsed floating-point numbers.
 export type PointerExpectation = Readonly<{ pointer: string; operator: PointerOperator; operand?: string }>;
-type Operand = Readonly<{ kind: 'scalar'; value: JsonShape }> |
+type Operand = Readonly<{ kind: 'literal'; value: JsonShape }> |
   Readonly<{ kind: 'bounds'; min: number; max: number }>;
-type OperandOperator = 'equals' | 'range' | 'length';
+type OperandOperator = 'equals' | 'range' | 'length' | 'contains';
 
 export function needsPointerOperand(operator: PointerOperator): operator is OperandOperator {
-  return operator === 'equals' || operator === 'range' || operator === 'length';
+  return operator === 'equals' || operator === 'range' || operator === 'length' || operator === 'contains';
 }
 
 function decimalEqual(a: NonNullable<ReturnType<typeof parseNumericLexeme>>, b: NonNullable<ReturnType<typeof parseNumericLexeme>>): boolean {
@@ -22,10 +22,10 @@ function decimalEqual(a: NonNullable<ReturnType<typeof parseNumericLexeme>>, b: 
 
 function parseOperand(operator: OperandOperator, operand: unknown): Operand | undefined {
   if (typeof operand !== 'string' || operand.length > 1024) return undefined;
-  if (operator === 'equals') {
+  if (operator === 'equals' || operator === 'contains') {
     const parsed = parseObservedShape(operand, true, true);
-    if (!parsed.ok || parsed.shape.kind === 'object' || parsed.shape.kind === 'array') return undefined;
-    return { kind: 'scalar', value: parsed.shape };
+    if (!parsed.ok) return undefined;
+    return { kind: 'literal', value: parsed.shape };
   }
   // Range endpoints and length bounds use canonical safe integers, not rounded JS values.
   const match = /^\[(-?(?:0|[1-9]\d*)),(-?(?:0|[1-9]\d*))\]$/u.exec(operand);
@@ -40,16 +40,37 @@ export function validPointerOperand(operator: PointerOperator, operand: unknown)
   return needsPointerOperand(operator) ? parseOperand(operator, operand) !== undefined : operand === undefined;
 }
 
+/** JSON structural equality: object order is irrelevant; array order is significant.
+ * The parser bounds depth and total nodes. Membership visits disjoint subtrees.
+ */
+function equalShape(found: JsonShape, expected: JsonShape): boolean {
+  switch (expected.kind) {
+    case 'null':
+      return found.kind === 'null';
+    case 'string':
+      return found.kind === 'string' && found.value === expected.value;
+    case 'boolean':
+      return found.kind === 'boolean' && found.value === expected.value;
+    case 'number':
+      return found.kind === 'number' && !!found.decimal && !!expected.decimal && decimalEqual(found.decimal, expected.decimal);
+    case 'array':
+      return found.kind === 'array' && found.items.length === expected.items.length &&
+        expected.items.every((item, index) => equalShape(found.items[index]!, item));
+    case 'object':
+      if (found.kind !== 'object' || found.properties.size !== expected.properties.size) return false;
+      for (const [key, item] of expected.properties) {
+        const observed = found.properties.get(key);
+        if (!observed || !equalShape(observed, item)) return false;
+      }
+      return true;
+  }
+}
+
 function matchesOperand(operator: OperandOperator, operand: Operand, found: JsonShape): boolean {
-  if (operand.kind === 'scalar') {
-    const expected = operand.value;
-    switch (expected.kind) {
-      case 'null': return found.kind === 'null';
-      case 'string': return found.kind === 'string' && found.value === expected.value;
-      case 'boolean': return found.kind === 'boolean' && found.value === expected.value;
-      case 'number': return found.kind === 'number' && !!found.decimal && !!expected.decimal && decimalEqual(found.decimal, expected.decimal);
-      default: return false;
-    }
+  if (operand.kind === 'literal') {
+    return operator === 'contains'
+      ? found.kind === 'array' && found.items.some((item) => equalShape(item, operand.value))
+      : equalShape(found, operand.value);
   }
   if (operator === 'length') return found.kind === 'string' && found.length >= operand.min && found.length <= operand.max;
   return found.kind === 'number' && !!found.decimal && matchesNumeric({
@@ -111,7 +132,7 @@ export function assertPointer(expectation: PointerExpectation | undefined, json?
   if (!expectation) return result('SKIP', 'noExpectation');
   if (json === undefined || !json.length) return result('INCONCLUSIVE', 'notObserved');
   const op = expectation.operator;
-  const parsed = parseObservedShape(json, op === 'equals' || op === 'range', op === 'equals');
+  const parsed = parseObservedShape(json, op === 'equals' || op === 'range' || op === 'contains', op === 'equals' || op === 'contains');
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
   const found = locate(parsed.shape, pointerTokens(expectation.pointer)!);
   if (found === false) return result('UNSUPPORTED', 'unsupported');

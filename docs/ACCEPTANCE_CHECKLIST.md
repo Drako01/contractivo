@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #45 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #46 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -290,3 +290,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #45: SHA `5bd0aad903e863120f936ec94aab0333354a3278`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46518030071)); squash merge `721cff9e9bf79170bd5d29076414ed187f1fbbd1`.
 - RF-07/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: equals escalar JSON con decimales exactos y sin coerción, range inclusivo de enteros seguros declarados, length inclusivo por puntos de código Unicode; operandos acotados y validados, incluidos en hash y revisión del plan. Configuración nativa EN/ES/PT-BR, valores esperados sintéticos explícitos, resultados sin valores observados. Pruebas core, HTTP y consentimiento: NOT RUN/PENDING en nuevo SHA. Rango con límites fraccionarios, igualdad estructural, contains, uniqueBy, múltiples expectativas y gate visual/E2E pendientes.
+
+## M2 — vigésimo cuarto incremento
+
+- PR #46: SHA `faa77e6d62e1a4a2694f21612799f9e0033967e9`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46519979422)); squash merge `17a899b3e173c93a332025c888306b996e21d7ac`.
+- RF-07/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: igualdad JSON estructural y contains de valor completo en arrays, sin coerción; objetos por claves exactas, arrays ordenados, decimales exactos, parser acotado y resultados sin valores observados. Operando explícito en plan y consentimiento; configuración EN/ES/PT-BR. Tests positivos, negativos y HTTP sintético: NOT RUN/PENDING para el nuevo SHA. uniqueBy, múltiples expectativas y gate visual/E2E pendientes.

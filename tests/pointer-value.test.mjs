@@ -30,7 +30,7 @@ test('inclusive range and Unicode string length reject coercion and malformed bo
     ['length', '[2,2]', '"a😀"', 'PASS'], ['length', '[2,2]', '"a"', 'FAIL'],
     ['length', '[0,0]', '""', 'PASS'], ['length', '[0,2]', '[]', 'FAIL'],
   ]) assert.equal(check(operator, operand, json).verdict, verdict);
-  for (const [operator, operand] of [['equals', '{}'], ['equals', '[]'], ['equals', 'NaN'],
+  for (const [operator, operand] of [['equals', '{"x":1,"x":2}'], ['contains', 'NaN'], ['equals', 'NaN'],
     ['equals', '"'+ 'x'.repeat(1025)+'"'], ['range', '[2,1]'], ['range', '[0,1.5]'],
     ['range', '[0,9007199254740992]'], ['range', '[0,2]\n'], ['length', '[-1,1]']]) {
     assert.equal(check(operator, operand, '0').verdict, 'UNSUPPORTED');
@@ -80,6 +80,50 @@ test('real HTTP fixture evaluates equality and range without exposing observed v
       assert.equal(result.pointer.verdict, verdict);
       assert.ok(!JSON.stringify(result).includes('fixture-only'));
       assert.ok(!JSON.stringify(result.pointer).includes(pointer));
+    }
+  }
+});
+
+test('structural equality and array membership preserve exact types and nested semantics', () => {
+  for (const [operator, operand, json, verdict] of [
+    ['equals', '{"a":[1,null],"b":false}', '{"b":false,"a":[1.0,null]}', 'PASS'],
+    ['equals', '[1,2]', '[2,1]', 'FAIL'],
+    ['equals', '{"a":1}', '{"a":1,"b":2}', 'FAIL'],
+    ['equals', '{"a":null}', '{}', 'FAIL'],
+    ['equals', '{"n":9007199254740993}', '{"n":9007199254740992}', 'FAIL'],
+    ['equals', '[]', '[]', 'PASS'],
+    ['contains', '{"x":1}', '[{"x":1.0},{"x":2}]', 'PASS'],
+    ['contains', '{"x":1}', '[{"x":1,"y":2}]', 'FAIL'],
+    ['contains', '[1,2]', '[[1,2],[3]]', 'PASS'],
+    ['contains', 'null', '[false,0,null]', 'PASS'],
+    ['contains', '1', '["1",true]', 'FAIL'],
+    ['contains', '1', '{"x":1}', 'FAIL'],
+    ['contains', '1', '[]', 'FAIL'],
+  ]) assert.equal(check(operator, operand, json).verdict, verdict);
+  assert.equal(check('contains', '1', '[1,1e99999]').verdict, 'INCONCLUSIVE');
+  assert.equal(check('equals', '{}', '{"x":1,"x":2}').reason, 'ambiguousJson');
+  assert.equal(check('contains', 'null', '{}', '/missing').verdict, 'FAIL');
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    assert.ok(labelsFor(locale).pointer_contains);
+  }
+});
+
+test('real HTTP collection membership and structural equality do not retain observed values', async (t) => {
+  for (const mode of ['good', 'regressed']) {
+    const fixture = await startShopFixture(mode);
+    t.after(() => fixture.close());
+    const environment = localEnvironment(fixture.origin);
+    for (const [path, pointer, operator, operand, verdict] of [
+      ['/orders', '/orders', 'contains', '{"quantity":1,"sku":"fixture-only","id":"synthetic-1"}', 'PASS'],
+      ['/orders', '/orders', 'contains', '{"quantity":2}', 'FAIL'],
+      ['/orders/synthetic-1', '', 'equals', '{"quantity":1,"sku":"fixture-only","id":"synthetic-1"}', mode === 'good' ? 'PASS' : 'FAIL'],
+    ]) {
+      const inventory = manualInventory([{ method: 'GET', path }]);
+      const preview = { ...staticRequestPreview(inventory.operations[0], environment), pointerExpectation: { pointer, operator, operand } };
+      const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+      const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+      assert.equal(result.pointer.verdict, verdict);
+      assert.ok(!JSON.stringify(result).includes('fixture-only'));
     }
   }
 });
