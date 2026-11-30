@@ -206,7 +206,7 @@ test('root schemas respect dialects, nullability and exact decimal integer membe
   assert.equal(check({ type: 'string', nullable: true }, '3.0', 'null'), 'PASS');
   assert.equal(check({ type: ['string', 'null'] }, '3.1', 'null'), 'PASS');
   assert.equal(check({ type: 'string', nullable: true }, '3.1', 'null'), 'UNSUPPORTED');
-  assert.equal(check({ type: 'object', required: ['id'] }, '3.1', '{}'), 'UNSUPPORTED');
+  assert.equal(check({ type: 'object', required: ['id'] }, '3.1', '{}'), 'FAIL');
   assert.equal(check({ type: 'integer' }, '3.1', '1.000000000000000000001'), 'FAIL');
   assert.equal(check({ type: 'integer' }, '3.1', '1.20e1'), 'PASS');
   assert.equal(check({ type: 'integer' }, '3.1', '1e-1000'), 'FAIL');
@@ -220,7 +220,8 @@ test('real JSON fixture evaluates selected schema and never retains payload or s
   const fixture = await startShopFixture();
   t.after(() => fixture.close());
   for (const [schema, verdict] of [[{ type: 'object', examples: ['schema-private-canary'] }, 'PASS'],
-    [{ type: 'array' }, 'FAIL'], [{ type: 'object', properties: { orders: { type: 'array' } } }, 'UNSUPPORTED']]) {
+    [{ type: 'array' }, 'FAIL'], [{ type: 'object', properties: { orders: { type: 'array' } } }, 'PASS'],
+    [{ type: 'object', properties: { orders: { type: 'array', minItems: 1 } } }, 'UNSUPPORTED']]) {
     const context = setup(fixture.origin, { 200: { description: 'ok', content: {
       'application/json': { schema }, '*/*': { schema: { type: 'array' } },
     } } });

@@ -168,12 +168,14 @@ const catalog = {
     "manualBodySuppressed": "HTTP parsing may suppress this body; wire absence is not verified.",
     "manualBodyScope": "Manual byte-presence assertion only; no body content retained or validated.",
     "schemaTitle": "Response JSON schema",
-    "schemaMatched": "Root type matches the supported schema.",
-    "schemaMismatch": "Root type contradicts the schema.",
+    "schemaMatched": "Observed structure matches the supported schema.",
+    "schemaMismatch": "Observed structure contradicts the schema.",
     "schemaInvalidJson": "Response is not valid UTF-8 JSON.",
     "schemaUnsupported": "Schema or media representation is outside the supported subset.",
     "schemaNone": "No response schema declared.",
-    "schemaScope": "Type-only schemas; unsupported keywords cannot pass. No raw payload retained.",
+    "schemaScope": "Bounded types, properties, required fields, additional properties and array items; unsupported keywords cannot pass. No raw payload retained.",
+    "schemaObservationLimit": "Observation exceeds structural limits.",
+    "schemaAmbiguousJson": "Duplicate JSON keys make the observation ambiguous.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -343,12 +345,14 @@ const catalog = {
     "manualBodySuppressed": "El parser HTTP puede omitir este cuerpo; no se verifica la ausencia en la red.",
     "manualBodyScope": "Aserción manual de presencia de bytes; no se conserva ni valida el contenido del cuerpo.",
     "schemaTitle": "Esquema JSON de respuesta",
-    "schemaMatched": "El tipo raíz coincide con el esquema soportado.",
-    "schemaMismatch": "El tipo raíz contradice el esquema.",
+    "schemaMatched": "La estructura observada coincide con el esquema soportado.",
+    "schemaMismatch": "La estructura observada contradice el esquema.",
     "schemaInvalidJson": "La respuesta no es JSON UTF-8 válido.",
     "schemaUnsupported": "Esquema o representación fuera del subconjunto soportado.",
     "schemaNone": "No se declaró un esquema de respuesta.",
-    "schemaScope": "Solo esquemas de tipo raíz; las palabras clave no soportadas no aprueban. No se conserva el cuerpo.",
+    "schemaScope": "Tipos, propiedades, campos obligatorios, propiedades adicionales e ítems de arrays acotados; las palabras clave no soportadas no aprueban. No se conserva el cuerpo.",
+    "schemaObservationLimit": "La observación excede los límites estructurales.",
+    "schemaAmbiguousJson": "Las claves JSON duplicadas hacen ambigua la observación.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -518,12 +522,14 @@ const catalog = {
     "manualBodySuppressed": "O parser HTTP pode suprimir este corpo; a ausência na rede não é verificada.",
     "manualBodyScope": "Asserção manual de presença de bytes; o conteúdo do corpo não é mantido nem validado.",
     "schemaTitle": "Esquema JSON da resposta",
-    "schemaMatched": "O tipo raiz corresponde ao esquema suportado.",
-    "schemaMismatch": "O tipo raiz contradiz o esquema.",
+    "schemaMatched": "A estrutura observada corresponde ao esquema suportado.",
+    "schemaMismatch": "A estrutura observada contradiz o esquema.",
     "schemaInvalidJson": "A resposta não é JSON UTF-8 válido.",
     "schemaUnsupported": "Esquema ou representação fora do subconjunto suportado.",
     "schemaNone": "Nenhum esquema de resposta declarado.",
-    "schemaScope": "Apenas esquemas de tipo raiz; palavras-chave não suportadas não passam. O corpo não é mantido.",
+    "schemaScope": "Tipos, propriedades, campos obrigatórios, propriedades adicionais e itens de arrays limitados; palavras-chave não suportadas não passam. O corpo não é mantido.",
+    "schemaObservationLimit": "A observação excede os limites estruturais.",
+    "schemaAmbiguousJson": "Chaves JSON duplicadas tornam a observação ambígua.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
