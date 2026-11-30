@@ -4,6 +4,8 @@ import type { ContractSource, OperationRef } from '../../core/src/contracts.ts';
 import { resolveLocalReference } from './local-reference.ts';
 import { declaredParameters } from './operation-parameters.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
+import { declaredContent } from './operation-content.ts';
+import type { DeclaredContent } from './operation-content.ts';
 
 type RecordValue = Record<string, unknown>;
 export type Diagnostic = Readonly<{ code: string; pointer: string }>;
@@ -13,6 +15,7 @@ export type Inventory = Readonly<{
   operations: readonly OperationRef[];
   diagnostics: readonly Diagnostic[];
   parameters: Readonly<Record<string, readonly DeclaredParameter[]>>;
+  content: Readonly<Record<string, DeclaredContent>>;
 }>;
 
 export const MAX_BYTES = 1024 * 1024;
@@ -86,6 +89,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
   operationRef('GET', '/', source);
   const operations: OperationRef[] = [];
   const parameters: Record<string, readonly DeclaredParameter[]> = Object.create(null);
+  const content: Record<string, DeclaredContent> = Object.create(null);
   for (const [path, rawItem] of Object.entries(root.paths)) {
     let item: unknown = rawItem;
     if (path.startsWith('x-')) continue;
@@ -126,6 +130,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       if (operations.length >= MAX_OPERATIONS) throw new Error('OPERATION_LIMIT');
       operations.push(operation);
       parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics);
+      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics);
     }
   }
   return Object.freeze({
@@ -133,6 +138,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
     dialect: match[1] === '0' ? '3.0' : '3.1',
     operations: Object.freeze(operations),
     parameters: Object.freeze(parameters),
+    content: Object.freeze(content),
     diagnostics: Object.freeze(diagnostics.map((item) => Object.freeze(item))),
   });
 }

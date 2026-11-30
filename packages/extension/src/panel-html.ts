@@ -50,7 +50,15 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
         parameters.slice(0, 10).map((parameter) => '<li><code>' + e(parameter.in) + ' · ' + e(parameter.name) + '</code> — ' +
           e(parameter.required ? labels.required : labels.optional) + '</li>').join('') + '</ul>' +
         (parameters.length > 10 ? '<p>' + e(labels.parameterLimit) + '</p>' : '') + '</details>' : '';
-      return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + '</li>';
+      const content = inventory.content[operation.id];
+      const contentSummary = content && (content.request.length || content.responses.length) ?
+        '<details><summary>' + e(labels.declaredContent) + '</summary>' +
+        (content.request.length ? '<p>' + e(labels.requestMediaTypes) + ': <code>' + e(content.request.join(', ')) + '</code></p>' : '') +
+        (content.responses.length ? '<p>' + e(labels.declaredResponses) + '</p><ul>' +
+          content.responses.map((response) => '<li><strong>' + e(response.status) + '</strong> <code>' +
+            e(response.mediaTypes.join(', ')) + '</code></li>').join('') + '</ul>' : '') +
+        '</details>' : '';
+      return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + contentSummary + '</li>';
     }).join('') + '</ul>' : '<p>' + e(labels.emptyOperations) + '</p>') +
     (inventory.operations.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') + '</section>' +
     '<section class="panel" aria-labelledby="diagnostics"><h2 id="diagnostics">' + e(labels.diagnostics) + ' (' + inventory.diagnostics.length + ')</h2>' +

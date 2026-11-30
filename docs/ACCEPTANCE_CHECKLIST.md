@@ -1,11 +1,11 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento funcional integrado: PR #10 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento funcional integrado: PR #11 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Parcial: selector local con trust y descarte de inventario al cambiar root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
-| RF-02 OpenAPI | Parcial: inventario JSON/YAML y parámetros declarados en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
+| RF-02 OpenAPI | Parcial: inventario JSON/YAML, parámetros y contenido declarado en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: fragmentos internos y Path Items | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
@@ -113,3 +113,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #10: SHA `8446b392f5c7d2d0750dd65a5226fe28e4a2593b`, Ubuntu / Node 22.16.0, frozen install, typecheck, 24 PASS / 0 FAIL / 0 SKIP, build PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46490935704)). Squash merge `1eb75367604c671982c3568e59bd61a5b2806eac`.
 - RF-02/RF-26/RF-33/RF-35: parámetros declarados, herencia y override, límites, exclusión ante ambigüedad y detalle localizado en panel central. Tests de parser y render: NOT RUN/PENDING para el nuevo SHA. No se expanden referencias de parámetros, schemas ni security; no se valida serialización ni Extension Host real. Gates parciales permanecen abiertos.
+
+## M1 — octavo incremento
+
+- PR #11: SHA `0f69ddfb5b51d0e86a40f6c5b47962f50556a88d`, Ubuntu / Node 22.16.0, frozen install, typecheck, 27 PASS / 0 FAIL / 0 SKIP y build PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46491264852)); squash merge `39c39cb873b7f8fac2c8a6656074b4face098cdb`.
+- RF-02/RF-26/RF-33/RF-35: inventario acotado de media types y estados declarados, detalle localizado, omisión de ejemplos y schemas y diagnósticos de referencias no expandidas. Tests de parser y render: NOT RUN/PENDING en este nuevo SHA. No implica validación de schemas, negociación de contenido, ejecución ni aceptación visual real. Gates parciales permanecen abiertos.

@@ -43,7 +43,10 @@ const catalog = {
     "parameters": "Declared parameters",
     "required": "Required",
     "optional": "Optional",
-    "parameterLimit": "First 10 declared parameters."
+    "parameterLimit": "First 10 declared parameters.",
+    "declaredContent": "Declared content",
+    "requestMediaTypes": "Request media types",
+    "declaredResponses": "Declared responses"
   },
   "es": {
     "lang": "es",
@@ -89,7 +92,10 @@ const catalog = {
     "parameters": "Parámetros declarados",
     "required": "Obligatorio",
     "optional": "Opcional",
-    "parameterLimit": "Primeros 10 parámetros declarados."
+    "parameterLimit": "Primeros 10 parámetros declarados.",
+    "declaredContent": "Contenido declarado",
+    "requestMediaTypes": "Tipos de contenido de solicitud",
+    "declaredResponses": "Respuestas declaradas"
   },
   "pt": {
     "lang": "pt-BR",
@@ -135,7 +141,10 @@ const catalog = {
     "parameters": "Parâmetros declarados",
     "required": "Obrigatório",
     "optional": "Opcional",
-    "parameterLimit": "Primeiros 10 parâmetros declarados."
+    "parameterLimit": "Primeiros 10 parâmetros declarados.",
+    "declaredContent": "Conteúdo declarado",
+    "requestMediaTypes": "Tipos de conteúdo da solicitação",
+    "declaredResponses": "Respostas declaradas"
   }
 } as const;
 
