@@ -118,3 +118,44 @@ test('real fixture selects exact response media rule without retaining headers',
     assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.mediaTitle));
   }
 });
+
+import { assertRequiredHeaders } from '../packages/core/src/header-assertion.ts';
+
+test('required header presence is case insensitive, bounded and never implies value validity', () => {
+  const observation = observed(200);
+  const status = assertDeclaredStatus(observation, ['200'], true);
+  const check = (expected, names, obs = observation) => assertRequiredHeaders(status, obs, expected, names);
+  assert.equal(check(['X-Required'], ['x-required']).verdict, 'PASS');
+  assert.deepEqual(check(['X-Required', 'X-Missing'], ['x-required']).missing, ['x-missing']);
+  assert.equal(check(['X-Required'], []).verdict, 'FAIL');
+  assert.equal(check(['X-Required'], undefined).verdict, 'INCONCLUSIVE');
+  assert.equal(check(['X-Required'], [], { outcome: 'redirect', status: 302, bytes: 0 }).verdict, 'INCONCLUSIVE');
+  assert.equal(check([], []).verdict, 'SKIP');
+  assert.equal(check(['content-type'], []).verdict, 'UNSUPPORTED');
+  assert.equal(check(['bad name'], []).verdict, 'UNSUPPORTED');
+  assert.ok(!JSON.stringify(check(['X-Required'], ['x-private-canary'])).includes('private-canary'));
+});
+
+test('real fixture checks required header names by matched status, with localized privacy-safe results', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  for (const [name, verdict] of [['X-Contractivo-Fixture', 'PASS'], ['X-Missing', 'FAIL']]) {
+    const context = setup(fixture.origin, {
+      200: { headers: { [name]: { required: true }, 'X-Optional': { required: false } } },
+      '2XX': { headers: { 'X-Other-Rule': { required: true } } },
+    });
+    const result = await executeDeclaredAssertions(context.inventory, context.plan, new AbortController().signal);
+    assert.equal(result.headers.verdict, verdict);
+    assert.deepEqual(result.headers.expected, [name.toLowerCase()]);
+    assert.ok(!JSON.stringify(result.headers).includes('cache-control'));
+    assert.ok(!JSON.stringify(result.headers).includes('synthetic'));
+    for (const locale of ['en', 'es-AR', 'pt-BR']) {
+      const labels = labelsFor(locale);
+      const state = { trusted: true, hasWorkspace: true, project: 'fixture', ...context,
+        observation: { hash: context.plan.sha256, ...result } };
+      const html = renderPanel('a'.repeat(32), labels, state);
+      assert.ok(html.includes(verdict === 'PASS' ? labels.headersMatched : labels.headersMissing));
+      assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.headersTitle));
+    }
+  }
+});

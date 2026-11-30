@@ -1,3 +1,4 @@
+import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
 import type { StatusAssertion } from '../../core/src/http-assertions.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
@@ -19,7 +20,7 @@ export type PanelState = Readonly<{
   preview?: RequestPreview;
   plan?: ExecutionPlan;
   approved?: boolean;
-  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion }>;
+  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion }>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
@@ -137,6 +138,18 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<p role="status"><strong>' + e(media.verdict) + '</strong> · ' + e(mediaReasons[media.reason]) + '</p><dl>' +
     '<div><dt>' + e(labels.mediaExpected) + '</dt><dd>' + e(media.expected.join(', ') || '—') + '</dd></div></dl><p>' +
     e(labels.mediaScope) + '</p></section>';
+  const headers = observed?.headers;
+  const headerReasons = {
+    matched: labels.headersMatched, missing: labels.headersMissing,
+    notObserved: labels.headersNotObserved, noExpectation: labels.headersNoExpectation,
+    incompleteContract: labels.assertionIncomplete,
+  };
+  const headerSection = !headers ? '' :
+    '<section class="panel" aria-labelledby="header-assertion"><h2 id="header-assertion">' + e(labels.headersTitle) + '</h2>' +
+    '<p role="status"><strong>' + e(headers.verdict) + '</strong> · ' + e(headerReasons[headers.reason]) + '</p><dl>' +
+    '<div><dt>' + e(labels.headersExpected) + '</dt><dd>' + e(headers.expected.join(', ') || '—') + '</dd></div>' +
+    (headers.missing.length ? '<div><dt>' + e(labels.headersMissing) + '</dt><dd>' + e(headers.missing.join(', ')) + '</dd></div>' : '') +
+    '</dl><p>' + e(labels.headersScope) + '</p></section>';
   const details = !inventory ? '' :
     '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(manual ? labels.manualSource : inventory.source.path) +
     '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(manual ? labels.manual : inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
@@ -153,7 +166,7 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
         (content.request.length ? '<p>' + e(labels.requestMediaTypes) + ': <code>' + e(content.request.join(', ')) + '</code></p>' : '') +
         (content.responses.length ? '<p>' + e(labels.declaredResponses) + '</p><ul>' +
           content.responses.map((response) => '<li><strong>' + e(response.status) + '</strong> <code>' +
-            e(response.mediaTypes.join(', ')) + '</code></li>').join('') + '</ul>' : '') +
+            e(response.mediaTypes.join(', ')) + '</code>' + (response.requiredHeaders?.length ? '<p>' + e(labels.headersExpected) + ': <code>' + e(response.requiredHeaders.join(', ')) + '</code></p>' : '') + '</li>').join('') + '</ul>' : '') +
         '</details>' : '';
       const security = inventory.security[operation.id];
       const securitySummary = security ? '<details><summary>' + e(labels.declaredSecurity) + '</summary><p>' +
@@ -182,6 +195,6 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '</style></head><body><main><header><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#14212D"/><path d="M37 23L20 50L37 77M63 23L80 50L63 77" fill="none" stroke="#36D4C4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 50L46 60L66 40" fill="none" stroke="#A594FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Contractivo</h1><span class="tag">' + e(selected ?? labels.none) + '</span></header>' +
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
-    environmentSection + previewSection + planSection + observationSection + assertionSection + mediaSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
+    environmentSection + previewSection + planSection + observationSection + assertionSection + mediaSection + headerSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
     '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }

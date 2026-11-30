@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #29 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #30 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
-| RF-09 HTTP assertions | Parcial: cobertura de status y tipo de contenido base declarado OpenAPI | Fixture status/header/media/body | M2 |
+| RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas declaradas OpenAPI | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
@@ -210,3 +210,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #29: SHA `52189cf603b3df99ca9c262bf59be7c9b391a3b9`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46505480693)); squash merge `f05cb7c544b052b3fbc127a5e283ff395201463b`.
 - RF-09/RF-26/RF-33/RF-39: aserción separada de media type base para respuesta observada no vacía, basada en la regla de status seleccionada, comparación exacta o comodín, ausencia/ambigüedad explícita y ningún valor crudo retenido. Tests NOT RUN/PENDING en SHA nuevo. Sin validación de parámetros, body/schema, otros headers ni aceptación visual; gates parciales abiertos.
+
+## M2 — octavo incremento
+
+- PR #30: SHA `d189384f2fd64f6609f44a2c6df9b099401df406`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46506685855)); squash merge `98fd87559be1b400e24e5179cd167c0230586eae`.
+- RF-09/RF-26/RF-33/RF-39/RNF-02/RNF-03: presencia de cabeceras explícitamente requeridas por la regla de status seleccionada; nombres normalizados, límites y diagnósticos, valores y nombres observados ajenos no retenidos. Pruebas de parser, evaluador, fixture HTTP y render localizado: NOT RUN/PENDING en nuevo SHA. No se comprueban valores, duplicados, schemas, redirecciones incompletas ni body; aceptación visual y E2E pendientes.
