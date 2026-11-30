@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { classifyImportFailure } from '../packages/extension/src/import-failure.ts';
 import { labelsFor } from '../packages/extension/src/labels.ts';
 import { isProjectSelection, renderPanel } from '../packages/extension/src/panel-html.ts';
 
@@ -44,4 +45,30 @@ test('three catalogs expose the same UI keys', () => {
   const keys = Object.keys(labelsFor('en')).sort();
   assert.deepEqual(Object.keys(labelsFor('es-AR')).sort(), keys);
   assert.deepEqual(Object.keys(labelsFor('pt-BR')).sort(), keys);
+});
+
+test('import errors expose only localized allowlisted guidance, never raw exception content', () => {
+  const cases = [
+    ['OUTSIDE_WORKSPACE', 'importSource'],
+    ['INVALID_JSON', 'importFormat'],
+    ['DOCUMENT_LIMIT', 'importLimit'],
+    ['DUPLICATE_JSON_KEY', 'importDuplicate'],
+    ['SOURCE_CHANGED', 'importChanged'],
+    ['CANARY_SECRET /private/file.json <img>', 'importFailed'],
+  ];
+  for (const [message, key] of cases) {
+    const failure = classifyImportFailure(new Error(message));
+    assert.equal(failure, key);
+    for (const locale of ['en', 'es-AR', 'pt-BR']) {
+      const labels = labelsFor(locale);
+      const state = { trusted: true, hasWorkspace: true, project: 'fixture', importFailed: failure };
+      const html = renderPanel(nonce, labels, state);
+      assert.ok(html.includes(labels[key]));
+      assert.ok(html.includes(labels.importPreserved));
+      assert.ok(!html.includes('CANARY_SECRET'));
+      assert.ok(!html.includes('/private/file.json'));
+      assert.ok(!renderPanel(nonce, labels, { ...state, trusted: false }).includes(labels[key]));
+    }
+  }
+  assert.equal(classifyImportFailure('DUPLICATE_JSON_KEY'), 'importFailed');
 });

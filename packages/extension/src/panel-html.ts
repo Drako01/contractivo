@@ -1,3 +1,4 @@
+import type { ImportFailure } from './import-failure.ts';
 import type { Labels } from './labels.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { inventoryPage } from './inventory-page.ts';
@@ -8,7 +9,7 @@ export type PanelState = Readonly<{
   hasWorkspace: boolean;
   project?: string;
   inventory?: Inventory;
-  importFailed?: boolean;
+  importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
   diagnosticPage?: number;
@@ -62,7 +63,7 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     ? (selected ? '<button type="button" id="import" class="' + (manual ? 'secondary' : '') + '">' + e(inventory ? labels.replaceContract : labels.importContract) + '</button> ' +
       '<button type="button" id="manual" class="' + (manual ? '' : 'secondary') + '">' + e(labels.addManual) + '</button> ' : '') +
       '<button type="button" id="select" class="' + (selected ? 'secondary' : '') + '">' + e(selected ? labels.change : labels.pick) + '</button>' : '';
-  const failure = selected && state.importFailed ? '<p role="alert">' + e(labels.importFailed) + '</p>' :
+  const failure = selected && state.importFailed ? '<p role="alert">' + e(labels[state.importFailed]) + ' ' + e(labels.importPreserved) + '</p>' :
     selected && state.manualFailed ? '<p role="alert">' + e(labels.manualFailed) + '</p>' : '';
   const details = !inventory ? '' :
     '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(manual ? labels.manualSource : inventory.source.path) +
