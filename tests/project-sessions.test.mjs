@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { localEnvironment } from '../packages/core/src/environment.ts';
 import { ProjectSessions } from '../packages/extension/src/project-sessions.ts';
 import { manualInventory } from '../packages/adapters/src/manual-inventory.ts';
 
@@ -62,4 +63,25 @@ test('loss of trust clears all sessions and prevents new selection or writes', (
   assert.equal(sessions.inventory, undefined);
   sessions.select(secondRoot);
   assert.equal(sessions.inventory, undefined);
+});
+
+test('environment profiles are isolated per root and cleared when trust is lost', () => {
+  const sessions = new ProjectSessions();
+  sessions.reconcile([firstRoot, secondRoot], true);
+  sessions.select(firstRoot);
+  const first = localEnvironment('http://127.0.0.1:8080');
+  sessions.environment = first;
+  sessions.select(secondRoot);
+  assert.equal(sessions.environment, undefined);
+  sessions.environment = localEnvironment('http://127.0.0.1:8081');
+  sessions.select(firstRoot);
+  assert.equal(sessions.environment, first);
+  sessions.reconcile([secondRoot], true);
+  sessions.reconcile([firstRoot, secondRoot], true);
+  sessions.select(firstRoot);
+  assert.equal(sessions.environment, undefined);
+  sessions.reconcile([firstRoot, secondRoot], false);
+  sessions.reconcile([firstRoot, secondRoot], true);
+  sessions.select(secondRoot);
+  assert.equal(sessions.environment, undefined);
 });

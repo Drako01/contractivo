@@ -77,6 +77,16 @@ const catalog = {
     "manualPathHint": "Use a relative path template such as /orders/{id}; do not enter credentials or real identifiers.",
     "replaceInventoryWarning": "Replace the current inventory? Unsaved manual declarations or the imported snapshot will be discarded.",
     "confirmReplace": "Replace inventory",
+    "environmentTitle": "Environment",
+    "environmentConfigure": "Configure local target",
+    "environmentClear": "Clear target",
+    "environmentEmpty": "No target configured.",
+    "environmentHint": "Only a disposable local API; configuration does not send requests and is not saved.",
+    "environmentTarget": "Base URL",
+    "environmentMethods": "Allowed methods",
+    "environmentBudget": "Request budget",
+    "environmentPrompt": "Enter a literal loopback HTTP URL with an explicit port, for an authorized disposable API.",
+    "environmentInvalid": "Use http://127.0.0.1:PORT or http://[::1]:PORT, without credentials or a path.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -157,6 +167,16 @@ const catalog = {
     "manualPathHint": "Usá una plantilla como /orders/{id}; no ingreses credenciales ni identificadores reales.",
     "replaceInventoryWarning": "¿Reemplazar el inventario actual? Se descartarán las declaraciones manuales sin guardar o el inventario importado.",
     "confirmReplace": "Reemplazar inventario",
+    "environmentTitle": "Entorno",
+    "environmentConfigure": "Configurar destino local",
+    "environmentClear": "Quitar destino",
+    "environmentEmpty": "Sin destino configurado.",
+    "environmentHint": "Solo una API local descartable; la configuración no envía solicitudes ni se guarda.",
+    "environmentTarget": "URL base",
+    "environmentMethods": "Métodos permitidos",
+    "environmentBudget": "Presupuesto de solicitudes",
+    "environmentPrompt": "Ingresá una URL HTTP loopback literal con puerto explícito, para una API descartable autorizada.",
+    "environmentInvalid": "Usá http://127.0.0.1:PUERTO o http://[::1]:PUERTO, sin credenciales ni ruta.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -237,6 +257,16 @@ const catalog = {
     "manualPathHint": "Use um modelo como /orders/{id}; não informe credenciais nem identificadores reais.",
     "replaceInventoryWarning": "Substituir o inventário atual? As declarações manuais não salvas ou o inventário importado serão descartados.",
     "confirmReplace": "Substituir inventário",
+    "environmentTitle": "Ambiente",
+    "environmentConfigure": "Configurar destino local",
+    "environmentClear": "Remover destino",
+    "environmentEmpty": "Nenhum destino configurado.",
+    "environmentHint": "Somente uma API local descartável; a configuração não envia solicitações nem é salva.",
+    "environmentTarget": "URL base",
+    "environmentMethods": "Métodos permitidos",
+    "environmentBudget": "Limite de solicitações",
+    "environmentPrompt": "Informe uma URL HTTP loopback literal com porta explícita, para uma API descartável autorizada.",
+    "environmentInvalid": "Use http://127.0.0.1:PORTA ou http://[::1]:PORTA, sem credenciais nem caminho.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
