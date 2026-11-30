@@ -93,6 +93,14 @@ const catalog = {
     "previewUnavailable": "No supported request previews. Review contract diagnostics and choose a literal GET or HEAD without declared parameters or credentials.",
     "previewTimeout": "Request timeout",
     "previewBytes": "Response byte limit",
+    "planTitle": "Execution plan draft",
+    "planHint": "Review an immutable single-request plan. It expires after five minutes and does not authorize or send any request.",
+    "planHash": "Plan SHA-256",
+    "planExpires": "Expires (UTC)",
+    "planRunTimeout": "Run timeout",
+    "planEmpty": "No current plan draft.",
+    "planBuild": "Build plan draft",
+    "planUnavailable": "The request preview is no longer valid. Review it again.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -189,6 +197,14 @@ const catalog = {
     "previewUnavailable": "No hay solicitudes compatibles. Revisá los diagnósticos y elegí un GET o HEAD literal sin parámetros declarados ni credenciales.",
     "previewTimeout": "Tiempo límite de solicitud",
     "previewBytes": "Límite de bytes de respuesta",
+    "planTitle": "Borrador del plan de ejecución",
+    "planHint": "Revisá un plan inmutable de una solicitud. Vence a los cinco minutos y no autoriza ni envía solicitudes.",
+    "planHash": "SHA-256 del plan",
+    "planExpires": "Vencimiento (UTC)",
+    "planRunTimeout": "Tiempo límite de ejecución",
+    "planEmpty": "Sin borrador vigente.",
+    "planBuild": "Generar borrador del plan",
+    "planUnavailable": "La vista previa ya no es válida. Revisala nuevamente.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -285,6 +301,14 @@ const catalog = {
     "previewUnavailable": "Nenhuma prévia compatível. Revise os diagnósticos e escolha um GET ou HEAD literal sem parâmetros declarados nem credenciais.",
     "previewTimeout": "Tempo limite da solicitação",
     "previewBytes": "Limite de bytes da resposta",
+    "planTitle": "Rascunho do plano de execução",
+    "planHint": "Revise um plano imutável de uma solicitação. Expira após cinco minutos e não autoriza nem envia solicitações.",
+    "planHash": "SHA-256 do plano",
+    "planExpires": "Expiração (UTC)",
+    "planRunTimeout": "Tempo limite de execução",
+    "planEmpty": "Nenhum rascunho vigente.",
+    "planBuild": "Gerar rascunho do plano",
+    "planUnavailable": "A prévia não é mais válida. Revise-a novamente.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;

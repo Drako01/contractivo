@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #24 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #25 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
-| RF-07 Plan | Pendiente | Cambio de plan invalida autorización | M2 |
+| RF-07 Plan | Parcial: borrador inmutable con hash y expiración | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Pendiente | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Pendiente | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
@@ -49,7 +49,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 
 - Cada PR de desarrollo debe actualizar este checklist y ROADMAP.md antes de abrirse, identificando RF/RNF afectados, alcance implementado, limitaciones y gates restantes.
 - Registrar resultados del CI con SHA exacto y enlace al run. Si el CI del propio PR todavía no terminó, registrar NOT RUN/PENDING y reconciliar la evidencia en el siguiente PR, sin inventar aprobaciones ni generar commits que invaliden el SHA validado.
-- Estado actual: 10 RF parciales, 30 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
+- Estado actual: 11 RF parciales, 29 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
 
 ## Requisitos no funcionales y release
 
@@ -183,3 +183,10 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #24: SHA `6daab34e689acb8e472f78d02e64fa490fd64102`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46500388835)); squash merge `75cc1d77e76a4e99c50af6249ee0577c1978820f`.
 - RF-01/RF-06/RF-26/RF-33/RF-35/RNF-02/RNF-03: preview literal acotado GET/HEAD, sin tráfico, selección nativa, exclusión conservadora de inventarios parciales y metadata no soportada; se invalida al cambiar raíz, contrato o entorno. Tests NOT RUN/PENDING para el nuevo SHA. No se afirma validación completa de schema/body/security, serialización style/explode, autorización, transporte ni aceptación visual.
+
+## M2 — tercer incremento
+
+- PR #25: SHA `c6f2d9e0aa6df422b8e7b68cb007242d79c1c2be`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46502536550)); squash merge `de26d2ec8056e7a3c212567f70a67876ce99758c`.
+- RF-01/RF-07/RF-26/RF-35/RNF-03/RNF-07: borrador inmutable local de una solicitud, hash canónico SHA-256, scope de sesión opaco, expiración de cinco minutos, reconstrucción desde inventario y revalidación de contexto, panel EN/ES/PT-BR sin autorización ni red. Pruebas NOT RUN/PENDING en SHA nuevo. La expiración se revalida al consultar el estado; no hay ejecución, consentimiento, persistencia ni gate E2E cerrado.
+
+- Primer CI PR #26: SHA `52e4a8022da443339e412c1fd5fd06fd4236e922`, typecheck PASS, tests FAIL por coincidencia del identificador sintético del proyecto con el nonce CSP de la prueba ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503000937)). Se separan los valores de prueba y se mantiene la comprobación de privacidad. Reejecución pendiente.

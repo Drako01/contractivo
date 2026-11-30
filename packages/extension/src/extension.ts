@@ -53,6 +53,10 @@ class ControlCenter implements vscode.Disposable {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
+        else if (action === 'build-plan' && this.selected && this.isCurrent(panel, this.selected)) {
+          try { this.sessions.buildPlan(Date.now()); }
+          catch { await vscode.window.showInformationMessage(labels.planUnavailable); }
+        }
         else if (action === 'preview-request') await this.previewRequest(panel);
         else if (action === 'configure-environment') await this.configureEnvironment(panel);
         else if (action === 'clear-environment' && this.selected && this.isCurrent(panel, this.selected)) {
@@ -263,6 +267,7 @@ class ControlCenter implements vscode.Disposable {
       inventory: this.inventory,
       environment: this.sessions.environment,
       preview: this.sessions.preview,
+      plan: this.sessions.plan(Date.now()),
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,
