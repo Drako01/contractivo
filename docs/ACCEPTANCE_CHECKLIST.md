@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #21 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #22 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -168,3 +168,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #21: SHA `19351abf5e47330551c2a22939c92075ba91aaf8`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46499145314)); squash merge `bb0586e761f080271287bcc58d2346ba79b609d4`.
 - RF-02/RF-06/RF-35: diagnóstico de bindings de path ausentes, sobrantes o plantillas malformadas, respetando herencia/override y evitando inferencias adicionales cuando la metadata no es verificable. Se conserva inventario y procedencia; no se construye ni ejecuta un request. Tests NOT RUN/PENDING en SHA nuevo; RF-06 permanece pendiente hasta implementación de request builder.
+
+## M1 — décimo noveno incremento
+
+- PR #22: SHA `27d984f4b2daa3261d96e0f5be83e0c0849d29be`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46499419014)); squash merge `7ff0c011f1e8c2deb1f1c4cccf37dd8cf156c001`.
+- RF-02/RF-26/RF-33/RNF-03: instrucciones localizadas para fallos de origen, formato, límites, duplicados y cambio del archivo, con fallback seguro, preservación del inventario y sin datos crudos en la webview. Pruebas de clasificación, render, Restricted Mode y canary: NOT RUN/PENDING para el SHA nuevo. Gate visual/manual permanece abierto.

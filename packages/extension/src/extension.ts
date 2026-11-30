@@ -5,6 +5,8 @@ import { changeManualOperation, manualInventory } from '../../adapters/src/manua
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { labelsFor } from './labels.ts';
+import { classifyImportFailure } from './import-failure.ts';
+import type { ImportFailure } from './import-failure.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
 import { ProjectSessions } from './project-sessions.ts';
 import { inventoryPage } from './inventory-page.ts';
@@ -26,7 +28,7 @@ class ControlCenter implements vscode.Disposable {
   private get selected(): string | undefined { return this.sessions.selected; }
   private get inventory(): Inventory | undefined { return this.sessions.inventory; }
   private set inventory(value: Inventory | undefined) { this.sessions.inventory = value; }
-  private importFailed = false;
+  private importFailed?: ImportFailure;
   private manualFailed = false;
 
   show(): void {
@@ -79,7 +81,7 @@ class ControlCenter implements vscode.Disposable {
     const uri = picked.folder.uri.toString();
     if (!localFolders().some((folder) => folder.uri.toString() === uri)) return;
     if (this.selected !== uri) {
-      this.importFailed = false;
+      this.importFailed = undefined;
       this.manualFailed = false;
     }
     this.sessions.select(uri);
@@ -98,17 +100,17 @@ class ControlCenter implements vscode.Disposable {
       openLabel: labelsFor(vscode.env.language).importContract,
     });
     if (!picked?.length || picked[0].scheme !== 'file' || !this.isCurrent(panel, root)) return;
-    this.importFailed = false;
+    this.importFailed = undefined;
     this.manualFailed = false;
     if (this.inventory?.source.kind === 'manual' && !await this.confirmReplacement(panel, root)) return;
     try {
       const inventory = await importWorkspaceContract(project.uri.fsPath, picked[0].fsPath);
       if (!this.isCurrent(panel, root)) return;
       this.inventory = inventory;
-    } catch {
+    } catch (error) {
       if (!this.isCurrent(panel, root)) return;
       // Do not expose filesystem paths, raw input or parser exception text.
-      this.importFailed = true;
+      this.importFailed = classifyImportFailure(error);
     }
   }
 
@@ -133,7 +135,7 @@ class ControlCenter implements vscode.Disposable {
     });
     if (path === undefined || !this.isCurrent(panel, root)) return;
     this.manualFailed = false;
-    this.importFailed = false;
+    this.importFailed = undefined;
     try {
       const current = this.inventory?.source.kind === 'manual' ? this.inventory.operations : [];
       const next = manualInventory([...current, { method, path }]);
@@ -176,10 +178,10 @@ class ControlCenter implements vscode.Disposable {
         this.inventory = changeManualOperation(snapshot, picked.operation.id, { method, path });
       }
       this.manualFailed = false;
-      this.importFailed = false;
+      this.importFailed = undefined;
     } catch {
       if (current()) {
-        this.importFailed = false;
+        this.importFailed = undefined;
         this.manualFailed = true;
       }
     }
@@ -195,7 +197,7 @@ class ControlCenter implements vscode.Disposable {
     this.sessions.reconcile(folders.map((folder) => folder.uri.toString()), vscode.workspace.isTrusted);
     const project = folders.find((folder) => folder.uri.toString() === this.selected);
     if (!project || !vscode.workspace.isTrusted) {
-      this.importFailed = false;
+      this.importFailed = undefined;
       this.manualFailed = false;
     }
     if (this.pageInventory !== this.inventory || this.pageRoot !== this.selected) {
