@@ -135,3 +135,15 @@ test('real fixture checks nested numeric constraints without retaining observati
     assert.ok(!JSON.stringify(result.schema).includes('quantity'));
   }
 });
+
+test('source rounding cannot create a false PASS for numeric or cardinality schema limits', () => {
+  const source = (schema) => '{"openapi":"3.1.0","paths":{"/orders":{"get":{"responses":{"200":{"content":{"application/json":{"schema":' + schema + '}}}}}}}}';
+  for (const declaration of ['{"type":"number","minimum":1.000000000000000001}',
+    '{"type":"string","minLength":1.000000000000000001}']) {
+    const inventory = importOpenApiJson(source(declaration), 'fixture.json');
+    const rule = inventory.content[inventory.operations[0].id].responses[0].schemaRules[0].rule;
+    assert.equal(rule.kind, 'unsupported');
+  }
+  const canonical = importOpenApiJson(source('{"type":"number","minimum":1}'), 'fixture.json');
+  assert.equal(canonical.content[canonical.operations[0].id].responses[0].schemaRules[0].rule.kind, 'type');
+});

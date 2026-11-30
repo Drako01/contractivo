@@ -80,6 +80,7 @@ export function declaredContent(
   diagnostics: Diagnostic[],
   resolve: MetadataResolver,
   schemaDialect: '3.0' | '3.1' | 'unsupported' = 'unsupported',
+  exactIntegerSource = false,
 ): DeclaredContent {
   let request = EMPTY;
   if (operation.requestBody !== undefined) {
@@ -116,7 +117,7 @@ export function declaredContent(
           const entry = (definition.value as Record<string, unknown>).content as Record<string, unknown>;
           const representation = entry[media];
           return record(representation) && Object.hasOwn(representation, 'schema')
-            ? [Object.freeze({ media, rule: compileRootSchema(representation.schema, schemaDialect) })] : [];
+            ? [Object.freeze({ media, rule: compileRootSchema(representation.schema, schemaDialect, exactIntegerSource) })] : [];
         }) : [];
         responses.push(Object.freeze({
           status, mediaTypes,

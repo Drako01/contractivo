@@ -91,6 +91,11 @@ function rejectDuplicateJsonKeys(input: string): void {
   }
 }
 
+/** A rounded safe integer must not be mistaken for an exact schema literal. */
+export function canonicalIntegerSource(value: number, source: string | undefined): boolean {
+  return !Number.isSafeInteger(value) || source === String(value) || (value === 0 && source === '-0');
+}
+
 /** Local JSON inventory only. No schema validation, schema expansion or network. */
 export function importOpenApiJson(input: string, sourcePath: string): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
@@ -101,11 +106,16 @@ export function importOpenApiJson(input: string, sourcePath: string): Inventory 
     throw new Error('INVALID_JSON');
   }
   rejectDuplicateJsonKeys(input);
-  return inventoryOpenApi(root, input, sourcePath);
+  const tokens = input.matchAll(/"(?:[^"\\]|\\[\s\S])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/gu);
+  let exactIntegerSource = true;
+  for (const [token] of tokens) {
+    if (!token.startsWith('"') && !canonicalIntegerSource(Number(token), token)) { exactIntegerSource = false; break; }
+  }
+  return inventoryOpenApi(root, input, sourcePath, exactIntegerSource);
 }
 
 /** Normalize a bounded, parsed local document; only bounded internal metadata references. */
-export function inventoryOpenApi(root: unknown, input: string, sourcePath: string): Inventory {
+export function inventoryOpenApi(root: unknown, input: string, sourcePath: string, exactIntegerSource = false): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   const referenceOwners = new Map<string, object>();
   const diagnostics = inspect(root, referenceOwners);
@@ -174,7 +184,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
         inspectPathBindings(path, parameters[operation.id], pointer(location, key), diagnostics);
       }
       content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata,
-        dialect === '3.1' && root.jsonSchemaDialect !== undefined ? 'unsupported' : dialect);
+        dialect === '3.1' && root.jsonSchemaDialect !== undefined ? 'unsupported' : dialect, exactIntegerSource);
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
         ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
         : inheritedSecurity;

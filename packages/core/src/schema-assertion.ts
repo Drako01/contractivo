@@ -54,7 +54,7 @@ function within(value: number, range?: Bounds): boolean {
 }
 
 /** Compile a closed, bounded structural subset. Unsupported descendants invalidate the whole rule. */
-export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupported'): SchemaRule {
+export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupported', exactIntegerSource = true): SchemaRule {
   let nodes = 0;
   const compile = (value: unknown, depth: number): SupportedRule | undefined => {
     if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
@@ -99,7 +99,8 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
     if ((length && !expected.includes('string')) || (itemCount && !expected.includes('array')) ||
         (propertyCount && !expected.includes('object'))) return undefined;
     const numeric = compileNumericRule(value, dialect);
-    if (numeric === false || (numeric && !expected.includes('number') && !expected.includes('integer'))) return undefined;
+    if (numeric === false || (numeric && (!exactIntegerSource || (!expected.includes('number') && !expected.includes('integer'))))) return undefined;
+    if (!exactIntegerSource && (length || itemCount || propertyCount)) return undefined;
     return Object.freeze({ kind: 'type', types: Object.freeze(expected),
       ...(numeric ? { numeric } : {}),
       ...(length ? { length } : {}),
