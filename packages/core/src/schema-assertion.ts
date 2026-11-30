@@ -1,52 +1,103 @@
 import type { Verdict } from './contracts.ts';
+import { parseObservedShape } from './json-shape.ts';
+import type { JsonShape } from './json-shape.ts';
 
 const types = ['object', 'array', 'string', 'boolean', 'number', 'integer', 'null'] as const;
 type JsonType = (typeof types)[number];
-export type SchemaRule = Readonly<{ kind: 'type'; types: readonly JsonType[] }> | Readonly<{ kind: 'unsupported' }>;
+type SupportedRule = Readonly<{
+  kind: 'type';
+  types: readonly JsonType[];
+  properties?: readonly Readonly<{ name: string; rule: SupportedRule }>[];
+  required?: readonly string[];
+  additionalProperties?: boolean;
+  items?: SupportedRule;
+}>;
+export type SchemaRule = SupportedRule | Readonly<{ kind: 'unsupported' }>;
 export type SchemaAssertion = Readonly<{
   verdict: Verdict;
-  reason: 'matched' | 'typeMismatch' | 'invalidJson' | 'unsupported' | 'notObserved' | 'noExpectation';
+  reason: 'matched' | 'typeMismatch' | 'invalidJson' | 'unsupported' | 'notObserved' | 'noExpectation' | 'observationLimit' | 'ambiguousJson';
 }>;
 
 function isType(value: unknown): value is JsonType {
   return typeof value === 'string' && (types as readonly string[]).includes(value);
 }
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function safeName(name: unknown): name is string {
+  return typeof name === 'string' && name.length <= 256;
+}
 
-/** Accept only a closed subset; never discard an unimplemented validation keyword and claim PASS. */
+/** Compile a closed, bounded structural subset. Unsupported descendants invalidate the whole rule. */
 export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupported'): SchemaRule {
-  const unsupported = Object.freeze({ kind: 'unsupported' as const });
-  if (dialect === 'unsupported' || typeof raw !== 'object' || raw === null || Array.isArray(raw)) return unsupported;
-  const schema = raw as Record<string, unknown>;
-  const allowed = dialect === '3.0' ? ['type', 'nullable', 'title', 'description', 'example'] : ['type', 'title', 'description', 'examples'];
-  if (Object.keys(schema).some((key) => !allowed.includes(key))) return unsupported;
-  const declared = dialect === '3.1' && Array.isArray(schema.type) ? schema.type : [schema.type];
-  if (!declared.length || declared.length > types.length || !declared.every(isType) || new Set(declared).size !== declared.length) return unsupported;
-  if (dialect === '3.0' && (declared.includes('null') || (schema.nullable !== undefined && typeof schema.nullable !== 'boolean'))) return unsupported;
-  const expected: JsonType[] = [...declared];
-  if (dialect === '3.0' && schema.nullable === true) expected.push('null');
-  return Object.freeze({ kind: 'type', types: Object.freeze(expected) });
+  let nodes = 0;
+  const compile = (value: unknown, depth: number): SupportedRule | undefined => {
+    if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
+    const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
+      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples'])];
+    if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
+    const declared = dialect === '3.1' && Array.isArray(value.type) ? value.type : [value.type];
+    if (!declared.length || declared.length > types.length || !declared.every(isType) || new Set(declared).size !== declared.length) return undefined;
+    if (dialect === '3.0' && (declared.includes('null') || (value.nullable !== undefined && typeof value.nullable !== 'boolean'))) return undefined;
+    const expected: JsonType[] = [...declared];
+    if (dialect === '3.0' && value.nullable === true) expected.push('null');
+    const properties: { name: string; rule: SupportedRule }[] = [];
+    if (Object.hasOwn(value, 'properties')) {
+      if (!expected.includes('object') || !record(value.properties) || Object.keys(value.properties).length > 64) return undefined;
+      for (const [name, child] of Object.entries(value.properties)) {
+        if (!safeName(name)) return undefined;
+        const rule = compile(child, depth + 1);
+        if (!rule) return undefined;
+        properties.push(Object.freeze({ name, rule }));
+      }
+    }
+    let required: string[] = [];
+    if (Object.hasOwn(value, 'required')) {
+      if (!expected.includes('object') || !Array.isArray(value.required) || value.required.length > 64 ||
+          !value.required.every(safeName) || new Set(value.required).size !== value.required.length) return undefined;
+      required = [...value.required];
+    }
+    if (Object.hasOwn(value, 'additionalProperties') &&
+        (!expected.includes('object') || typeof value.additionalProperties !== 'boolean')) return undefined;
+    let items: SupportedRule | undefined;
+    if (Object.hasOwn(value, 'items')) {
+      if (!expected.includes('array')) return undefined;
+      items = compile(value.items, depth + 1);
+      if (!items) return undefined;
+    }
+    return Object.freeze({ kind: 'type', types: Object.freeze(expected),
+      ...(properties.length ? { properties: Object.freeze(properties) } : {}),
+      ...(required.length ? { required: Object.freeze(required) } : {}),
+      ...(typeof value.additionalProperties === 'boolean' ? { additionalProperties: value.additionalProperties } : {}),
+      ...(items ? { items } : {}),
+    });
+  };
+  return compile(raw, 0) ?? Object.freeze({ kind: 'unsupported' });
 }
 
-// JSON.parse rounds numbers. Determine integer membership from the original decimal lexeme.
-function isIntegerLexeme(input: string): boolean {
-  const match = /^-?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u.exec(input.trim());
-  if (!match) return false;
-  const fraction = match[2] ?? '';
-  const digits = match[1] + fraction;
-  if (!/[1-9]/u.test(digits)) return true;
-  let trailing = 0;
-  for (let i = digits.length - 1; i >= 0 && digits[i] === '0'; i--) trailing++;
-  return Number(match[3] ?? '0') >= fraction.length - trailing;
+function matches(rule: SupportedRule, shape: JsonShape): boolean {
+  if (!rule.types.some((type) => type === shape.kind || (type === 'integer' && shape.kind === 'number' && shape.integer))) return false;
+  if (shape.kind === 'object') {
+    if (rule.required?.some((name) => !shape.properties.has(name))) return false;
+    const declared = new Map(rule.properties?.map(({ name, rule }) => [name, rule]));
+    for (const [name, child] of shape.properties) {
+      const property = declared.get(name);
+      if (property ? !matches(property, child) : rule.additionalProperties === false) return false;
+    }
+  }
+  if (shape.kind === 'array' && rule.items) {
+    const items = rule.items;
+    if (shape.items.some((child) => !matches(items, child))) return false;
+  }
+  return true;
 }
 
-/** Only a supported root schema is evaluated; no values or parse errors leave this function. */
+/** No observed names, values, paths or raw errors leave the evaluator. */
 export function assertRootSchema(rule: SchemaRule, json: string | undefined): SchemaAssertion {
   const result = (verdict: Verdict, reason: SchemaAssertion['reason']): SchemaAssertion => Object.freeze({ verdict, reason });
   if (rule.kind === 'unsupported') return result('UNSUPPORTED', 'unsupported');
   if (json === undefined || json.length === 0) return result('INCONCLUSIVE', 'notObserved');
-  let value: unknown;
-  try { value = JSON.parse(json); } catch { return result('FAIL', 'invalidJson'); }
-  const actual = value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
-  const matched = rule.types.some((type) => type === actual || (type === 'integer' && actual === 'number' && isIntegerLexeme(json)));
-  return matched ? result('PASS', 'matched') : result('FAIL', 'typeMismatch');
+  const parsed = parseObservedShape(json);
+  if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
+  return matches(rule, parsed.shape) ? result('PASS', 'matched') : result('FAIL', 'typeMismatch');
 }

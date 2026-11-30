@@ -179,6 +179,7 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
   const schemaReasons = {
     matched: labels.schemaMatched, typeMismatch: labels.schemaMismatch, invalidJson: labels.schemaInvalidJson,
     unsupported: labels.schemaUnsupported, notObserved: labels.mediaNotObserved, noExpectation: labels.schemaNone,
+    observationLimit: labels.schemaObservationLimit, ambiguousJson: labels.schemaAmbiguousJson,
   };
   const schemaSection = !schema ? '' :
     '<section class="panel" aria-labelledby="schema-assertion"><h2 id="schema-assertion">' + e(labels.schemaTitle) + '</h2>' +
