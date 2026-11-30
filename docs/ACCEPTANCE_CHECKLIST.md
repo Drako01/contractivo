@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #39 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #40 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
-| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items y composición allOf/anyOf/oneOf, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
+| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
@@ -260,3 +260,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #39: SHA `bbcaff74c1c87fd434f32c28e79c1d9f9cf39439`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46514444088)); squash merge `86f071f4e73a3d8c10ac42142e7272f742c8df63`.
 - RF-03/RF-10/RF-26/RF-33/RF-35/RF-39/RNF-02/RNF-03: referencias puras a componentes de schema del mismo documento (JSON/YAML), cadenas y composición/descendientes, ciclo estructural y límites de compilación; diagnósticos consumidos únicamente tras compilación completa. Se conservan diagnósticos de referencias externas, destinos ausentes, siblings, recursos con $id y schemas no soportados. Pruebas core e integración loopback good/regressed: NOT RUN/PENDING en nuevo SHA. Sin resolución entre archivos, anchors, otros destinos internos, schemas recursivos ni gate E2E completo.
+
+## M2 — decimoctavo incremento
+
+- PR #40: SHA `28968bac3c906cf57029baa66414b1cae0d082ac`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46515303884)); squash merge `85dd65dd2e6ae0e16fd0d81d1136c8aad52364a5`.
+- RF-10/RF-26/RF-33/RF-39/RNF-02: not en ambos dialectos, boolean schemas e if/then/else en OpenAPI 3.1, con ramas compiladas antes de evaluar, selección condicional, límites compartidos y agotamiento INCONCLUSIVE, nunca invertido en PASS. Las ramas no soportadas invalidan el schema aun si no se seleccionan. Pruebas core e integración HTTP: NOT RUN/PENDING para nuevo SHA. No se admiten condicionales/boolean schemas 3.0, then/else sin if, ni siblings estructurales sin tipo explícito; otros keywords, gate visual y E2E integral pendientes.

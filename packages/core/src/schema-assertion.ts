@@ -21,6 +21,8 @@ type SupportedRule = Readonly<{
   propertyCount?: Bounds;
   numeric?: NumericRule;
   composition?: readonly Composition[];
+  not?: SupportedRule;
+  conditional?: Readonly<{ condition: SupportedRule; then?: SupportedRule; otherwise?: SupportedRule }>;
 }>;
 export type SchemaRule = SupportedRule | Readonly<{ kind: 'unsupported' }>;
 export type SchemaAssertion = Readonly<{
@@ -64,7 +66,11 @@ export function compileRootSchema(
   let nodes = 0;
   const activeReferences = new Set<object>();
   const compile = (value: unknown, depth: number): SupportedRule | undefined => {
-    if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
+    if (++nodes > 256 || depth > 16 || dialect === 'unsupported') return undefined;
+    if (dialect === '3.1' && typeof value === 'boolean') {
+      return Object.freeze({ kind: 'type', types: Object.freeze(value ? [...types] : []) });
+    }
+    if (!record(value)) return undefined;
     if (Object.hasOwn(value, '$ref')) {
       if (!resolveReference || Object.keys(value).length !== 1 || activeReferences.has(value)) return undefined;
       activeReferences.add(value);
@@ -74,8 +80,8 @@ export function compileRootSchema(
     }
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
       'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
-      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys,
-      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples'])];
+      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys, 'not',
+      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples', 'if', 'then', 'else'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
     const explicitType = Object.hasOwn(value, 'type');
     const compositions: Composition[] = [];
@@ -91,10 +97,25 @@ export function compileRootSchema(
       }
       compositions.push(Object.freeze({ kind, rules: Object.freeze(rules) }));
     }
-    // Without type, support composition-only schemas, not implicit structural or nullable siblings.
+    let negation: SupportedRule | undefined;
+    if (Object.hasOwn(value, 'not')) {
+      negation = compile(value.not, depth + 1);
+      if (!negation) return undefined;
+    }
+    let conditional: SupportedRule['conditional'];
+    if (Object.hasOwn(value, 'if')) {
+      const condition = compile(value.if, depth + 1);
+      const then = Object.hasOwn(value, 'then') ? compile(value.then, depth + 1) : undefined;
+      const otherwise = Object.hasOwn(value, 'else') ? compile(value.else, depth + 1) : undefined;
+      if (!condition || (Object.hasOwn(value, 'then') && !then) ||
+          (Object.hasOwn(value, 'else') && !otherwise)) return undefined;
+      conditional = Object.freeze({ condition, ...(then ? { then } : {}), ...(otherwise ? { otherwise } : {}) });
+    } else if (Object.hasOwn(value, 'then') || Object.hasOwn(value, 'else')) return undefined;
+    // Without type, support logical schemas, not implicit structural or nullable siblings.
     const annotations = ['title', 'description', dialect === '3.0' ? 'example' : 'examples'];
-    if (!explicitType && (!compositions.length ||
-        Object.keys(value).some((key) => !annotations.includes(key) && !(compositionKeys as readonly string[]).includes(key)))) return undefined;
+    const logicalKeys: readonly string[] = [...compositionKeys, 'not', 'if', 'then', 'else'];
+    if (!explicitType && ((!compositions.length && !negation && !conditional) ||
+        Object.keys(value).some((key) => !annotations.includes(key) && !logicalKeys.includes(key)))) return undefined;
     const declared = !explicitType ? [...types] : dialect === '3.1' && Array.isArray(value.type) ? value.type : [value.type];
     if (!declared.length || declared.length > types.length || !declared.every(isType) || new Set(declared).size !== declared.length) return undefined;
     if (dialect === '3.0' && ((explicitType && declared.includes('null')) || (value.nullable !== undefined && typeof value.nullable !== 'boolean'))) return undefined;
@@ -142,6 +163,8 @@ export function compileRootSchema(
     return Object.freeze({ kind: 'type', types: Object.freeze(expected),
       ...(numeric ? { numeric } : {}),
       ...(compositions.length ? { composition: Object.freeze(compositions) } : {}),
+      ...(negation ? { not: negation } : {}),
+      ...(conditional ? { conditional } : {}),
       ...(length ? { length } : {}),
       ...(itemCount ? { itemCount } : {}),
       ...(propertyCount ? { propertyCount } : {}),
@@ -200,6 +223,15 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
     }
     if (budget.exhausted) return false;
   }
+  if (rule.not) {
+    const excluded = matches(rule.not, shape, budget);
+    if (budget.exhausted || excluded) return false;
+  }
+  if (rule.conditional) {
+    const selected = matches(rule.conditional.condition, shape, budget)
+      ? rule.conditional.then : rule.conditional.otherwise;
+    if (budget.exhausted || (selected && !matches(selected, shape, budget))) return false;
+  }
   return true;
 }
 
@@ -207,7 +239,11 @@ function hasNumeric(rule: SupportedRule): boolean {
   return Boolean(rule.numeric || rule.properties?.some(({ rule: child }) => hasNumeric(child)) ||
     (rule.items && hasNumeric(rule.items)) ||
     (typeof rule.additionalProperties === 'object' && hasNumeric(rule.additionalProperties)) ||
-    rule.composition?.some(({ rules }) => rules.some(hasNumeric)));
+    rule.composition?.some(({ rules }) => rules.some(hasNumeric)) ||
+    (rule.not && hasNumeric(rule.not)) ||
+    (rule.conditional && (hasNumeric(rule.conditional.condition) ||
+      (rule.conditional.then && hasNumeric(rule.conditional.then)) ||
+      (rule.conditional.otherwise && hasNumeric(rule.conditional.otherwise)))));
 }
 
 /** No observed names, values, paths or raw errors leave the evaluator. */
