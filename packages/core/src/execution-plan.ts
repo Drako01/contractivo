@@ -1,0 +1,27 @@
+import type { RequestPreview } from './request-preview.ts';
+
+export type PlanDraft = Readonly<{
+  schemaVersion: 1;
+  projectId: string;
+  environmentId: 'local-test';
+  environmentKind: 'disposable';
+  baseUrl: string;
+  request: RequestPreview;
+  runTimeoutMs: number;
+  createdAt: number;
+  expiresAt: number;
+}>;
+
+export type ExecutionPlan = Readonly<PlanDraft & { sha256: string }>;
+
+export const PLAN_TTL_MS = 5 * 60_000;
+
+/** Fixed field order, no ambient values or credentials. */
+export function canonicalPlan(draft: PlanDraft): string {
+  const r = draft.request;
+  return JSON.stringify([
+    draft.schemaVersion, draft.projectId, draft.environmentId, draft.environmentKind,
+    draft.baseUrl, r.operationId, r.contractSha256, r.method, r.url, r.requestCount,
+    r.requestTimeoutMs, r.maxResponseBytes, draft.runTimeoutMs, draft.createdAt, draft.expiresAt,
+  ]);
+}
