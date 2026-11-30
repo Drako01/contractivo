@@ -58,3 +58,43 @@ test('synthetic good and regressed order API yields schema PASS and FAIL without
     assert.ok(!JSON.stringify(result.schema).includes('quantity'));
   }
 });
+
+test('schema size constraints count Unicode code points, array elements and object properties', () => {
+  for (const dialect of ['3.0', '3.1']) {
+    const stringRule = { type: 'string', minLength: 2, maxLength: 2 };
+    assert.equal(check(stringRule, '"😀a"', dialect).verdict, 'PASS');
+    assert.equal(check(stringRule, '"\uD83D\uDE00"', dialect).verdict, 'FAIL');
+    assert.equal(check(stringRule, '"e\u0301"', dialect).verdict, 'PASS');
+    assert.equal(check(stringRule, '"abc"', dialect).verdict, 'FAIL');
+    assert.equal(check({ type: 'array', minItems: 1, maxItems: 2 }, '[null,true]', dialect).verdict, 'PASS');
+    assert.equal(check({ type: 'array', minItems: 1 }, '[]', dialect).verdict, 'FAIL');
+    assert.equal(check({ type: 'object', maxProperties: 1 }, '{"a":1,"b":2}', dialect).verdict, 'FAIL');
+    assert.equal(check({ type: 'object', minProperties: 1 }, '{"a":null}', dialect).verdict, 'PASS');
+  }
+  assert.equal(check({ type: ['string', 'null'], minLength: 2 }, 'null').verdict, 'PASS');
+  assert.equal(check({ type: 'string', minLength: 3, maxLength: 1 }, '"ab"').verdict, 'FAIL');
+  for (const invalid of [-1, 0.5, '1', null, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(check({ type: 'string', minLength: invalid }, '"a"').verdict, 'UNSUPPORTED');
+  }
+  assert.equal(check({ type: 'integer', minItems: 1 }, '1').verdict, 'UNSUPPORTED');
+  assert.equal(check({ type: 'object', properties: { x: { type: 'string', maxLength: 0 } } }, '{"x":"private-canary"}').verdict, 'FAIL');
+});
+
+test('real loopback fixture validates cardinality and nested string lengths without exposing values', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  for (const [minItems, verdict] of [[1, 'PASS'], [2, 'FAIL']]) {
+    const inventory = importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: {
+      '/orders': { get: { responses: { 200: { content: { 'application/json': { schema: {
+        type: 'object', minProperties: 1, properties: { orders: { type: 'array', minItems,
+          items: { type: 'object', properties: { id: { type: 'string', minLength: 1 } } } } },
+      } } } } } } },
+    } }), 'fixture.json');
+    const environment = localEnvironment(fixture.origin);
+    const preview = staticRequestPreview(inventory.operations[0], environment);
+    const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+    const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+    assert.equal(result.schema.verdict, verdict);
+    assert.ok(!JSON.stringify(result.schema).includes('synthetic-1'));
+  }
+});

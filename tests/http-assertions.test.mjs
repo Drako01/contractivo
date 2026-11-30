@@ -221,7 +221,7 @@ test('real JSON fixture evaluates selected schema and never retains payload or s
   t.after(() => fixture.close());
   for (const [schema, verdict] of [[{ type: 'object', examples: ['schema-private-canary'] }, 'PASS'],
     [{ type: 'array' }, 'FAIL'], [{ type: 'object', properties: { orders: { type: 'array' } } }, 'PASS'],
-    [{ type: 'object', properties: { orders: { type: 'array', minItems: 1 } } }, 'UNSUPPORTED']]) {
+    [{ type: 'object', properties: { orders: { type: 'array', minItems: 1 } } }, 'PASS']]) {
     const context = setup(fixture.origin, { 200: { description: 'ok', content: {
       'application/json': { schema }, '*/*': { schema: { type: 'array' } },
     } } });

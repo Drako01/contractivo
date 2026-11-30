@@ -3,7 +3,8 @@ export type JsonShape =
   | { kind: 'object'; properties: Map<string, JsonShape> }
   | { kind: 'array'; items: JsonShape[] }
   | { kind: 'number'; integer: boolean }
-  | { kind: 'string' | 'boolean' | 'null' };
+  | { kind: 'string'; length: number }
+  | { kind: 'boolean' | 'null' };
 
 type ShapeResult = { ok: true; shape: JsonShape } |
   { ok: false; reason: 'invalidJson' | 'observationLimit' | 'ambiguousJson' };
@@ -63,7 +64,12 @@ export function parseObservedShape(json: string): ShapeResult {
       if (take() !== ']') throw new Error('invalidJson');
       return { kind: 'array', items };
     }
-    if (current.startsWith('"')) return { kind: 'string' };
+    if (current.startsWith('"')) {
+      const value = JSON.parse(current) as string;
+      let length = 0;
+      for (const _character of value) length++;
+      return { kind: 'string', length };
+    }
     if (current === 'null') return { kind: 'null' };
     if (current === 'true' || current === 'false') return { kind: 'boolean' };
     return { kind: 'number', integer: isIntegerLexeme(current) };

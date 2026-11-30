@@ -4,6 +4,7 @@ import type { JsonShape } from './json-shape.ts';
 
 const types = ['object', 'array', 'string', 'boolean', 'number', 'integer', 'null'] as const;
 type JsonType = (typeof types)[number];
+type Bounds = Readonly<{ min?: number; max?: number }>;
 type SupportedRule = Readonly<{
   kind: 'type';
   types: readonly JsonType[];
@@ -11,6 +12,9 @@ type SupportedRule = Readonly<{
   required?: readonly string[];
   additionalProperties?: boolean;
   items?: SupportedRule;
+  length?: Bounds;
+  itemCount?: Bounds;
+  propertyCount?: Bounds;
 }>;
 export type SchemaRule = SupportedRule | Readonly<{ kind: 'unsupported' }>;
 export type SchemaAssertion = Readonly<{
@@ -28,12 +32,31 @@ function safeName(name: unknown): name is string {
   return typeof name === 'string' && name.length <= 256;
 }
 
+/** Bounds are nonnegative integers; reject values that cannot be represented exactly. */
+function bounds(value: Record<string, unknown>, minKey: string, maxKey: string): Bounds | undefined | false {
+  const hasMin = Object.hasOwn(value, minKey);
+  const hasMax = Object.hasOwn(value, maxKey);
+  if (!hasMin && !hasMax) return undefined;
+  const min = value[minKey];
+  const max = value[maxKey];
+  const valid = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+  if ((hasMin && !valid(min)) || (hasMax && !valid(max))) return false;
+  // Contradictory valid bounds describe an unsatisfiable constraint, not an unsupported keyword.
+  return Object.freeze({ ...(hasMin ? { min: min as number } : {}), ...(hasMax ? { max: max as number } : {}) });
+}
+
+function within(value: number, range?: Bounds): boolean {
+  return !range || ((range.min === undefined || value >= range.min) &&
+    (range.max === undefined || value <= range.max));
+}
+
 /** Compile a closed, bounded structural subset. Unsupported descendants invalidate the whole rule. */
 export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupported'): SchemaRule {
   let nodes = 0;
   const compile = (value: unknown, depth: number): SupportedRule | undefined => {
     if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
+      'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
       ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
     const declared = dialect === '3.1' && Array.isArray(value.type) ? value.type : [value.type];
@@ -65,7 +88,16 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
       items = compile(value.items, depth + 1);
       if (!items) return undefined;
     }
+    const length = bounds(value, 'minLength', 'maxLength');
+    const itemCount = bounds(value, 'minItems', 'maxItems');
+    const propertyCount = bounds(value, 'minProperties', 'maxProperties');
+    if (length === false || itemCount === false || propertyCount === false) return undefined;
+    if ((length && !expected.includes('string')) || (itemCount && !expected.includes('array')) ||
+        (propertyCount && !expected.includes('object'))) return undefined;
     return Object.freeze({ kind: 'type', types: Object.freeze(expected),
+      ...(length ? { length } : {}),
+      ...(itemCount ? { itemCount } : {}),
+      ...(propertyCount ? { propertyCount } : {}),
       ...(properties.length ? { properties: Object.freeze(properties) } : {}),
       ...(required.length ? { required: Object.freeze(required) } : {}),
       ...(typeof value.additionalProperties === 'boolean' ? { additionalProperties: value.additionalProperties } : {}),
@@ -77,7 +109,10 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
 
 function matches(rule: SupportedRule, shape: JsonShape): boolean {
   if (!rule.types.some((type) => type === shape.kind || (type === 'integer' && shape.kind === 'number' && shape.integer))) return false;
+  if (shape.kind === 'string' && !within(shape.length, rule.length)) return false;
+  if (shape.kind === 'array' && !within(shape.items.length, rule.itemCount)) return false;
   if (shape.kind === 'object') {
+    if (!within(shape.properties.size, rule.propertyCount)) return false;
     if (rule.required?.some((name) => !shape.properties.has(name))) return false;
     const declared = new Map(rule.properties?.map(({ name, rule }) => [name, rule]));
     for (const [name, child] of shape.properties) {
