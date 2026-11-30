@@ -1,3 +1,4 @@
+import type { HttpObservation } from '../../core/src/http-observation.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
@@ -16,13 +17,14 @@ export type PanelState = Readonly<{
   preview?: RequestPreview;
   plan?: ExecutionPlan;
   approved?: boolean;
+  observation?: Readonly<{ hash: string; observation: HttpObservation }>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
   diagnosticPage?: number;
 }>;
 
-type PanelAction = 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
+type PanelAction = 'run-plan' | 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
   'previous-operations' | 'next-operations' | 'previous-diagnostics' | 'next-diagnostics';
 
 export function panelAction(value: unknown): PanelAction | undefined {
@@ -30,7 +32,7 @@ export function panelAction(value: unknown): PanelAction | undefined {
   const fields = Object.keys(value);
   if (fields.length !== 1 || fields[0] !== 'action') return undefined;
   const action = (value as Record<string, unknown>).action;
-  return action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
+  return action === 'run-plan' || action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
     action === 'previous-operations' || action === 'next-operations' ||
     action === 'previous-diagnostics' || action === 'next-diagnostics' ? action : undefined;
 }
@@ -93,9 +95,21 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
       e(labels.planExpires) + '</dt><dd>' + e(new Date(plan.expiresAt).toISOString()) + '</dd></div><div><dt>' +
       e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
     (plan ? '<p role="status">' + e(state.approved ? labels.approvalGranted : labels.approvalRequired) + '</p>' +
-      (state.approved ? '<button type="button" id="revoke-plan" class="secondary">' + e(labels.approvalRevoke) + '</button> ' :
+      (state.approved ? '<button type="button" id="run-plan">' + e(labels.runStart) + '</button> <button type="button" id="revoke-plan" class="secondary">' + e(labels.approvalRevoke) + '</button> ' :
         '<button type="button" id="approve-plan">' + e(labels.approvalReview) + '</button> ') : '') +
     '<button type="button" id="build-plan" class="secondary">' + e(labels.planBuild) + '</button></section>';
+  const observed = preview ? state.observation : undefined;
+  const result = observed?.observation;
+  const outcomeLabels = {
+    observed: labels.runObserved, redirect: labels.runRedirect, blocked: labels.runBlocked,
+    cancelled: labels.runCancelled, timeout: labels.runTimeout, responseLimit: labels.runLimit,
+    encoding: labels.runEncoding, connection: labels.runConnection,
+  };
+  const observationSection = !observed || !result ? '' :
+    '<section class="panel" aria-labelledby="observation"><h2 id="observation">' + e(labels.runResult) + '</h2><p role="status">' +
+    e(outcomeLabels[result.outcome]) + '</p><dl><div><dt>' + e(labels.planHash) + '</dt><dd>' + e(observed.hash) + '</dd></div>' +
+    ('status' in result ? '<div><dt>HTTP</dt><dd>' + result.status + '</dd></div><div><dt>' + e(labels.runBytes) + '</dt><dd>' +
+      result.bytes + ' B</dd></div>' : '') + '</dl><p>' + e(labels.runNoVerdict) + '</p></section>';
   const details = !inventory ? '' :
     '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(manual ? labels.manualSource : inventory.source.path) +
     '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(manual ? labels.manual : inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
@@ -141,6 +155,6 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '</style></head><body><main><header><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#14212D"/><path d="M37 23L20 50L37 77M63 23L80 50L63 77" fill="none" stroke="#36D4C4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 50L46 60L66 40" fill="none" stroke="#A594FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Contractivo</h1><span class="tag">' + e(selected ?? labels.none) + '</span></header>' +
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
-    environmentSection + previewSection + planSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
+    environmentSection + previewSection + planSection + observationSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }
