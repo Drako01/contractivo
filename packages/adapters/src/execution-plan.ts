@@ -8,7 +8,7 @@ import type { RequestPreview } from '../../core/src/request-preview.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
-import { availableRequestPreviews } from './request-preview.ts';
+import { availableRequestPreviews, boundRequestPreview } from './request-preview.ts';
 
 function digest(draft: PlanDraft): string {
   return createHash('sha256').update(canonicalPlan(draft), 'utf8').digest('hex');
@@ -24,7 +24,9 @@ export function createExecutionPlan(
     throw new Error('INVALID_PLAN_CONTEXT');
   }
   const target = localEnvironment(environment.baseUrl);
-  const request = availableRequestPreviews(inventory, target).find((item) => item.operationId === preview.operationId);
+  const request = preview.bindings === undefined
+    ? availableRequestPreviews(inventory, target).find((item) => item.operationId === preview.operationId)
+    : boundRequestPreview(inventory, target, preview.operationId, preview.bindings);
   if (!request || !isBodyExpectation(preview.bodyExpectation) || !isStatusExpectation(preview.statusExpectation) || !isHeaderExpectations(preview.headerExpectations) || !validRequestPointerExpectations(preview) || request.contractSha256 !== preview.contractSha256 ||
       request.method !== preview.method || request.url !== preview.url ||
       request.requestCount !== preview.requestCount || request.requestTimeoutMs !== preview.requestTimeoutMs ||

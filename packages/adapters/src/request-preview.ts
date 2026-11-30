@@ -2,6 +2,9 @@ import { staticRequestPreview } from '../../core/src/request-preview.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
+import type { DeclaredParameter } from './operation-parameters.ts';
+import type { OperationRef } from '../../core/src/contracts.ts';
+import { MAX_BINDINGS, normalizeBindings, serializeBoundTarget, validBindingValue } from '../../core/src/request-bindings.ts';
 
 /** Only review the initial credential-free, parameter-free subset. No IO. */
 export function availableRequestPreviews(inventory: Inventory, environment: LocalEnvironment): readonly RequestPreview[] {
@@ -17,4 +20,43 @@ export function availableRequestPreviews(inventory: Inventory, environment: Loca
     catch { /* Unsupported operations remain in the inventory, never in this preview. */ }
   }
   return Object.freeze(previews);
+}
+
+export type ParameterizedChoice = Readonly<{ operation: OperationRef; parameters: readonly DeclaredParameter[] }>;
+
+export function parameterizedChoices(inventory: Inventory): readonly ParameterizedChoice[] {
+  if (inventory.diagnostics.length || inventory.source.kind !== 'openapi') return Object.freeze([]);
+  const choices: ParameterizedChoice[] = [];
+  for (const operation of inventory.operations) {
+    const parameters = inventory.parameters[operation.id] ?? [];
+    if ((operation.method !== 'GET' && operation.method !== 'HEAD') || !parameters.length ||
+        parameters.length > MAX_BINDINGS || parameters.some((parameter) => !parameter.scalarType) ||
+        (inventory.content[operation.id]?.request.length ?? 0) > 0) continue;
+    const security = inventory.security[operation.id];
+    if (security && (!security.complete || security.alternatives.some((alternative) => alternative.length > 0))) continue;
+    const dummy = parameters.filter((parameter) => parameter.in === 'path').map((parameter) =>
+      ({ in: parameter.in, name: parameter.name, value: 'synthetic' }));
+    if (serializeBoundTarget(operation.path, dummy) === undefined) continue;
+    choices.push(Object.freeze({ operation, parameters }));
+  }
+  return Object.freeze(choices);
+}
+
+/** Rebuild an exact preview from declared parameters and explicitly supplied synthetic values. */
+export function boundRequestPreview(inventory: Inventory, environment: LocalEnvironment, operationId: string, raw: unknown): RequestPreview {
+  const choice = parameterizedChoices(inventory).find(({ operation }) => operation.id === operationId);
+  const bindings = normalizeBindings(raw);
+  if (!choice || !bindings) throw new Error('INVALID_REQUEST_BINDINGS');
+  for (const binding of bindings) {
+    const declared = choice.parameters.find((parameter) => parameter.in === binding.in && parameter.name === binding.name);
+    if (!declared?.scalarType || !validBindingValue(declared.scalarType, binding.value)) throw new Error('INVALID_REQUEST_BINDINGS');
+  }
+  if (choice.parameters.some((parameter) => parameter.required &&
+      !bindings.some((binding) => binding.in === parameter.in && binding.name === parameter.name))) throw new Error('INVALID_REQUEST_BINDINGS');
+  const path = serializeBoundTarget(choice.operation.path, bindings);
+  if (path === undefined) throw new Error('INVALID_REQUEST_BINDINGS');
+  const operation = choice.operation;
+  // Reuse literal preview's target, method and budget checks with a harmless path.
+  const base = staticRequestPreview({ ...operation, path: '/' }, environment);
+  return Object.freeze({ ...base, url: base.url.slice(0, -1) + path, bindings });
 }
