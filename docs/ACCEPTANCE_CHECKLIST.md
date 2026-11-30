@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #25 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #26 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
-| RF-07 Plan | Parcial: borrador inmutable con hash y expiración | Cambio de plan invalida autorización | M2 |
+| RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Pendiente | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Pendiente | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
@@ -189,4 +189,9 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - PR #25: SHA `c6f2d9e0aa6df422b8e7b68cb007242d79c1c2be`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46502536550)); squash merge `de26d2ec8056e7a3c212567f70a67876ce99758c`.
 - RF-01/RF-07/RF-26/RF-35/RNF-03/RNF-07: borrador inmutable local de una solicitud, hash canónico SHA-256, scope de sesión opaco, expiración de cinco minutos, reconstrucción desde inventario y revalidación de contexto, panel EN/ES/PT-BR sin autorización ni red. Pruebas NOT RUN/PENDING en SHA nuevo. La expiración se revalida al consultar el estado; no hay ejecución, consentimiento, persistencia ni gate E2E cerrado.
 
-- Primer CI PR #26: SHA `52e4a8022da443339e412c1fd5fd06fd4236e922`, typecheck PASS, tests FAIL por coincidencia del identificador sintético del proyecto con el nonce CSP de la prueba ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503000937)). Se separan los valores de prueba y se mantiene la comprobación de privacidad. Reejecución pendiente.
+- Primer CI PR #26: SHA `52e4a8022da443339e412c1fd5fd06fd4236e922`, typecheck PASS, tests FAIL por coincidencia del identificador sintético del proyecto con el nonce CSP de la prueba ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503000937)). Se separan los valores de prueba y se mantiene la comprobación de privacidad. Reejecución aprobada en el SHA registrado en el siguiente incremento.
+
+## M2 — cuarto incremento
+
+- PR #26: SHA `48afc59cc7b2516af9ccd5ad6a3da1da5088da71`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503191648)); squash merge `03ae73cb2133cdfae7fbc772d106d2212a7839fe`.
+- RF-01/RF-07/RF-26/RF-33/RNF-03/RNF-07: aprobación modal nativa del plan exacto, confirmación de API autorizada, relectura del contrato importado, revocación, consumo atómico de un solo uso y descarte al cambiar contexto o cerrar panel. Tests NOT RUN/PENDING para SHA nuevo. Sin tráfico ni ejecución en UI; queda pendiente revalidar fuente inmediatamente antes de ejecutar y probar autorización modal en Extension Host real.

@@ -10,6 +10,7 @@ export class ProjectSessions {
   private root?: string;
   private projectId?: string;
   private executionPlan?: ExecutionPlan;
+  private approvedPlan?: ExecutionPlan;
   private requestPreview?: RequestPreview;
   private readonly snapshots = new Map<string, Inventory>();
   private readonly environments = new Map<string, LocalEnvironment>();
@@ -27,6 +28,7 @@ export class ProjectSessions {
     if (this.root === undefined) return;
     this.requestPreview = undefined;
     this.executionPlan = undefined;
+    this.approvedPlan = undefined;
     if (value === undefined) this.snapshots.delete(this.root);
     else this.snapshots.set(this.root, value);
   }
@@ -39,6 +41,7 @@ export class ProjectSessions {
     if (this.root === undefined) return;
     this.requestPreview = undefined;
     this.executionPlan = undefined;
+    this.approvedPlan = undefined;
     if (value === undefined) this.environments.delete(this.root);
     else this.environments.set(this.root, value);
   }
@@ -51,10 +54,12 @@ export class ProjectSessions {
     if (!this.root || !this.inventory || !this.environment) return;
     this.requestPreview = value;
     this.executionPlan = undefined;
+    this.approvedPlan = undefined;
   }
 
   buildPlan(now: number): ExecutionPlan | undefined {
     if (!this.projectId || !this.inventory || !this.environment || !this.preview) return undefined;
+    this.approvedPlan = undefined;
     this.executionPlan = createExecutionPlan(this.projectId, this.inventory, this.environment, this.preview, now);
     return this.executionPlan;
   }
@@ -64,8 +69,33 @@ export class ProjectSessions {
     if (!plan || !this.projectId || !this.inventory || !this.environment || !this.preview ||
         !isCurrentPlan(plan, this.projectId, this.inventory, this.environment, this.preview, now)) {
       this.executionPlan = undefined;
+      this.approvedPlan = undefined;
     }
     return this.executionPlan;
+  }
+
+  /** Only the host may call this after an explicit confirmation of this exact draft. */
+  approve(plan: ExecutionPlan, now: number): boolean {
+    if (this.plan(now) !== plan) return false;
+    this.approvedPlan = plan;
+    return true;
+  }
+
+  isApproved(now: number): boolean {
+    const current = this.plan(now);
+    return current !== undefined && this.approvedPlan === current;
+  }
+
+  revokeApproval(): void {
+    this.approvedPlan = undefined;
+  }
+
+  /** Atomically consume consent and the reviewed draft before any future transport call. */
+  consumeApproval(plan: ExecutionPlan, now: number): ExecutionPlan | undefined {
+    if (!this.isApproved(now) || this.approvedPlan !== plan) return undefined;
+    this.approvedPlan = undefined;
+    this.executionPlan = undefined;
+    return plan;
   }
 
   select(root: string): void {
@@ -73,6 +103,7 @@ export class ProjectSessions {
     if (this.root !== root) {
       this.requestPreview = undefined;
       this.executionPlan = undefined;
+    this.approvedPlan = undefined;
       this.projectId = randomBytes(16).toString('hex');
     }
     this.root = root;
@@ -91,6 +122,7 @@ export class ProjectSessions {
       this.projectId = undefined;
       this.requestPreview = undefined;
       this.executionPlan = undefined;
+    this.approvedPlan = undefined;
     }
   }
 }
