@@ -1,5 +1,7 @@
 import type { Labels } from './labels.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
+import { inventoryPage } from './inventory-page.ts';
+import type { InventoryPage } from './inventory-page.ts';
 
 export type PanelState = Readonly<{
   trusted: boolean;
@@ -8,14 +10,21 @@ export type PanelState = Readonly<{
   inventory?: Inventory;
   importFailed?: boolean;
   manualFailed?: boolean;
+  operationPage?: number;
+  diagnosticPage?: number;
 }>;
 
-export function panelAction(value: unknown): 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' | undefined {
+type PanelAction = 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
+  'previous-operations' | 'next-operations' | 'previous-diagnostics' | 'next-diagnostics';
+
+export function panelAction(value: unknown): PanelAction | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const fields = Object.keys(value);
   if (fields.length !== 1 || fields[0] !== 'action') return undefined;
   const action = (value as Record<string, unknown>).action;
-  return action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ? action : undefined;
+  return action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
+    action === 'previous-operations' || action === 'next-operations' ||
+    action === 'previous-diagnostics' || action === 'next-diagnostics' ? action : undefined;
 }
 
 export function isProjectSelection(value: unknown): boolean {
@@ -28,12 +37,23 @@ function escape(value: string): string {
   })[character]!);
 }
 
+function pageNavigation<T>(page: InventoryPage<T>, section: 'operations' | 'diagnostics', labels: Labels): string {
+  if (!page.hasPrevious && !page.hasNext) return '';
+  const range = labels.pageRange.replace('{start}', String(page.start)).replace('{end}', String(page.end)).replace('{total}', String(page.total));
+  const title = section === 'operations' ? labels.operations : labels.diagnostics;
+  return '<nav aria-label="' + escape(title) + '"><p>' + escape(range) + '</p>' +
+    (page.hasPrevious ? '<button type="button" class="secondary" id="previous-' + section + '">' + escape(labels.previousPage) + '</button> ' : '') +
+    (page.hasNext ? '<button type="button" class="secondary" id="next-' + section + '">' + escape(labels.nextPage) + '</button>' : '') + '</nav>';
+}
+
 export function renderPanel(nonce: string, labels: Labels, state: PanelState): string {
   if (!/^[a-f0-9]{32}$/u.test(nonce)) throw new Error('INVALID_NONCE');
   const e = escape;
   const selected = state.trusted ? state.project : undefined;
   const inventory = selected ? state.inventory : undefined;
   const manual = inventory?.source.kind === 'manual';
+  const operationPage = inventoryPage(inventory?.operations ?? [], state.operationPage);
+  const diagnosticPage = inventoryPage(inventory?.diagnostics ?? [], state.diagnosticPage);
   const title = !state.trusted ? labels.lockedTitle : !state.hasWorkspace
     ? labels.openFolder : selected ? (manual ? labels.manualTitle : inventory ? labels.importedTitle : labels.readyTitle) : labels.selectTitle;
   const hint = !state.trusted ? labels.lockedHint : !state.hasWorkspace
@@ -48,7 +68,7 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(manual ? labels.manualSource : inventory.source.path) +
     '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(manual ? labels.manual : inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
     '<section class="panel" aria-labelledby="operations"><h2 id="operations">' + e(labels.operations) + ' (' + inventory.operations.length + ')</h2>' +
-    (inventory.operations.length ? '<ul class="entries">' + inventory.operations.slice(0, 100).map((operation) => {
+    (inventory.operations.length ? '<ul class="entries">' + operationPage.items.map((operation) => {
       const parameters = inventory.parameters[operation.id] ?? [];
       const summary = parameters.length ? '<details><summary>' + e(labels.parameters) + ' (' + parameters.length + ')</summary><ul>' +
         parameters.slice(0, 10).map((parameter) => '<li><code>' + e(parameter.in) + ' · ' + e(parameter.name) + '</code> — ' +
@@ -75,12 +95,12 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
                 '</li>').join('') + '</ul>') + '</li>').join('') + '</ol>') + '</details>' : '';
       return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + contentSummary + securitySummary + '</li>';
     }).join('') + '</ul>' : '<p>' + e(labels.emptyOperations) + '</p>') +
-    (inventory.operations.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') +
+    pageNavigation(operationPage, 'operations', labels) +
     (manual && inventory.operations.length ? '<button type="button" id="edit-manual" class="secondary">' + e(labels.editManual) + '</button> ' +
       '<button type="button" id="remove-manual" class="secondary">' + e(labels.removeManual) + '</button>' : '') + '</section>' +
     '<section class="panel" aria-labelledby="diagnostics"><h2 id="diagnostics">' + e(labels.diagnostics) + ' (' + inventory.diagnostics.length + ')</h2>' +
-    (inventory.diagnostics.length ? '<ul class="entries">' + inventory.diagnostics.slice(0, 100).map((diagnostic) => '<li><strong>' + e(diagnostic.code) + '</strong> <code>' + e(diagnostic.pointer) + '</code></li>').join('') + '</ul>' : '<p>' + e(labels.noDiagnostics) + '</p>') +
-    (inventory.diagnostics.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') + '</section>';
+    (inventory.diagnostics.length ? '<ul class="entries">' + diagnosticPage.items.map((diagnostic) => '<li><strong>' + e(diagnostic.code) + '</strong> <code>' + e(diagnostic.pointer) + '</code></li>').join('') + '</ul>' : '<p>' + e(labels.noDiagnostics) + '</p>') +
+    pageNavigation(diagnosticPage, 'diagnostics', labels) + '</section>';
   return '<!doctype html><html lang="' + e(labels.lang) + '"><head><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;nonce-' + nonce + '&apos;; script-src &apos;nonce-' + nonce + '&apos;;">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -90,5 +110,5 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
     details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));</script></body></html>';
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }

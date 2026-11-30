@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #18 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #19 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -153,3 +153,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #18: SHA `adeec008467317d0f1d0ab72b9292bb980523f39`, Ubuntu / Node 22.16.0 / VS Code 1.99.0, frozen install, typecheck, 45 PASS / 0 FAIL, build y launcher/host smoke trusted y Restricted Mode PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46497714458)); squash merge `e6ab3f0c5dac7645f17706f5a328cf2d8049f5eb`.
 - RF-01/RF-04/RF-26/RNF-03: aislamiento y recuperación de snapshots por root explícito, sin persistencia ni red, eliminación de sesiones al remover carpetas o perder confianza. Pruebas de aislamiento, selección, purga y restablecimiento: NOT RUN/PENDING en SHA nuevo. No se afirma persistencia entre recargas ni validación interactiva multi-root en Extension Host; los planes pertenecen a M2. Gate parcial.
+
+## M1 — décimo sexto incremento
+
+- PR #19: SHA `5e34743339784facfd8ba5817d0c03364aab4b16`, Ubuntu / Node 22.16.0 / VS Code 1.99.0, frozen install, typecheck, 48 PASS / 0 FAIL, build y launcher/host smoke trusted y Restricted Mode PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46498079293)); squash merge `60122dd19f5ad4c0effcedbe4d6d780de03fab6b`.
+- RF-02/RF-26/RF-33/RNF-02: paginación independiente de operaciones y diagnósticos (100 por página), límites y navegación sin payload arbitrario, reinicio al cambiar snapshot/root y textos EN/ES/PT-BR. Pruebas de límites y render: NOT RUN/PENDING en SHA nuevo. No se afirma aceptación manual de teclado/foco, rendimiento medido ni ejecución de contratos.
