@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { canonicalPlan, PLAN_TTL_MS } from '../../core/src/execution-plan.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
+import { isPointerExpectation } from '../../core/src/pointer-assertion.ts';
 import { isBodyExpectation, isLiteralRequestPath } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 
@@ -21,7 +22,7 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     path = r.url.slice(env.baseUrl.length);
     if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
         plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') || !isLiteralRequestPath(path) ||
-        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || r.requestCount !== 1 ||
+        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !isPointerExpectation(r.pointerExpectation) || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
         !Number.isSafeInteger(plan.expiresAt) || plan.createdAt < 0 || plan.expiresAt - plan.createdAt !== PLAN_TTL_MS ||

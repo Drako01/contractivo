@@ -9,7 +9,8 @@ import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { ImportFailure } from './import-failure.ts';
-import { bodyExpectationLabel } from './labels.ts';
+import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
+import { bodyExpectationLabel, pointerExpectationLabel } from './labels.ts';
 import type { Labels } from './labels.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { inventoryPage } from './inventory-page.ts';
@@ -24,14 +25,14 @@ export type PanelState = Readonly<{
   preview?: RequestPreview;
   plan?: ExecutionPlan;
   approved?: boolean;
-  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; schema?: SchemaAssertion }>;
+  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; schema?: SchemaAssertion; pointer?: PointerAssertion }>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
   diagnosticPage?: number;
 }>;
 
-type PanelAction = 'configure-body' | 'run-plan' | 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
+type PanelAction = 'configure-pointer' | 'configure-body' | 'run-plan' | 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
   'previous-operations' | 'next-operations' | 'previous-diagnostics' | 'next-diagnostics';
 
 export function panelAction(value: unknown): PanelAction | undefined {
@@ -39,7 +40,7 @@ export function panelAction(value: unknown): PanelAction | undefined {
   const fields = Object.keys(value);
   if (fields.length !== 1 || fields[0] !== 'action') return undefined;
   const action = (value as Record<string, unknown>).action;
-  return action === 'configure-body' || action === 'run-plan' || action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
+  return action === 'configure-pointer' || action === 'configure-body' || action === 'run-plan' || action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
     action === 'previous-operations' || action === 'next-operations' ||
     action === 'previous-diagnostics' || action === 'next-diagnostics' ? action : undefined;
 }
@@ -93,14 +94,14 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     (preview ? '<dl><div><dt>' + e(labels.method) + '</dt><dd>' + e(preview.method) + '</dd></div><div><dt>URL</dt><dd>' +
       e(preview.url) + '</dd></div><div><dt>' + e(labels.environmentBudget) + '</dt><dd>' + preview.requestCount + '</dd></div><div><dt>' +
       e(labels.previewTimeout) + '</dt><dd>' + preview.requestTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.previewBytes) + '</dt><dd>' +
-      preview.maxResponseBytes + ' B</dd></div><div><dt>SHA-256</dt><dd>' + e(preview.contractSha256) + '</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, preview.bodyExpectation)) + '</dd></div></dl><button type="button" class="secondary" id="configure-body">' + e(labels.manualBodyConfigure) + '</button> ' : '') +
+      preview.maxResponseBytes + ' B</dd></div><div><dt>SHA-256</dt><dd>' + e(preview.contractSha256) + '</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, preview.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationLabel(labels, preview.pointerExpectation)) + '</dd></div></dl><button type="button" class="secondary" id="configure-body">' + e(labels.manualBodyConfigure) + '</button> <button type="button" class="secondary" id="configure-pointer">' + e(labels.pointerConfigure) + '</button> ' : '') +
     '<button type="button" id="preview-request">' + e(labels.previewChoose) + '</button></section>';
   const plan = preview ? state.plan : undefined;
   const planSection = !preview ? '' :
     '<section class="panel" aria-labelledby="plan"><h2 id="plan">' + e(labels.planTitle) + '</h2><p>' + e(labels.planHint) + '</p>' +
     (plan ? '<dl><div><dt>' + e(labels.planHash) + '</dt><dd>' + e(plan.sha256) + '</dd></div><div><dt>' +
       e(labels.planExpires) + '</dt><dd>' + e(new Date(plan.expiresAt).toISOString()) + '</dd></div><div><dt>' +
-      e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, plan.request.bodyExpectation)) + '</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
+      e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, plan.request.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationLabel(labels, plan.request.pointerExpectation)) + '</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
     (plan ? '<p role="status">' + e(state.approved ? labels.approvalGranted : labels.approvalRequired) + '</p>' +
       (state.approved ? '<button type="button" id="run-plan">' + e(labels.runStart) + '</button> <button type="button" id="revoke-plan" class="secondary">' + e(labels.approvalRevoke) + '</button> ' :
         '<button type="button" id="approve-plan">' + e(labels.approvalReview) + '</button> ') : '') +
@@ -175,6 +176,16 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<p role="status"><strong>' + e(manualBody.verdict) + '</strong> · ' + e(manualBodyReasons[manualBody.reason]) + '</p><dl>' +
     '<div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, manualBody.expected)) + '</dd></div></dl><p>' +
     e(labels.manualBodyScope) + '</p></section>';
+  const pointer = observed?.pointer;
+  const pointerReasons = {
+    matched: labels.pointerMatched, mismatch: labels.pointerMismatch, notObserved: labels.manualBodyNotObserved,
+    noExpectation: labels.manualBodyNone, unsupported: labels.schemaUnsupported, invalidJson: labels.schemaInvalidJson,
+    ambiguousJson: labels.schemaAmbiguousJson, observationLimit: labels.schemaObservationLimit,
+  };
+  const pointerSection = !pointer || pointer.reason === 'noExpectation' ? '' :
+    '<section class="panel" aria-labelledby="pointer-assertion"><h2 id="pointer-assertion">' + e(labels.pointerTitle) + '</h2>' +
+    '<p role="status"><strong>' + e(pointer.verdict) + '</strong> · ' + e(pointerReasons[pointer.reason]) +
+    '</p><p>' + e(labels.pointerScope) + '</p></section>';
   const schema = observed?.schema;
   const schemaReasons = {
     matched: labels.schemaMatched, typeMismatch: labels.schemaMismatch, invalidJson: labels.schemaInvalidJson,
@@ -230,6 +241,6 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '</style></head><body><main><header><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#14212D"/><path d="M37 23L20 50L37 77M63 23L80 50L63 77" fill="none" stroke="#36D4C4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 50L46 60L66 40" fill="none" stroke="#A594FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Contractivo</h1><span class="tag">' + e(selected ?? labels.none) + '</span></header>' +
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
-    environmentSection + previewSection + planSection + observationSection + assertionSection + mediaSection + headerSection + bodySection + manualBodySection + schemaSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
+    environmentSection + previewSection + planSection + observationSection + assertionSection + mediaSection + headerSection + bodySection + manualBodySection + schemaSection + pointerSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["configure-pointer","configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }
