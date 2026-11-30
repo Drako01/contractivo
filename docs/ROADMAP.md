@@ -30,8 +30,8 @@ Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventari
 - [ ] Fixture server local y pruebas de parser/host. Sexto incremento: servidor HTTP sintético read-only, loopback y puerto efímero, variantes good/regressed y pruebas HTTP reales; PR #10 Quality PASS (24 tests). CRUD, identidades y E2E de ejecución permanecen pendientes.
 
 ### M2: ejecución segura
-- [ ] Configuración de entorno y referencias de secretos. Primer incremento M2 (en paralelo con gates M1 aún abiertos): perfil local descartable en sesión, loopback literal con puerto explícito, GET/HEAD, límites fijos, aislamiento por root y configuración EN/ES/PT-BR sin red; CI PENDING. Secret refs, destinos externos y persistencia pendientes.
-- [ ] Serialización request y plan exacto con fingerprint.
+- [ ] Configuración de entorno y referencias de secretos. Primer incremento M2 (en paralelo con gates M1 aún abiertos): perfil local descartable en sesión, loopback literal con puerto explícito, GET/HEAD, límites fijos, aislamiento por root y configuración EN/ES/PT-BR sin red; PR #24 Quality PASS. Secret refs, destinos externos y persistencia pendientes.
+- [ ] Serialización request y plan exacto con fingerprint. Segundo incremento M2: vista previa explícita de GET/HEAD literal sin parámetros ni credenciales declaradas, límites y origen, descarte al cambiar contexto y panel EN/ES/PT-BR. CI PENDING; no autoriza ni ejecuta, serialización completa y hash de plan pendientes.
 - [ ] Target policy, DNS/TLS, timeout, límites y cancelación.
 - [ ] Aserciones HTTP, schema por dialecto y JSON Pointer.
 - [ ] Vista plan/run, no red automática; negativos de seguridad.
