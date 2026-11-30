@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { exportEvidenceFile } from '../packages/adapters/src/evidence-file.ts';
+import { EVIDENCE_LIMITATIONS } from '../packages/adapters/src/evidence-validation.ts';
 import { evidenceFilename, renderEvidence } from '../packages/adapters/src/run-evidence.ts';
 
-const body={schemaVersion:1,kind:'single-request',runId:'a'.repeat(32),startedAt:0,finishedAt:1,contractSha256:'b'.repeat(64),planSha256:'c'.repeat(64),method:'GET',executionStatus:'completed',observation:{outcome:'observed',status:200,bytes:2},results:[{id:'declared-status',verdict:'PASS',reason:'matched'}],counts:{PASS:1,FAIL:0,INCONCLUSIVE:0,BLOCKED:0,SKIP:0,CANCELLED:0,UNSUPPORTED:0},verdict:'PASS',limitations:['single-request-only']};
+const body={schemaVersion:1,kind:'single-request',runId:'a'.repeat(32),startedAt:0,finishedAt:1,contractSha256:'b'.repeat(64),planSha256:'c'.repeat(64),method:'GET',executionStatus:'completed',observation:{outcome:'observed',status:200,bytes:2},results:[{id:'declared-status',verdict:'PASS',reason:'matched'},...['media','headers','body','schema'].map(id=>({id:'declared-'+id,verdict:'SKIP',reason:'noExpectation'}))],counts:{PASS:1,FAIL:0,INCONCLUSIVE:0,BLOCKED:0,SKIP:4,CANCELLED:0,UNSUPPORTED:0},verdict:'PASS',limitations:EVIDENCE_LIMITATIONS};
 const report={...body,digest:createHash('sha256').update(JSON.stringify(body)).digest('hex')};
 test('atomic new-file export matches reviewed content for all formats and refuses overwrite',async(t)=>{
   const root=await mkdtemp(join(tmpdir(),'contractivo-evidence-'));

@@ -1,3 +1,4 @@
+import { importEvidenceFile } from '../../adapters/src/evidence-validation.ts';
 import { evidenceFilename, evidenceFormats, renderEvidence } from '../../adapters/src/run-evidence.ts';
 import { exportEvidenceFile } from '../../adapters/src/evidence-file.ts';
 import { assertionHeaders, headerOperators, MAX_HEADER_EXPECTATIONS, validHeaderExpectation } from '../../core/src/manual-header-assertion.ts';
@@ -79,7 +80,7 @@ class ControlCenter implements vscode.Disposable {
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
         else if (action === 'run-plan') await this.runPlan(panel);
-        else if (action === 'evidence-baseline' || action === 'evidence-compare' || action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export') await this.manageEvidence(panel, action);
+        else if (action === 'evidence-baseline' || action === 'evidence-compare' || action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export' || action === 'evidence-import') await this.manageEvidence(panel, action);
         else if (action === 'approve-plan') await this.approvePlan(panel);
         else if (action === 'revoke-plan' && this.selected && this.isCurrent(panel, this.selected)) {
           this.sessions.revokeApproval();
@@ -192,11 +193,31 @@ class ControlCenter implements vscode.Disposable {
       });
   }
 
-  private async manageEvidence(panel: vscode.WebviewPanel, action: 'evidence-baseline' | 'evidence-compare' | 'evidence-clear-baseline' | 'evidence-clear' | 'evidence-export'): Promise<void> {
+  private async manageEvidence(panel: vscode.WebviewPanel, action: 'evidence-baseline' | 'evidence-compare' | 'evidence-clear-baseline' | 'evidence-clear' | 'evidence-export' | 'evidence-import'): Promise<void> {
     const root = this.selected, history = this.sessions.evidence;
     if (!root || !history || !this.isCurrent(panel, root)) return;
     const labels = labelsFor(vscode.env.language);
     const current = () => this.isCurrent(panel, root) && this.sessions.evidence === history;
+    if (action === 'evidence-import') {
+      const folder = localFolders().find((item) => item.uri.toString() === root);
+      if (!folder) return;
+      const picked = await vscode.window.showOpenDialog({
+        defaultUri: folder.uri, canSelectFiles: true, canSelectFolders: false, canSelectMany: false,
+        filters: { JSON: ['json'] }, openLabel: labels.evidenceImport,
+      });
+      if (!picked?.length || picked[0].scheme !== 'file' || !current()) return;
+      try {
+        const report = await importEvidenceFile(folder.uri.fsPath, picked[0].fsPath);
+        if (!current()) return;
+        const confirmed = await vscode.window.showWarningMessage(labels.evidenceImportWarning, {
+          modal: true, detail: renderEvidence(report,'markdown'),
+        }, labels.evidenceConfirm);
+        if (confirmed !== labels.evidenceConfirm || !current()) return;
+        const status = history.importReport(report,Date.now());
+        await vscode.window.showInformationMessage(status === 'added' ? labels.evidenceImported : labels.evidenceDuplicate);
+      } catch { if (current()) await vscode.window.showWarningMessage(labels.evidenceImportFailed); }
+      return;
+    }
     const reports = history.reports(Date.now());
     if (!reports.length) return;
     if (action === 'evidence-clear-baseline') { history.clearBaseline(); return; }
@@ -216,7 +237,7 @@ class ControlCenter implements vscode.Disposable {
     }
     const picked = await vscode.window.showQuickPick(reports.map((report) => ({
       label: report.method + ' · ' + report.verdict + ' · ' + new Date(report.finishedAt).toISOString(),
-      description: report.runId, report,
+      description: (history.provenance(report.runId) === 'imported' ? labels.evidenceImportedSource : labels.evidenceLocalSource) + ' · ' + report.runId, report,
     })), { placeHolder: action === 'evidence-baseline' ? labels.evidenceBaseline : labels.evidenceExport });
     if (!picked || !current() || !history.reports(Date.now()).includes(picked.report)) return;
     if (action === 'evidence-baseline') { history.chooseBaseline(picked.report.runId, Date.now()); return; }
