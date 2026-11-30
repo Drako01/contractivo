@@ -92,3 +92,9 @@ Planificar con DAG de dependencias acíclico; v1 ejecución secuencial. Cada pas
 ## Validaciones previas
 
 Schema estricto con campos desconocidos rechazados cuando impliquen conducta; IDs únicos, referencias existentes, resolución de ciclos, límites, método y target allowlist, secretos sin literal, cleanup coherente, operaciones de mutación explicitadas. Generación de plan no abre conexiones. El motor registra versión del DSL y su compatibilidad; futuras versiones requieren migrador y fixtures golden.
+
+### Subconjunto de esquema de respuesta M2
+
+- enum/const estructural: igualdad estricta de tipos, claves de objetos sin orden, arrays ordenados; identidad decimal observada exacta. Literales numéricos declarados limitados a enteros seguros de fuente exacta; const solo 3.1. Identidad de contrato acotada a 256 nodos, profundidad 16, 64 hijos por contenedor y 8192 caracteres por literal; enum hasta 64 alternativas y 32768 caracteres totales.
+- uniqueItems comprueba identidad estructural (ambos dialectos). OpenAPI 3.1 admite prefixItems (hasta 16 posiciones) y aplica items solo a la cola; contains con minContains por defecto 1 y maxContains opcional; dependentRequired y propertyNames con tipo de objeto explícito. Los tipos estructurales deben estar declarados; keywords no soportadas invalidan la compilación.
+- Presupuesto de evaluación compartido con composición; no retener identidades observadas, valores ni claves en resultados. Sin redes ni regex de usuario. La compilación de una regla no implica aceptación productiva; consultar checklist y CI.
