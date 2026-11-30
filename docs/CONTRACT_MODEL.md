@@ -1,0 +1,94 @@
+# Contratos, escenarios y motor de ejecución
+
+## Jerarquía de fuentes
+
+Contrato declarado (OpenAPI, escenario manual, expectativa consumidor) ≠ operación detectada por heurística ≠ respuesta observada. Mostrar origen y alcance en UI. OpenAPI 3.0 y 3.1 se interpretan con dialectos distintos; nullable de 3.0 no se interpreta como keyword de JSON Schema 2020-12. Respuestas default/rangos, content negotiation y parámetros style/explode se implementan y prueban por separado; sin soporte se marca UNSUPPORTED y no PASS.
+
+## Configuración propuesta
+
+Ejemplo de diseño, **no ejecutable todavía**:
+
+```yaml
+schemaVersion: 1
+project: sample-shop
+contract: ./openapi.yaml
+environment:
+  id: local-test
+  baseUrl: http://127.0.0.1:8080
+  kind: disposable
+  allowedMethods: [GET, POST, DELETE]
+  maxRequests: 25
+identities:
+  customerA:
+    tokenRef: test.customerA
+    tenant: tenant-a
+  customerB:
+    tokenRef: test.customerB
+    tenant: tenant-b
+scenarios:
+  - id: ownership.read-own-order
+    tags: [authorization, ownership]
+    steps:
+      - id: create
+        operation: POST /orders
+        identity: customerA
+        body: {sku: synthetic-1, quantity: 1}
+        assert:
+          - {id: created, kind: status, equals: 201}
+          - {id: schema, kind: response-schema}
+        extract:
+          orderId: {pointer: /id, type: string}
+      - id: owner-read
+        operation: GET /orders/{id}
+        identity: customerA
+        path:
+          id: {var: orderId}
+        assert:
+          - {id: owner-allowed, kind: status, equals: 200}
+      - id: other-read
+        operation: GET /orders/{id}
+        identity: customerB
+        path:
+          id: {var: orderId}
+        assert:
+          - {id: other-denied, kind: status, oneOf: [403, 404]}
+    cleanup:
+      - operation: DELETE /orders/{id}
+        identity: customerA
+        path:
+          id: {var: orderId}
+        assert:
+          - {id: removed, kind: status, oneOf: [204, 404]}
+```
+
+Los códigos permitidos deben reflejar la política del servicio, no una regla universal. El ejemplo presupone dos identidades y fixture autorizado; no ejecutar contra producción. Todas las variables tienen tipo, ámbito del escenario y origen. Nunca interpolar en destino, método ni headers sensibles sin revalidar el plan; evitar concatenar URLs; codificar parámetros con semántica definida.
+
+## DSL de aserciones
+
+| Familia | Operadores iniciales |
+| --- | --- |
+| HTTP | status equals/oneOf/range, header exists/equals, media type, body absent |
+| Schema | response-schema según operación/status/media type/dialecto |
+| Datos | pointer exists/absent, typed equals, numeric range, string length, contains, uniqueBy |
+| Relaciones | equalsVariable, greaterThanVariable, count, allowedTransition |
+| Seguridad funcional | expected allow/deny, owner/tenant invariant sobre fixture conocida |
+| Efectos | state observation via explicit subsequent read, idempotency key replay, cleanup |
+
+JSON Pointer RFC 6901; sin eval, acceso a prototipos, expresiones JS, regex no acotada ni coerción silenciosa. Campos faltantes no son null. Limitar profundidad, longitud y cantidad de resultados. Predicados que requieren estado interno no observable quedan INCONCLUSIVE. Generadores usan semilla, tipos y máximo de casos; nunca aumentar presupuesto automáticamente.
+
+## Semántica de ejecución
+
+Planificar con DAG de dependencias acíclico; v1 ejecución secuencial. Cada paso tiene timeout, identityRef, request template, assertions, dependency list y mutability. Al fallar dependencia, no ejecutar consumidores ni fabricar valores. Cleanup es fase separada con presupuesto reservado y consentimiento previo; no reintentar mutaciones automáticamente. Un fallo de conexión no equivale a fallo de negocio. Cancelación deja pasos no ejecutados como CANCELLED/BLOCKED según origen.
+
+### Patrones de prueba
+
+- RBAC: control positivo para cada rol válido y negativo explícito para rol sin permiso; distinguir credenciales inválidas de denegación.
+- Tenant: A y B con recurso de propiedad conocida; confirmar que A puede leer su recurso, B no; no enumerar IDs ni inferir ausencia de fuga global.
+- Idempotencia: misma clave/mismo payload y observación de efecto único; distinta carga con misma clave verifica política explícita; no inferir un único efecto solo por respuestas iguales.
+- Paginación: dataset fijo y orden declarado; recorrer hasta límite de páginas, verificar duplicados y expectativas sin asumir snapshot consistente.
+- Máquina de estados: transición permitida, transición rechazada y lectura posterior; una respuesta exitosa no basta.
+- Compatibilidad: comparar expectativas de consumidor y contrato proveedor, luego ejecutar tests autorizados cuando se pueda.
+
+## Validaciones previas
+
+Schema estricto con campos desconocidos rechazados cuando impliquen conducta; IDs únicos, referencias existentes, resolución de ciclos, límites, método y target allowlist, secretos sin literal, cleanup coherente, operaciones de mutación explicitadas. Generación de plan no abre conexiones. El motor registra versión del DSL y su compatibilidad; futuras versiones requieren migrador y fixtures golden.

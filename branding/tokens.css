@@ -1,0 +1,17 @@
+/* Brand-only tokens; functional UI states must use VS Code theme tokens. */
+:root {
+  --contractivo-navy: #14212D;
+  --contractivo-signal-teal: #36D4C4;
+  --contractivo-proof-violet: #A594FF;
+  --contractivo-light-teal: #087F75;
+  --contractivo-light-violet: #6250B8;
+  --contractivo-ink: #12212D;
+  --contractivo-slate: #475C70;
+  --contractivo-muted: #A6B5C5;
+  --contractivo-paper: #F4F7FA;
+  --contractivo-white: #F7FAFC;
+  --contractivo-brand-font: Inter, "Segoe UI", Arial, sans-serif;
+  --contractivo-ui-font: var(--vscode-font-family, sans-serif);
+  --contractivo-code-font: var(--vscode-editor-font-family, monospace);
+  --contractivo-radius: 8px;
+}

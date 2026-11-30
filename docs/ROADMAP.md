@@ -1,0 +1,63 @@
+# Roadmap — de fundación a producto estable
+
+Fuente de alcance: [PRODUCT_SCOPE](PRODUCT_SCOPE.md). Estado inicial: todos los hitos de código pendientes. La versión es objetivo, no publicada. Hitos ordenados por dependencia y con salidas verificables; no fechas ficticias.
+
+| Hito | Objetivo | Dependencia | RF | Gate |
+| --- | --- | --- | --- | --- |
+| M0 Foundation | Docs, identidad, roadmap, alcance, riesgos | Ninguna | — | Revisión owner, links/asset check |
+| M1 0.1.0-dev | Repo pnpm, core tipos, importador OpenAPI, selector, UI shell, fixtures | M0 | 01–04, 26, 35 | Parseo 3.0/3.1, errores y trust, tests |
+| M2 0.2.0-dev | Entornos, requests, plan hash, transporte, aserciones HTTP/schema/datos | M1 | 05–11, 39 | Red explícita, limits, TLS, negativos y cancel |
+| M3 0.3.0-dev | Escenarios, CRUD, fixtures, extracción, cleanup, ejecución selectiva | M2 | 12–13, 21, 34, 38 | Workflow sintético E2E y fallos de cleanup |
+| M4 0.4.0-dev | Identidades, RBAC, ownership, tenant, idempotencia, paginación, validación | M3 | 14–20, 31 | Controles positivos/negativos, presupuesto |
+| M5 0.5.0-dev | Historial, baseline, comparación, reportes y evidencia | M4 | 22–25, 35, 39 | Golden reports y regresiones comparables |
+| M6 0.6.0-dev | CLI, gate CI, import de formatos acotado y mocks | M5 | 27–28, 30, 37 | UI/CLI parity, install y exit codes |
+| M7 0.7.0-beta | Consumer contracts, interoperabilidad y UX completa | M6 | 29, 33, 36, 40 | Adapters reales opt-in, manual UX/i18n |
+| M8 0.9.0-rc | Hardening, rendimiento, plataformas, packaging | M7 | Todos REST | Checklist RNF, E2E, SBOM y VSIX |
+| M9 1.0.0 | Release REST estable | M8 | RF salvo 32 | Release gates, docs reales y aprobación |
+| M10 1.x | GraphQL, gRPC, AsyncAPI/eventos por módulo | M9 | 32 | ADR, contratos, transporte y pruebas propios |
+
+## Backlog ordenado
+
+### M1: cimientos
+- [ ] Bootstrap pnpm workspace, lockfile, tsconfig, build y lint/format/test.
+- [ ] Modelo de dominio, ID estable, veredictos, interfaces de puertos.
+- [ ] Importación local JSON/YAML con bounded parser y fuente.
+- [ ] OpenAPI normalization y dialectos, $ref local, diagnóstico.
+- [ ] Workspace trust y selector multi-root/monorepo.
+- [ ] Activity Bar con un clic que abre/revela WebviewPanel central; nunca sidebar; spike de API pública y prueba real, instancia única; view models y catálogo EN/ES/PT-BR.
+- [ ] Fixture server local y pruebas de parser/host.
+
+### M2: ejecución segura
+- [ ] Configuración de entorno y referencias de secretos.
+- [ ] Serialización request y plan exacto con fingerprint.
+- [ ] Target policy, DNS/TLS, timeout, límites y cancelación.
+- [ ] Aserciones HTTP, schema por dialecto y JSON Pointer.
+- [ ] Vista plan/run, no red automática; negativos de seguridad.
+
+### M3–M4: negocio y autorización
+- [ ] DSL estricta, variables, escenarios, CRUD y selección.
+- [ ] Fixtures sintéticas, precondiciones, cleanup y reporte de residuos.
+- [ ] Identidades y matrices RBAC, ownership y tenant.
+- [ ] Idempotencia con observación de efectos.
+- [ ] Paginación, filtros, casos generados con seed y límites.
+- [ ] Transiciones e invariantes de negocio; controles positivos.
+- [ ] Pruebas E2E locales con fixture good/regressed.
+
+### M5–M7: evidencia y distribución
+- [ ] Report v1, redaction, integridad, retención, import/export.
+- [ ] Comparación por aserción y clasificación conservadora.
+- [ ] CLI validate/plan/run/compare/report, exit codes y gates.
+- [ ] Adaptadores de formatos sin scripts; mocks locales explícitos.
+- [ ] Consumer contract verification y compatibilidad.
+- [ ] Adapters ArmoTuSitio, no dependencias obligatorias.
+- [ ] Onboarding, guía EN/ES/PT-BR, teclado/zoom/temas y soporte; revisión de diseño premium frente a Vivativo, capturas reales y gate RF-26.
+
+### M8–M10: release y expansión
+- [ ] Cross-platform Extension Host/CLI, benchmark, hardening y release evidence.
+- [ ] VSIX, SBOM, checksum, revisión nombre y publicación autorizada.
+- [ ] Capturas reales y documentación de comandos.
+- [ ] GraphQL/gRPC/AsyncAPI por RFC separado, después de v1 REST.
+
+## Gobierno
+
+No mover hitos a done por cantidad de commits. Cada PR referencia IDs, tests y limitaciones. El checklist se marca con SHA + comando + evidencia; roadmap refleja estado real. En conflictos de alcance preservar seguridad y funciones existentes, actualizar ADR y no romper identidad. Priorizar bloques funcionales completos, acumulativos, integrados; no agregar código ornamental.

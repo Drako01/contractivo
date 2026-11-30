@@ -1,0 +1,74 @@
+# Checklist de aceptación
+
+Todos los requisitos de código están pendientes. Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+
+| RF | Estado | Gate mínimo | Hito |
+| --- | --- | --- | --- |
+| RF-01 Selector y aislamiento | Pendiente | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
+| RF-02 OpenAPI | Pendiente | Importar 3.0/3.1 con dialecto y procedencia | M1 |
+| RF-03 Referencias | Pendiente | Ciclo/ref externa/traversal excluidos sin red | M1 |
+| RF-04 Manual | Pendiente | Operación manual identificada por origen | M1 |
+| RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
+| RF-06 Request builder | Pendiente | Serialización style/explode y preview redacted | M2 |
+| RF-07 Plan | Pendiente | Cambio de plan invalida autorización | M2 |
+| RF-08 HTTP | Pendiente | DNS, TLS, redirects, timeout, cancel y budget | M2 |
+| RF-09 HTTP assertions | Pendiente | Fixture status/header/media/body | M2 |
+| RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
+| RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
+| RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
+| RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
+| RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
+| RF-15 RBAC | Pendiente | Controles positivo/negativo y 500 no denegación | M4 |
+| RF-16 Tenant | Pendiente | A/B sintético con propiedad conocida | M4 |
+| RF-17 Ownership | Pendiente | Lectura/mutación autorizada según policy | M4 |
+| RF-18 Idempotencia | Pendiente | Replay acotado y efecto único observable | M4 |
+| RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
+| RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
+| RF-21 Invariantes | Pendiente | Transición válida/inválida + lectura posterior | M3 |
+| RF-22 Baseline | Pendiente | Digest y selección explícita | M5 |
+| RF-23 Compare | Pendiente | Comparables y cambios de expectativa | M5 |
+| RF-24 History | Pendiente | Retención, corrupción y proyecto aislado | M5 |
+| RF-25 Reports | Pendiente | Golden JSON, MD, JUnit sin secretos | M5 |
+| RF-26 Control Center | Pendiente | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
+| RF-27 CLI | Pendiente | Paridad, validación y exit codes | M6 |
+| RF-28 CI gates | Pendiente | Strict y regression-only con unknown bloqueante | M6 |
+| RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
+| RF-30 Formatos | Pendiente | Import parcial sin scripts y pérdidas visibles | M6 |
+| RF-31 Generación | Pendiente | Seed, máximos y revisión | M4 |
+| RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
+| RF-33 UX/i18n | Pendiente | EN ES PT-BR, teclado/zoom/contraste | M7 |
+| RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
+| RF-35 Trazabilidad | Pendiente | Fuente, scope y versiones | M1/M5 |
+| RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
+| RF-37 Mocks | Pendiente | Servidor local etiquetado synthetic | M6 |
+| RF-38 Selectiva | Pendiente | Filtros y omitidos explícitos | M3 |
+| RF-39 Privacidad | Pendiente | Canary, redaction y export preview | M2/M5 |
+| RF-40 Onboarding | Pendiente | Guía, demo local, install real | M7 |
+
+## Requisitos no funcionales y release
+
+- [ ] RNF-01: imports del core sin VS Code/IO, typecheck strict y revisión arquitectura.
+- [ ] RNF-02: límites exactos y abort de red/body/lifecycle con fixture.
+- [ ] RNF-03: cero tráfico en activación/plan, secretos y telemetría ausentes.
+- [ ] RNF-04: matriz real Windows/Linux/macOS, remote no afirmado sin prueba.
+- [ ] RNF-05: manual teclado, lector, temas, zoom 200%, 320 px y contraste.
+- [ ] RNF-06: benchmark 500 operaciones con mediciones y ambiente.
+- [ ] RNF-07: seed, clock, versiones y golden reproducible.
+- [ ] RNF-08: migraciones de formato y unknown version fail closed.
+- [ ] RNF-09: atomicidad, retención, symlink/traversal y recovery.
+- [ ] RNF-10: coverage mínimo y todos los casos críticos ejecutados.
+- [ ] Manifest y PNG assets revisados; licencia MIT preservada.
+- [ ] Release exact-SHA, VSIX smoke, CLI y E2E reales.
+- [ ] SBOM, checksum, changelog, capturas reales y manual.
+- [ ] Nombre/branding aprobado por owner; nombre comercial/marketplace verificado.
+- [ ] Publicación autorizada, registry verificado y rollback documentado.
+
+## Evidencia
+
+Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/artefacto | limitaciones. Si no se ejecutó: NOT RUN. Si falló: FAIL y issue/PR asociado. No sustituir pruebas locales pendientes por afirmaciones.
+
+## RF-26 — aceptación específica (pendiente)
+
+- [ ] Un clic Activity Bar abre/enfoca WebviewPanel central; nunca Side Bar ni Secondary Side Bar.
+- [ ] Instancia única y navegación, cierre/reapertura y Command Palette probados en Extension Host real.
+- [ ] Diseño premium comparado con Vivativo: capturas reales, jerarquía, siguiente acción, estados claros, sin overflow, accesibilidad, temas e i18n.
