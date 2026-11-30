@@ -6,7 +6,7 @@
 
 Extensión en planificación para Visual Studio Code, local-first, pensada para Backend, Full Stack y QA. Permite proyectar verificaciones de OpenAPI, reglas de negocio, autorización, aislamiento entre tenants, idempotencia y regresiones con evidencia reproducible.
 
-**Estado actual:** fundación documental y visual; todavía no hay extensión ni CLI instalable. Las funciones mencionadas son objetivos de desarrollo.
+**Estado actual:** desarrollo M1/M2; Control Center compilable, importación local y ejecución HTTP literal autorizada. Todavía no hay VSIX publicado ni CLI instalable.
 
 El flujo previsto es importar un contrato, seleccionar un entorno autorizado, definir escenarios, revisar el plan, ejecutar bajo límites y consultar resultados con procedencia. No hay red implícita ni dependencias obligatorias con otras extensiones. No reemplaza un pentest, un cliente HTTP genérico ni un motor de carga.
 
@@ -25,4 +25,4 @@ Un clic en el icono de Contractivo de la Activity Bar abre o enfoca directamente
 
 ### Ejecución local en desarrollo (M2)
 
-El Control Center admite una solicitud literal GET/HEAD a una API loopback descartable y autorizada, con plan SHA-256, consentimiento de un solo uso, confirmación nativa, límites y cancelación. La observación conserva únicamente estado HTTP y cantidad de bytes; no es un veredicto de contrato. Aserciones, destinos externos y aceptación E2E siguen pendientes.
+El Control Center admite una solicitud literal GET/HEAD a una API loopback descartable y autorizada, con plan SHA-256, consentimiento de un solo uso, confirmación nativa, límites y cancelación. La observación conserva únicamente estado HTTP y cantidad de bytes; no es un veredicto de contrato. La cobertura del status declarado (exacto, rango, default) se evalúa por separado, sin inferir éxito de negocio. Otras aserciones, destinos externos y aceptación E2E siguen pendientes.

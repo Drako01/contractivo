@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assertDeclaredStatus } from '../packages/core/src/http-assertions.ts';
+import { evaluateDeclaredStatus } from '../packages/adapters/src/http-assertions.ts';
+import { importOpenApiJson } from '../packages/adapters/src/openapi-json.ts';
+import { manualInventory } from '../packages/adapters/src/manual-inventory.ts';
+import { localEnvironment } from '../packages/core/src/environment.ts';
+import { staticRequestPreview } from '../packages/core/src/request-preview.ts';
+import { createExecutionPlan } from '../packages/adapters/src/execution-plan.ts';
+import { executeLocalPlan } from '../packages/adapters/src/local-http.ts';
+import { startShopFixture } from '../fixtures/shop/server.mjs';
+import { renderPanel } from '../packages/extension/src/panel-html.ts';
+import { labelsFor } from '../packages/extension/src/labels.ts';
+
+const observed = (status) => ({ outcome: 'observed', status, bytes: 0 });
+const evaluate = (status, declared) => assertDeclaredStatus(observed(status), declared, true);
+
+test('exact response precedes range, range precedes default, undocumented status fails', () => {
+  assert.equal(evaluate(200, ['default', '2XX', '200']).matched, '200');
+  assert.equal(evaluate(201, ['default', '2XX']).matched, '2XX');
+  assert.equal(evaluate(404, ['default', '2XX']).matched, 'default');
+  assert.equal(evaluate(404, ['200']).verdict, 'FAIL');
+  assert.equal(evaluate(500, ['500']).verdict, 'PASS');
+  assert.equal(assertDeclaredStatus({ outcome: 'redirect', status: 302, bytes: 0 }, ['302'], true).matched, '302');
+});
+
+test('unknown, missing and incomplete expectations never turn into PASS', () => {
+  assert.equal(evaluate(200, []).verdict, 'SKIP');
+  assert.equal(evaluate(200, ['2xx']).verdict, 'UNSUPPORTED');
+  assert.equal(assertDeclaredStatus(observed(200), ['200'], false).verdict, 'UNSUPPORTED');
+  for (const outcome of ['timeout', 'responseLimit', 'encoding', 'connection']) {
+    assert.equal(assertDeclaredStatus({ outcome }, ['200'], true).verdict, 'INCONCLUSIVE');
+  }
+  assert.equal(assertDeclaredStatus({ outcome: 'blocked' }, ['200'], true).verdict, 'BLOCKED');
+  assert.equal(assertDeclaredStatus({ outcome: 'cancelled' }, ['200'], true).verdict, 'CANCELLED');
+  assert.equal(evaluate(999, ['default']).verdict, 'INCONCLUSIVE');
+});
+
+function setup(origin, responses, path = '/orders') {
+  const inventory = importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: {
+    [path]: { get: { responses } },
+  } }), 'fixture.json');
+  const environment = localEnvironment(origin);
+  const preview = staticRequestPreview(inventory.operations[0], environment);
+  const plan = createExecutionPlan('b'.repeat(32), inventory, environment, preview, Date.now());
+  return { inventory, environment, preview, plan };
+}
+
+test('real fixture status matches contract; missing route fails and different contract is unsupported', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  const success = setup(fixture.origin, { 200: { description: 'ok' } });
+  const failure = setup(fixture.origin, { 200: { description: 'ok' } }, '/missing');
+  for (const [context, verdict] of [[success, 'PASS'], [failure, 'FAIL']]) {
+    const observation = await executeLocalPlan(context.plan, new AbortController().signal);
+    assert.equal(evaluateDeclaredStatus(context.inventory, context.plan, observation).verdict, verdict);
+  }
+  assert.equal(evaluateDeclaredStatus(failure.inventory, success.plan, observed(200)).verdict, 'UNSUPPORTED');
+  const manual = manualInventory([{ method: 'GET', path: '/orders' }]);
+  const preview = staticRequestPreview(manual.operations[0], success.environment);
+  const plan = createExecutionPlan('c'.repeat(32), manual, success.environment, preview, Date.now());
+  assert.equal(evaluateDeclaredStatus(manual, plan, observed(200)).verdict, 'SKIP');
+});
+
+test('localized status result explicitly distinguishes coverage from business success and hides restricted state', () => {
+  const context = setup('http://127.0.0.1:8080', { 200: { description: 'ok' } });
+  const observation = observed(404);
+  const assertion = evaluateDeclaredStatus(context.inventory, context.plan, observation);
+  assert.ok(Object.isFrozen(assertion) && Object.isFrozen(assertion.expected));
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const state = { trusted: true, hasWorkspace: true, project: 'fixture', ...context,
+      observation: { hash: context.plan.sha256, observation, assertion } };
+    const html = renderPanel('a'.repeat(32), labels, state);
+    assert.ok(html.includes(labels.assertionUndeclared));
+    assert.ok(html.includes(labels.assertionScope));
+    assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.assertionScope));
+  }
+});

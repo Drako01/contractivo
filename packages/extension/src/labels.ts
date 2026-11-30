@@ -122,6 +122,16 @@ const catalog = {
     "runConnection": "Connection or protocol failed",
     "runBytes": "Received body bytes",
     "runNoVerdict": "Transport observation only, not a contract verdict. No response body or headers retained.",
+    "assertionTitle": "Declared response status",
+    "assertionMatched": "Response status is covered by the declared response.",
+    "assertionUndeclared": "Response status is not declared.",
+    "assertionNoExpectation": "No status expectation is declared.",
+    "assertionIncomplete": "Contract metadata is incomplete or inconsistent.",
+    "assertionNotObserved": "No usable HTTP status was observed.",
+    "assertionExpected": "Declared status rules",
+    "assertionActual": "Observed status",
+    "assertionRule": "Matching rule",
+    "assertionScope": "PASS means status coverage only; it does not prove business success, schema or data validity.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -247,6 +257,16 @@ const catalog = {
     "runConnection": "Fallo de conexión o protocolo",
     "runBytes": "Bytes de cuerpo recibidos",
     "runNoVerdict": "Solo observación de transporte, no un veredicto del contrato. No se conserva el cuerpo ni las cabeceras.",
+    "assertionTitle": "Estado de respuesta declarado",
+    "assertionMatched": "El estado está contemplado en la respuesta declarada.",
+    "assertionUndeclared": "El estado de respuesta no está declarado.",
+    "assertionNoExpectation": "No hay una expectativa de estado declarada.",
+    "assertionIncomplete": "La metadata del contrato está incompleta o es inconsistente.",
+    "assertionNotObserved": "No se observó un estado HTTP utilizable.",
+    "assertionExpected": "Reglas de estado declaradas",
+    "assertionActual": "Estado observado",
+    "assertionRule": "Regla coincidente",
+    "assertionScope": "PASS indica únicamente cobertura del estado; no demuestra éxito de negocio ni validez del esquema o de los datos.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -372,6 +392,16 @@ const catalog = {
     "runConnection": "Falha de conexão ou protocolo",
     "runBytes": "Bytes de corpo recebidos",
     "runNoVerdict": "Somente observação de transporte, não um veredito do contrato. Corpo e cabeçalhos não são mantidos.",
+    "assertionTitle": "Status de resposta declarado",
+    "assertionMatched": "O status está contemplado na resposta declarada.",
+    "assertionUndeclared": "O status da resposta não está declarado.",
+    "assertionNoExpectation": "Nenhuma expectativa de status foi declarada.",
+    "assertionIncomplete": "Os metadados do contrato estão incompletos ou inconsistentes.",
+    "assertionNotObserved": "Nenhum status HTTP utilizável foi observado.",
+    "assertionExpected": "Regras de status declaradas",
+    "assertionActual": "Status observado",
+    "assertionRule": "Regra correspondente",
+    "assertionScope": "PASS indica apenas cobertura do status; não comprova sucesso de negócio nem validade do esquema ou dos dados.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
