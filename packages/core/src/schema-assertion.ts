@@ -31,6 +31,7 @@ type SupportedRule = Readonly<{
   contains?: Readonly<{ rule: SupportedRule; bounds: Bounds }>;
   dependentRequired?: readonly Readonly<{ name: string; required: readonly string[] }>[];
   propertyNames?: SupportedRule;
+  dependentSchemas?: readonly Readonly<{ name: string; rule: SupportedRule }>[];
   composition?: readonly Composition[];
   not?: SupportedRule;
   conditional?: Readonly<{ condition: SupportedRule; then?: SupportedRule; otherwise?: SupportedRule }>;
@@ -92,7 +93,7 @@ export function compileRootSchema(
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
       'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties', 'uniqueItems',
       'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys, 'not', 'enum', 'format',
-      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples', 'if', 'then', 'else', 'const', 'prefixItems', 'contains', 'minContains', 'maxContains', 'dependentRequired', 'propertyNames'])];
+      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples', 'if', 'then', 'else', 'const', 'prefixItems', 'contains', 'minContains', 'maxContains', 'dependentRequired', 'propertyNames', 'dependentSchemas'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
     const explicitType = Object.hasOwn(value, 'type');
     let enumeration: readonly string[] | undefined;
@@ -220,6 +221,18 @@ export function compileRootSchema(
       }
       dependentRequired = Object.freeze(dependencies);
     }
+    let dependentSchemas: SupportedRule['dependentSchemas'];
+    if (Object.hasOwn(value, 'dependentSchemas')) {
+      if (!expected.includes('object') || !record(value.dependentSchemas) || Object.keys(value.dependentSchemas).length > 64) return undefined;
+      const dependencies: { name: string; rule: SupportedRule }[] = [];
+      for (const [name, child] of Object.entries(value.dependentSchemas)) {
+        if (!safeName(name)) return undefined;
+        const rule = compile(child, depth + 1);
+        if (!rule) return undefined;
+        dependencies.push(Object.freeze({ name, rule }));
+      }
+      dependentSchemas = Object.freeze(dependencies);
+    }
     let propertyNames: SupportedRule | undefined;
     if (Object.hasOwn(value, 'propertyNames')) {
       if (!expected.includes('object')) return undefined;
@@ -255,6 +268,7 @@ export function compileRootSchema(
       ...(contains ? { contains } : {}),
       ...(dependentRequired ? { dependentRequired } : {}),
       ...(propertyNames ? { propertyNames } : {}),
+      ...(dependentSchemas ? { dependentSchemas } : {}),
     });
   };
   return compile(raw, 0) ?? Object.freeze({ kind: 'unsupported' });
@@ -294,6 +308,10 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
     for (const dependency of rule.dependentRequired ?? []) {
       if (!spend(budget)) return false;
       if (shape.properties.has(dependency.name) && dependency.required.some((name) => !shape.properties.has(name))) return false;
+    }
+    for (const dependency of rule.dependentSchemas ?? []) {
+      if (!spend(budget)) return false;
+      if (shape.properties.has(dependency.name) && !matches(dependency.rule, shape, budget)) return false;
     }
     const declared = new Map(rule.properties?.map(({ name, rule }) => [name, rule]));
     for (const [name, child] of shape.properties) {
@@ -366,6 +384,7 @@ function requires(rule: SupportedRule, predicate: (rule: SupportedRule) => boole
   return Boolean(predicate(rule) || rule.properties?.some(({ rule: child }) => visit(child)) ||
     (rule.items && visit(rule.items)) || rule.prefixItems?.some(visit) ||
     (rule.contains && visit(rule.contains.rule)) || (rule.propertyNames && visit(rule.propertyNames)) ||
+    rule.dependentSchemas?.some(({ rule: child }) => visit(child)) ||
     (typeof rule.additionalProperties === 'object' && visit(rule.additionalProperties)) ||
     rule.composition?.some(({ rules }) => rules.some(visit)) ||
     (rule.not && visit(rule.not)) ||

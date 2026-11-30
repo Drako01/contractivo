@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #51 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #52 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status, hasta cuatro expectativas de cabeceras seguras, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
-| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames (CI pendiente) y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
+| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames, dependentSchemas (CI pendiente) y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte (últimos tres CI pendiente), dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
@@ -322,3 +322,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #51: SHA `90d7cf5e164ca9c7705757a7e763a7d8e614ba7c`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46525082724)); squash merge `d1ee2c2f5ce8d8315b47021c23cdfb159b7b3bad`.
 - RF-10/RF-11/RF-35/RF-39/RNF-02/RNF-03: enum/const estructurales acotados, igualdad por claves exactas/orden de arrays y decimales observados exactos; literales numéricos declarados solo enteros seguros de fuente exacta. uniqueItems estructural mediante identidad canónica transitoria y presupuesto compartido. En 3.1 prefixItems y cola items, contains/minContains/maxContains, dependentRequired, propertyNames; restricciones estructurales requieren tipo explícito, ramas desconocidas UNSUPPORTED. UI existente de schema EN/ES/PT-BR sin valores observados. Tests unitarios, límites, dialectos, HTTP good/regressed: NOT RUN/PENDING para nuevo SHA. Formatos restantes, límites decimales declarados, gate visual/E2E pendientes.
+
+## M2 — trigésimo incremento
+
+- PR #52: SHA `8f3482681d4be4763024cbd0af630d663606690f`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46526134079)); squash merge `195ee109e6f1d07812f0ac1c17220c8b3615f7b2`.
+- RF-10/RF-35/RF-39/RNF-02/RNF-03: dependentSchemas 3.1 con evaluación de objeto completo ante presencia de clave, compilación exhaustiva y presupuesto existente; formatos json-pointer, relative-json-pointer (sintaxis sin manipulación de índices) y byte (base64 estándar, bits no canónicos inconclusos). No se resuelven punteros ni decodifican bytes, no se retienen valores observados. Tests unitarios/HTTP: NOT RUN/PENDING para el nuevo SHA; gate visual, formatos restantes y E2E pendientes.
