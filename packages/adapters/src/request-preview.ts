@@ -65,3 +65,12 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   const base = staticRequestPreview({ ...operation, path: '/' }, environment);
   return Object.freeze({ ...base, url: base.url.slice(0, -1) + path, bindings });
 }
+
+/** Change only the reviewed bindings of the same current request; assertions remain explicit. */
+export function editBoundRequestPreview(inventory: Inventory, environment: LocalEnvironment, previous: RequestPreview, raw: unknown): RequestPreview {
+  if (previous.bindings === undefined || previous.contractSha256 !== inventory.source.sha256) throw new Error('INVALID_REQUEST_BINDINGS');
+  const original = boundRequestPreview(inventory, environment, previous.operationId, previous.bindings);
+  if (original.url !== previous.url || original.method !== previous.method) throw new Error('INVALID_REQUEST_BINDINGS');
+  const next = boundRequestPreview(inventory, environment, previous.operationId, raw);
+  return Object.freeze({ ...previous, ...next });
+}

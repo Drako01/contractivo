@@ -32,6 +32,7 @@ function primitiveSchema(value: unknown): ScalarType | undefined {
 function serializationMetadata(raw: Record<string, unknown>): SerializationMetadata {
   if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query') ||
       !isRecord(raw.schema) || Object.hasOwn(raw, 'content') ||
+      (raw.style !== undefined && typeof raw.style !== 'string') ||
       (raw.allowReserved !== undefined && raw.allowReserved !== false) ||
       (raw.allowEmptyValue !== undefined && raw.allowEmptyValue !== false) ||
       (raw.explode !== undefined && typeof raw.explode !== 'boolean')) return {};

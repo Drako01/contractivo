@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { importOpenApiJson } from '../packages/adapters/src/openapi-json.ts';
-import { boundRequestPreview, parameterizedChoices, availableRequestPreviews } from '../packages/adapters/src/request-preview.ts';
+import { boundRequestPreview, editBoundRequestPreview, parameterizedChoices, availableRequestPreviews } from '../packages/adapters/src/request-preview.ts';
 import { localEnvironment } from '../packages/core/src/environment.ts';
 import { arrayBindingValues, normalizeBindings, serializeBoundTarget, validBindingValue } from '../packages/core/src/request-bindings.ts';
 import { canonicalPlan } from '../packages/core/src/execution-plan.ts';
@@ -12,7 +12,7 @@ import { executeDeclaredAssertions } from '../packages/adapters/src/http-asserti
 import { executeLocalPlan } from '../packages/adapters/src/local-http.ts';
 import { ProjectSessions } from '../packages/extension/src/project-sessions.ts';
 import { labelsFor } from '../packages/extension/src/labels.ts';
-import { renderPanel } from '../packages/extension/src/panel-html.ts';
+import { panelAction, renderPanel } from '../packages/extension/src/panel-html.ts';
 
 const env = localEnvironment('http://127.0.0.1:8080');
 const project = 'c'.repeat(32);
@@ -160,4 +160,29 @@ test('real loopback receives the exact mixed request and rejects altered/rehashe
   const changed=rehash({...plan,request:{...plan.request,bindings:plan.request.bindings.map(b=>b.name==='tags'?{...b,serialization:'csv'}:b)}});
   assert.deepEqual(await executeLocalPlan(changed,new AbortController().signal),{outcome:'blocked'});
   assert.equal(hits.length,1);
+});
+
+test('editing the same request retains explicit assertions, replaces bindings and revokes approval', () => {
+  const initial = Object.freeze({ ...preview(bindings), statusExpectation: '200', bodyExpectation: 'present', pointerExpectation: Object.freeze({pointer:'/ok',operator:'exists'}) });
+  const values = [{...bindings[0],value:'b,a'},...bindings.slice(1)];
+  const edited = editBoundRequestPreview(inventory,env,initial,values);
+  assert.notEqual(edited.url,initial.url);
+  assert.equal(edited.statusExpectation,'200');
+  assert.equal(edited.bodyExpectation,'present');
+  assert.deepEqual(edited.pointerExpectation,initial.pointerExpectation);
+  assert.ok(Object.isFrozen(edited));
+  assert.throws(()=>editBoundRequestPreview(inventory,env,{...initial,url:env.baseUrl+'/other'},values),/INVALID_REQUEST_BINDINGS/);
+  const sessions = new ProjectSessions();
+  sessions.reconcile(['one'],true);sessions.select('one');sessions.inventory=inventory;sessions.environment=env;sessions.preview=initial;
+  const now=Date.now();const plan=sessions.buildPlan(now);assert.ok(sessions.approve(plan,now));
+  sessions.preview=edited;assert.equal(sessions.isApproved(now),false);assert.equal(sessions.plan(now),undefined);
+  assert.notEqual(sessions.buildPlan(now).sha256,plan.sha256);
+  for(const locale of ['en','es-AR','pt-BR']){
+    const labels=labelsFor(locale);const state={trusted:true,hasWorkspace:true,project:'fixture',inventory,environment:env,preview:edited};
+    assert.ok(renderPanel('a'.repeat(32),labels,state).includes('id="edit-bindings"'));
+    assert.ok(renderPanel('a'.repeat(32),labels,state).includes(labels.bindingEdit));
+    assert.ok(!renderPanel('a'.repeat(32),labels,{...state,trusted:false}).includes('id="edit-bindings"'));
+  }
+  assert.equal(panelAction({action:'edit-bindings'}),'edit-bindings');
+  assert.equal(panelAction({action:'edit-bindings',values:['injected']}),undefined);
 });
