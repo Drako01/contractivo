@@ -74,3 +74,23 @@ test('response and media type inventories are bounded', () => {
   assert.ok(inventory.diagnostics.some((d) => d.code === 'MEDIA_TYPE_LIMIT'));
   assert.ok(inventory.diagnostics.some((d) => d.code === 'RESPONSE_LIMIT'));
 });
+
+test('required response headers are normalized, bounded and optional declarations are not asserted', () => {
+  for (const dialect of ['3.0.3', '3.1.0']) {
+    const inventory = parse({ responses: { 200: { headers: {
+      'X-Required': { required: true, example: 'private-canary' },
+      'X-Optional': { required: false }, 'X-Default': {}, 'Content-Type': { required: true },
+    } } } }, dialect);
+    assert.deepEqual(content(inventory).responses[0].requiredHeaders, ['x-required']);
+    assert.deepEqual(inventory.diagnostics, []);
+    assert.ok(!JSON.stringify(inventory).includes('private-canary'));
+  }
+  const invalid = parse({ responses: { 200: { headers: {
+    'X-Required': { required: true }, 'x-required': {}, 'bad name': {}, 'X-Bad': { required: 'true' },
+  } } } });
+  assert.equal(invalid.diagnostics.filter((item) => item.code === 'INVALID_RESPONSE_HEADER').length, 3);
+  const excessive = parse({ responses: { 200: { headers: Object.fromEntries(
+    Array.from({ length: 33 }, (_, index) => ['X-' + index, { required: true }]),
+  ) } } });
+  assert.ok(excessive.diagnostics.some((item) => item.code === 'INVALID_RESPONSE_HEADERS'));
+});

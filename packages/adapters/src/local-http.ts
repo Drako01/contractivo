@@ -8,7 +8,7 @@ import { isLiteralRequestPath } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
-export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectContentType?: (observation: HttpObservation, values: readonly string[]) => void): Promise<HttpObservation> {
+export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[]) => void): Promise<HttpObservation> {
   const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
   let target: URL;
@@ -87,8 +87,8 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
           if (settled) return;
           if (!res.complete) { finish(result('connection')); return; }
           const observation = Object.freeze({ outcome: 'observed' as const, status, bytes });
-          // Only the trusted assertion adapter sees the transient header; never the webview.
-          try { inspectContentType?.(observation, res.headersDistinct['content-type'] ?? []); }
+          // Only the trusted assertion adapter sees transient media values and header names.
+          try { inspectHeaders?.(observation, res.headersDistinct['content-type'] ?? [], Object.keys(res.headersDistinct)); }
           catch { finish(result('connection')); return; }
           finish(observation);
         });

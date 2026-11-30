@@ -18,9 +18,19 @@ export function evaluateDeclaredStatus(inventory: Inventory, plan: ExecutionPlan
 import { assertDeclaredMedia } from '../../core/src/media-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
 import { executeLocalPlan } from './local-http.ts';
+import { assertRequiredHeaders } from '../../core/src/header-assertion.ts';
+import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 
 export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal) {
   let media: MediaAssertion | undefined;
+  let headers: HeaderAssertion | undefined;
+  const evaluateHeaders = (observation: HttpObservation, names?: readonly string[]) => {
+    const status = evaluateDeclaredStatus(inventory, plan, observation);
+    const declared = inventory.content[plan.request.operationId]?.responses.find(
+      (response) => response.status === status.matched,
+    )?.requiredHeaders ?? [];
+    return assertRequiredHeaders(status, observation, declared, names);
+  };
   const evaluateMedia = (observation: HttpObservation, values?: readonly string[]) => {
     const status = evaluateDeclaredStatus(inventory, plan, observation);
     const declared = inventory.content[plan.request.operationId]?.responses.find(
@@ -28,12 +38,14 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     )?.mediaTypes ?? [];
     return assertDeclaredMedia(status, observation, declared, values);
   };
-  const observation = await executeLocalPlan(plan, signal, (observed, values) => {
+  const observation = await executeLocalPlan(plan, signal, (observed, values, names) => {
     media = evaluateMedia(observed, values);
+    headers = evaluateHeaders(observed, names);
   });
   return Object.freeze({
     observation,
     assertion: evaluateDeclaredStatus(inventory, plan, observation),
     media: media ?? evaluateMedia(observation),
+    headers: headers ?? evaluateHeaders(observation),
   });
 }

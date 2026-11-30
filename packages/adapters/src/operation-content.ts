@@ -3,10 +3,12 @@ import type { MetadataResolver } from './local-reference.ts';
 
 export type DeclaredContent = Readonly<{
   request: readonly string[];
-  responses: readonly Readonly<{ status: string; mediaTypes: readonly string[] }>[];
+  responses: readonly Readonly<{ status: string; mediaTypes: readonly string[]; requiredHeaders?: readonly string[] }>[];
 }>;
 
 const MAX_RESPONSES = 32;
+const MAX_HEADERS = 32;
+const headerName = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/u;
 const MAX_MEDIA_TYPES = 16;
 const EMPTY: readonly string[] = Object.freeze([]);
 const mediaType = /^[a-zA-Z0-9!#$&^_.+*-]+\/[a-zA-Z0-9!#$&^_.+*-]+$/u;
@@ -41,7 +43,35 @@ function contentTypes(value: unknown, location: string, diagnostics: Diagnostic[
   return Object.freeze(result);
 }
 
-/** Declared status and media types only; no validation, schemas or examples. */
+function requiredHeaders(value: unknown, location: string, diagnostics: Diagnostic[], resolve: MetadataResolver): readonly string[] {
+  if (value === undefined) return EMPTY;
+  if (!record(value) || Object.keys(value).length > MAX_HEADERS) {
+    diagnostics.push({ code: 'INVALID_RESPONSE_HEADERS', pointer: location });
+    return EMPTY;
+  }
+  const seen = new Set<string>();
+  const required: string[] = [];
+  for (const [name, raw] of Object.entries(value)) {
+    const normalized = name.toLowerCase();
+    // OpenAPI explicitly ignores Content-Type in the Response Object headers map.
+    if (normalized === 'content-type') continue;
+    if (!headerName.test(name) || seen.has(normalized)) {
+      diagnostics.push({ code: 'INVALID_RESPONSE_HEADER', pointer: location });
+      continue;
+    }
+    seen.add(normalized);
+    const definition = resolve(raw);
+    if (!definition.ok || !record(definition.value) ||
+        (definition.value.required !== undefined && typeof definition.value.required !== 'boolean')) {
+      diagnostics.push({ code: 'INVALID_RESPONSE_HEADER', pointer: pointer(location, name) });
+      continue;
+    }
+    if (definition.value.required === true) required.push(normalized);
+  }
+  return Object.freeze(required.sort());
+}
+
+/** Declared status, media types and explicitly required header names; no values or schemas. */
 export function declaredContent(
   operation: Record<string, unknown>,
   location: string,
@@ -55,7 +85,7 @@ export function declaredContent(
     else if (!record(body.value)) diagnostics.push({ code: 'INVALID_REQUEST_BODY', pointer: location + '/requestBody' });
     else request = contentTypes(body.value.content, location + '/requestBody/content', diagnostics);
   }
-  const responses: { status: string; mediaTypes: readonly string[] }[] = [];
+  const responses: DeclaredContent['responses'][number][] = [];
   const raw = operation.responses;
   if (raw !== undefined) {
     if (!record(raw)) diagnostics.push({ code: 'INVALID_RESPONSES', pointer: location + '/responses' });
@@ -77,7 +107,11 @@ export function declaredContent(
           diagnostics.push({ code: 'INVALID_RESPONSE', pointer: at });
           continue;
         }
-        responses.push(Object.freeze({ status, mediaTypes: contentTypes(definition.value.content, at + '/content', diagnostics) }));
+        const headers = requiredHeaders(definition.value.headers, at + '/headers', diagnostics, resolve);
+        responses.push(Object.freeze({
+          status, mediaTypes: contentTypes(definition.value.content, at + '/content', diagnostics),
+          ...(headers.length ? { requiredHeaders: headers } : {}),
+        }));
       }
     }
   }

@@ -140,6 +140,13 @@ const catalog = {
     "mediaNotObserved": "No usable response body and media observation.",
     "mediaExpected": "Declared media rules",
     "mediaScope": "Only media type essence is checked; no raw header, parameters, schema or body validation.",
+    "headersTitle": "Required response headers",
+    "headersMatched": "All required header names are present.",
+    "headersMissing": "Required header names missing",
+    "headersNotObserved": "No complete header observation.",
+    "headersNoExpectation": "No required headers declared.",
+    "headersExpected": "Required header names",
+    "headersScope": "Presence only; header values, duplicates and schemas are not validated or retained.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -283,6 +290,13 @@ const catalog = {
     "mediaNotObserved": "No hay cuerpo y observación de contenido utilizables.",
     "mediaExpected": "Reglas de contenido declaradas",
     "mediaScope": "Solo se verifica el tipo de contenido base; no se conservan cabeceras ni se validan parámetros, esquema o cuerpo.",
+    "headersTitle": "Cabeceras obligatorias de respuesta",
+    "headersMatched": "Están presentes todas las cabeceras obligatorias.",
+    "headersMissing": "Faltan cabeceras obligatorias",
+    "headersNotObserved": "No hay observación completa de cabeceras.",
+    "headersNoExpectation": "No se declararon cabeceras obligatorias.",
+    "headersExpected": "Nombres de cabeceras obligatorias",
+    "headersScope": "Solo presencia; no se validan ni retienen valores, duplicados o esquemas de cabeceras.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -426,6 +440,13 @@ const catalog = {
     "mediaNotObserved": "Não há corpo e observação de conteúdo utilizáveis.",
     "mediaExpected": "Regras de conteúdo declaradas",
     "mediaScope": "Apenas o tipo de conteúdo base é verificado; sem retenção de cabeçalhos nem validação de parâmetros, esquema ou corpo.",
+    "headersTitle": "Cabeçalhos obrigatórios da resposta",
+    "headersMatched": "Todos os cabeçalhos obrigatórios estão presentes.",
+    "headersMissing": "Cabeçalhos obrigatórios ausentes",
+    "headersNotObserved": "Não há observação completa de cabeçalhos.",
+    "headersNoExpectation": "Nenhum cabeçalho obrigatório declarado.",
+    "headersExpected": "Nomes dos cabeçalhos obrigatórios",
+    "headersScope": "Apenas presença; valores, duplicatas e esquemas de cabeçalhos não são validados nem retidos.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
