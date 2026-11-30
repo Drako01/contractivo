@@ -1,10 +1,10 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #17 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #18 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
-| RF-01 Selector y aislamiento | Parcial: selector local con trust y descarte de inventario al cambiar root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
+| RF-01 Selector y aislamiento | Parcial: selector local con trust y restauración de inventario aislado por root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML, parámetros, contenido y seguridad declarados en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: fragmentos internos, Path Items y referencias de metadata | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
@@ -148,3 +148,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #17: SHA `cd37e1a31893b4c67e5ec4e5f247273497f43561`, Quality PASS: frozen install, typecheck, tests, build y smoke Extension Host real ([Quality](https://github.com/Drako01/contractivo/actions/runs/46494549591)); squash merge `76de551cf11450c68d3a7dc287285e5d44100586`.
 - RF-04/RF-26/RF-33/RF-35: edición y eliminación de declaraciones manuales, selección nativa, confirmación de eliminación, actualización de SHA-256, rechazo de IDs obsoletos/duplicados y conservación del snapshot previo ante errores. Tres pruebas de modelo, bridge y render localizado. CI NOT RUN/PENDING para el SHA nuevo. Persistencia, interacción nativa automatizada y aceptación visual siguen pendientes. No tráfico ni cambios en inventarios importados.
+
+## M1 — décimo quinto incremento
+
+- PR #18: SHA `adeec008467317d0f1d0ab72b9292bb980523f39`, Ubuntu / Node 22.16.0 / VS Code 1.99.0, frozen install, typecheck, 45 PASS / 0 FAIL, build y launcher/host smoke trusted y Restricted Mode PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46497714458)); squash merge `e6ab3f0c5dac7645f17706f5a328cf2d8049f5eb`.
+- RF-01/RF-04/RF-26/RNF-03: aislamiento y recuperación de snapshots por root explícito, sin persistencia ni red, eliminación de sesiones al remover carpetas o perder confianza. Pruebas de aislamiento, selección, purga y restablecimiento: NOT RUN/PENDING en SHA nuevo. No se afirma persistencia entre recargas ni validación interactiva multi-root en Extension Host; los planes pertenecen a M2. Gate parcial.
