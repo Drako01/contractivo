@@ -37,11 +37,7 @@ Contractivo is designed to turn explicit expectations into **reproducible, bound
 4. Inspect the exact plan, including mutating operations, before authorizing execution.
 5. Run the checks, investigate evidence, compare a compatible baseline and export results.
 
-![Animated conceptual Control Center walkthrough with synthetic data](branding/assets/control-center-demo.gif)
-
-*Animated product concept · 12.2-second loop · synthetic data only. OpenAPI discovery, scenario review, explicit approval, bounded execution and assertion evidence. Not a live recording or proof of implemented features.*
-
-[Static Control Center concept](branding/assets/control-center-concept.svg)
+![Conceptual Control Center layout, not a real screenshot](branding/assets/control-center-concept.svg)
 
 The project is not intended to replace Postman, Bruno, load-testing engines or a security scanner. The focus is repeatable business-contract verification and honest evidence. See [product scope](docs/PRODUCT_SCOPE.md) and [trust model](docs/SECURITY_PRIVACY.md).
 

@@ -25,8 +25,3 @@ All files in assets/ are original programmatically constructed vector or raster 
 PNG icons are generated from the same geometric coordinates and colors as the master, with supersampled coverage; not screenshots. The marketing SVGs are editable source assets, not raster exports. Additional raster exports and visual review of rendered SVGs remain release tasks. Actual product screenshots cannot exist until the UI is implemented.
 
 Before publication: verify raster size/transparency, monochrome rendering and contrast in actual VS Code themes, safe clear space, text fallback, visual fidelity at 24/32/128px, package manifest icon and Activity Bar references; verify that no images violate registry rules. Do not label conceptual assets as live UI.
-
-## Animated walkthrough
-
-- `control-center-demo.gif`: 960 × 540, five frames, 12.2-second loop, indexed brand palette. Original programmatically rendered conceptual asset; no live execution, third-party imagery or real data. GIF frame compression round-trip checked when created; independent browser rendering QA pending.
-- `control-center-concept.svg`: preserved editable static design reference.
