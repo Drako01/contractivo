@@ -275,9 +275,9 @@ class ControlCenter implements vscode.Disposable {
     if (needsPointerOperand(operator)) {
       operand = await vscode.window.showInputBox({
         title: labels.pointerTitle,
-        prompt: operator === 'equals' || operator === 'contains' ? labels.pointerScalarPrompt : labels.pointerBoundsPrompt,
+        prompt: operator === 'uniqueBy' ? labels.pointerUniquePrompt : operator === 'equals' || operator === 'contains' ? labels.pointerScalarPrompt : labels.pointerBoundsPrompt,
         value: preview.pointerExpectation?.operator === operator ? preview.pointerExpectation.operand : undefined,
-        placeHolder: operator === 'equals' ? '"synthetic"' : '[0,10]',
+        placeHolder: operator === 'uniqueBy' ? '/id' : operator === 'equals' || operator === 'contains' ? '"synthetic"' : '[0,10]',
         ignoreFocusOut: true,
         validateInput: (value) => validPointerOperand(operator, value) ? undefined : labels.pointerOperandInvalid,
       });

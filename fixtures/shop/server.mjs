@@ -23,6 +23,8 @@ export async function startShopFixture(mode = 'good') {
     }
     if (req.url === '/orders') {
       send(200, { orders: [order] });
+    } else if (req.url === '/orders/collection') {
+      send(200, { orders: [order, { ...order, id: mode === 'good' ? 'synthetic-2' : order.id }] });
     } else if (req.url === '/orders/synthetic-1') {
       if (mode === 'regressed') send(200, { ...order, quantity: '1' });
       else send(200, order);
