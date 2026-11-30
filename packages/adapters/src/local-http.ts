@@ -8,7 +8,7 @@ import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { isBodyExpectation, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
-import { matchesBoundTarget, matchesLiteralTarget } from '../../core/src/request-bindings.ts';
+import { matchesBoundTarget, matchesLiteralTarget, serializeRequestHeaders } from '../../core/src/request-bindings.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
 export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[], selected: ReadonlyMap<string, readonly string[]>) => void,
@@ -18,6 +18,7 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
   let target: URL;
   let path: string;
   let deadline: number;
+  let headers: Readonly<Record<string, string>>;
   try {
     const env = localEnvironment(plan.baseUrl);
     const r = plan.request;
@@ -32,6 +33,9 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
         !/^[a-f0-9]{32}$/u.test(plan.projectId) || !/^[a-f0-9]{64}$/u.test(r.contractSha256) ||
         now < plan.createdAt || now >= plan.expiresAt ||
         createHash('sha256').update(canonicalPlan(plan), 'utf8').digest('hex') !== plan.sha256) return result('blocked');
+    const outbound = serializeRequestHeaders(r.bindings ?? []);
+    if (outbound === undefined) return result('blocked');
+    headers = outbound;
     target = new URL(env.baseUrl);
     // The canonical profile includes an explicit port even for HTTP's default port.
     deadline = Math.min(r.requestTimeoutMs, plan.runTimeoutMs, plan.expiresAt - now);
@@ -61,7 +65,7 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
         path,
         agent: false,
         maxHeaderSize: 8192,
-        headers: { 'accept-encoding': 'identity', connection: 'close' },
+        headers: { ...headers, 'accept-encoding': 'identity', connection: 'close' },
       }, (res) => {
         res.on('error', () => finish(result('connection')));
         res.on('aborted', () => finish(result('connection')));

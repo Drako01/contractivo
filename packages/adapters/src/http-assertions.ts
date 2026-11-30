@@ -24,6 +24,8 @@ import { evaluatePointer } from './response-pointer.ts';
 import { requestPointerExpectations, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
 import { executeLocalPlan } from './local-http.ts';
+import { isCurrentPlan } from './execution-plan.ts';
+import { localEnvironment } from '../../core/src/environment.ts';
 import { evaluateResponseSchema } from './response-schema.ts';
 import type { SchemaAssertion } from '../../core/src/schema-assertion.ts';
 import { assertBody } from '../../core/src/manual-body-assertion.ts';
@@ -57,7 +59,13 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     return assertDeclaredMedia(status, observation, declared, values);
   };
   const hasSchema = inventory.content[plan.request.operationId]?.responses.some((response) => response.schemaRules?.length);
-  const observation = await executeLocalPlan(plan, signal, (observed, values, names, selected) => {
+  // Revalidate bound plans against the current declared contract before any network IO.
+  let current = true;
+  if (plan.request.bindings !== undefined) {
+    try { current = isCurrentPlan(plan, plan.projectId, inventory, localEnvironment(plan.baseUrl), plan.request, Date.now()); }
+    catch { current = false; }
+  }
+  const observation: HttpObservation = !current ? Object.freeze({ outcome: 'blocked' }) : await executeLocalPlan(plan, signal, (observed, values, names, selected) => {
     media = evaluateMedia(observed, values);
     headers = evaluateHeaders(observed, names);
     manualHeaders = assertManualHeaders(plan.request.headerExpectations, observed, selected);

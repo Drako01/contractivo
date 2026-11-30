@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #57 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #58 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -9,9 +9,9 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-03 Referencias | Parcial: fragmentos internos, Path Items, metadata y referencias puras a components.schemas en respuestas | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
-| RF-06 Request builder | Parcial: preview GET/HEAD literal o con path/query escalares sintéticos, arrays homogéneos y objetos cerrados (label/matrix CI pendiente), sin credenciales | Serialización style/explode y preview redacted | M2 |
+| RF-06 Request builder | Parcial: preview GET/HEAD literal o con path/query escalares sintéticos, arrays homogéneos y objetos cerrados y headers sintéticos allowlist (headers CI pendiente), sin credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
-| RF-08 HTTP | Parcial: transporte HTTP loopback acotado, path/query escalares, arrays y objetos cerrados (label/matrix CI pendiente) | DNS, TLS, redirects, timeout, cancel y budget | M2 |
+| RF-08 HTTP | Parcial: transporte HTTP loopback acotado, path/query escalares, arrays y objetos cerrados y headers sintéticos allowlist (headers CI pendiente) | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status, hasta cuatro expectativas de cabeceras seguras, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames, dependentSchemas y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
@@ -356,3 +356,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #57: SHA `4d24da4bcb2e23776d11afc55b3386d93277bb3f`, Quality PASS (193 PASS, 0 FAIL, build y Extension Host real; [Quality](https://github.com/Drako01/contractivo/actions/runs/46532280266)); squash merge `307d32ba0f5b74fa2bcc7892d6ad3ee1caeb49f8`.
 - RF-02/RF-06/RF-07/RF-08/RF-26/RF-33/RF-39/RNF-02/RNF-03: path label/matrix para primitivos, arrays homogéneos y objetos cerrados; 12 combinaciones de tipo/estilo/explode, default false, modo incluido en hash, exclusión de puntos ambiguos en label explode de colecciones, delimitadores producidos únicamente por serializer, validación de constraints, captura/edición nativa y metadata redactada. Tests unitarios, negativos, privacidad, hash y HTTP real: NOT RUN/PENDING para nuevo SHA. Se separa presentación del producto de evidencia de desarrollo y se actualiza mandato permanente; gates E2E y demás capacidades pendientes.
+
+## M2 — trigésimo sexto incremento
+
+- PR #58: SHA `44f35045da1bb8885c5aa830196009afa1c577e8`, Quality PASS (202 PASS, 0 FAIL, build y Extension Host real; [Quality](https://github.com/Drako01/contractivo/actions/runs/46533005938)); squash merge `a576fbd150b7cba724723541f1acbbd649a13361`.
+- RF-02/RF-06/RF-07/RF-08/RF-26/RF-33/RF-39/RNF-02/RNF-03: headers declarados sintéticos allowlist, simple escalares/arrays/objetos CSV o pares, nombres case-insensitive, límites 4/256/1024, rechazo de cabeceras sensibles/routing/framing y de colisiones, validación contractual, preview/edición/consentimiento, valores exactos únicamente en aprobación nativa, metadata webview solo nombres EN/ES/PT-BR. Revalidación de planes con bindings contra inventario antes de IO, transporte reconstruye headers desde bindings y mantiene identity/close. Tests JSON/YAML, negativos, hash, privacidad, loopback: NOT RUN/PENDING para nuevo SHA. Headers generales, secretos, cookies, cuerpos, E2E integral pendientes. README intacto.
