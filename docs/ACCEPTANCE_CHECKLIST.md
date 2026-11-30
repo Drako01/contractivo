@@ -40,7 +40,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
 | RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
-| RF-37 Mocks | Pendiente | Servidor local etiquetado synthetic | M6 |
+| RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Pendiente | Filtros y omitidos explícitos | M3 |
 | RF-39 Privacidad | Pendiente | Canary, redaction y export preview | M2/M5 |
 | RF-40 Onboarding | Pendiente | Guía, demo local, install real | M7 |
@@ -49,7 +49,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 
 - Cada PR de desarrollo debe actualizar este checklist y ROADMAP.md antes de abrirse, identificando RF/RNF afectados, alcance implementado, limitaciones y gates restantes.
 - Registrar resultados del CI con SHA exacto y enlace al run. Si el CI del propio PR todavía no terminó, registrar NOT RUN/PENDING y reconciliar la evidencia en el siguiente PR, sin inventar aprobaciones ni generar commits que invaliden el SHA validado.
-- Estado actual: 7 RF parciales, 33 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
+- Estado actual: 8 RF parciales, 32 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
 
 ## Requisitos no funcionales y release
 
@@ -103,3 +103,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - Cuarto incremento: 2026-11-30 UTC, SHA `c76305025943455c7ade9a2966bd0d1dacf767a1`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS, `pnpm test` 16 PASS, 0 FAIL y `pnpm build` PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46489602017)). No constituye validación de Extension Host real.
 - Quinto incremento: lector local explícito, límites 1 MiB, validación de ruta y symlinks, UTF-8 estricto, controles de identidad del archivo, inventario visible y errores saneados. NOT RUN al preparar commit. Pruebas de carrera exhaustivas, plataformas Windows/macOS, host real y accesibilidad siguen pendientes.
 - Resultado del quinto incremento (PR #8): 2026-11-30 UTC, SHA `1a3c35e0abb54323eb0d980f377501231df67f23`, Ubuntu / Node 22.16.0, `pnpm install --frozen-lockfile` PASS, `pnpm typecheck` PASS, `pnpm test` 20 PASS, 0 FAIL, 0 SKIP, `pnpm build` PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46490069012)). Merge en main: `eebd65b5d09d895009124b75f534f2ae314c882d`. No implica aceptación completa de RF-01, RF-02, RF-26 ni RF-35.
+
+## M1 — sexto incremento
+
+- PR #9 documental integrado: SHA probado `96f6bf58baba088e604b4b62647d1ae5256cc1bc`, Ubuntu / Node 22.16.0, frozen install, typecheck, test y build PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46490344223)); merge `9609491e1304f8040b04941b6a7af777a9c12c7c`.
+- Fixture HTTP sintético read-only, good/regressed, puerto efímero y loopback explícito. RF-37 pasa a parcial; RNF-03 y RNF-07 siguen abiertos. `pnpm test`: NOT RUN/PENDING en el SHA de este incremento; reconciliar con CI. No se afirma ejecución de contratos, soporte CRUD, identidad ni E2E del Extension Host.
