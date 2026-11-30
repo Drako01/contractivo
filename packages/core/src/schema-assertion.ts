@@ -217,7 +217,7 @@ export function compileRootSchema(
   return compile(raw, 0) ?? Object.freeze({ kind: 'unsupported' });
 }
 
-type MatchBudget = { remaining: number; exhausted: boolean };
+type MatchBudget = { remaining: number; exhausted: boolean; uncertain: boolean };
 function spend(budget: MatchBudget): boolean {
   if (budget.remaining-- > 0) return true;
   budget.exhausted = true;
@@ -230,7 +230,14 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
   if (rule.const !== undefined && (!spend(budget) || !matchesScalar(rule.const, shape))) return false;
   if (rule.enum && !rule.enum.some((value) => spend(budget) && matchesScalar(value, shape))) return false;
   if (budget.exhausted) return false;
-  if (rule.format && !matchesFormat(rule.format, shape)) return false;
+  if (rule.format) {
+    const matched = matchesFormat(rule.format, shape);
+    if (matched === undefined) {
+      budget.uncertain = true;
+      return false;
+    }
+    if (!matched) return false;
+  }
   if (shape.kind === 'number' && rule.numeric && (!shape.decimal || !matchesNumeric(rule.numeric, shape.decimal))) return false;
   if (shape.kind === 'string' && !within(shape.length, rule.length)) return false;
   if (shape.kind === 'array' && !within(shape.items.length, rule.itemCount)) return false;
@@ -269,12 +276,12 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
   }
   if (rule.not) {
     const excluded = matches(rule.not, shape, budget);
-    if (budget.exhausted || excluded) return false;
+    if (budget.exhausted || budget.uncertain || excluded) return false;
   }
   if (rule.conditional) {
     const selected = matches(rule.conditional.condition, shape, budget)
       ? rule.conditional.then : rule.conditional.otherwise;
-    if (budget.exhausted || (selected && !matches(selected, shape, budget))) return false;
+    if (budget.exhausted || budget.uncertain || (selected && !matches(selected, shape, budget))) return false;
   }
   return true;
 }
@@ -302,8 +309,8 @@ export function assertRootSchema(rule: SchemaRule, json: string | undefined): Sc
     Boolean(child.format && formatType(child.format) === 'string'));
   const parsed = parseObservedShape(json, numeric, literals);
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
-  const budget: MatchBudget = { remaining: 1_000_000, exhausted: false };
+  const budget: MatchBudget = { remaining: 1_000_000, exhausted: false, uncertain: false };
   const matched = matches(rule, parsed.shape, budget);
-  if (budget.exhausted) return result('INCONCLUSIVE', 'observationLimit');
+  if (budget.exhausted || budget.uncertain) return result('INCONCLUSIVE', 'observationLimit');
   return matched ? result('PASS', 'matched') : result('FAIL', 'typeMismatch');
 }
