@@ -11,7 +11,7 @@ export type Inventory = Readonly<{
   diagnostics: readonly Diagnostic[];
 }>;
 
-const MAX_BYTES = 1024 * 1024;
+export const MAX_BYTES = 1024 * 1024;
 const MAX_NODES = 100_000;
 const MAX_DEPTH = 64;
 const MAX_OPERATIONS = 5000;
@@ -31,6 +31,7 @@ function inspect(root: unknown): Diagnostic[] {
   while (stack.length) {
     const { value, path, depth } = stack.pop()!;
     if (++count > MAX_NODES || depth > MAX_DEPTH) throw new Error('DOCUMENT_LIMIT');
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('INVALID_NUMBER');
     if (value === null || typeof value !== 'object') continue;
     for (const [key, child] of Object.entries(value)) {
       const location = pointer(path, key);
@@ -55,6 +56,12 @@ export function importOpenApiJson(input: string, sourcePath: string): Inventory 
   } catch {
     throw new Error('INVALID_JSON');
   }
+  return inventoryOpenApi(root, input, sourcePath);
+}
+
+/** Normalize a bounded, parsed local document; never follows references. */
+export function inventoryOpenApi(root: unknown, input: string, sourcePath: string): Inventory {
+  if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   const diagnostics = inspect(root);
   if (!record(root) || typeof root.openapi !== 'string') throw new Error('INVALID_OPENAPI');
   const match = /^3\.(0|1)\.\d+$/u.exec(root.openapi);

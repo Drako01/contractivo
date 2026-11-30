@@ -1,1 +1,9 @@
-{"name":"@contractivo/adapters","private":true,"version":"0.1.0-dev","type":"module"}
+{
+  "name": "@contractivo/adapters",
+  "private": true,
+  "version": "0.1.0-dev",
+  "type": "module",
+  "dependencies": {
+    "yaml": "2.8.4"
+  }
+}
