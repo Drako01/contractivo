@@ -5,8 +5,9 @@ export type JsonShape =
   | { kind: 'object'; properties: Map<string, JsonShape> }
   | { kind: 'array'; items: JsonShape[] }
   | { kind: 'number'; integer: boolean; decimal?: ReturnType<typeof parseNumericLexeme> }
-  | { kind: 'string'; length: number }
-  | { kind: 'boolean' | 'null' };
+  | { kind: 'string'; length: number; value?: string }
+  | { kind: 'boolean'; value?: boolean }
+  | { kind: 'null' };
 
 type ShapeResult = { ok: true; shape: JsonShape } |
   { ok: false; reason: 'invalidJson' | 'observationLimit' | 'ambiguousJson' };
@@ -24,7 +25,7 @@ function isIntegerLexeme(input: string): boolean {
 }
 
 /** Syntax validation followed by a bounded token walk preserving exact number lexemes and detecting duplicate keys. */
-export function parseObservedShape(json: string, numeric = false): ShapeResult {
+export function parseObservedShape(json: string, numeric = false, literals = false): ShapeResult {
   if (json.length > 1024 * 1024) return { ok: false, reason: 'observationLimit' };
   try { JSON.parse(json); } catch { return { ok: false, reason: 'invalidJson' }; }
   const tokens = json.matchAll(/"(?:[^"\\]|\\[\s\S])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\],:]/gu);
@@ -70,10 +71,10 @@ export function parseObservedShape(json: string, numeric = false): ShapeResult {
       const value = JSON.parse(current) as string;
       let length = 0;
       for (const _character of value) length++;
-      return { kind: 'string', length };
+      return { kind: 'string', length, ...(literals ? { value } : {}) };
     }
     if (current === 'null') return { kind: 'null' };
-    if (current === 'true' || current === 'false') return { kind: 'boolean' };
+    if (current === 'true' || current === 'false') return { kind: 'boolean', ...(literals ? { value: current === 'true' } : {}) };
     const decimal = numeric ? parseNumericLexeme(current) : undefined;
     if (numeric && !decimal) throw new Error('observationLimit');
     return { kind: 'number', integer: isIntegerLexeme(current), ...(decimal ? { decimal } : {}) };
