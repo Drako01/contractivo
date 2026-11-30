@@ -90,7 +90,6 @@ test('nested, open, constrained, sensitive or ambiguous object declarations rema
     {...base,schema:{...schema,properties:{a:{type:'object'}}}},
     {...base,schema:{...schema,properties:{a:{type:'string',minLength:1}}}},
     {...base,schema:{...schema,properties:{token:{type:'string'}}}},
-    {...base,schema:{...schema,properties:{constructor:{type:'string'}}}},
     {...base,schema:{...schema,required:['missing']}},
     {...base,schema:{...schema,required:['a','a']}},
     {...base,schema:{...schema,minProperties:1}},
@@ -101,6 +100,10 @@ test('nested, open, constrained, sensitive or ambiguous object declarations rema
     {...base,allowReserved:true},
   ];
   for(const parameter of invalid) assert.deepEqual(parameterizedChoices(parse('/orders',[parameter])),[]);
+  for (const key of ['constructor', 'prototype', '__proto__']) {
+    const parameter = {...base,schema:{...schema,properties:{[key]:{type:'string'}}}};
+    assert.throws(()=>parse('/orders',[parameter]),/UNSAFE_KEY/);
+  }
 });
 
 test('potential collisions are excluded before user input; transport rejects actual collisions',()=>{
