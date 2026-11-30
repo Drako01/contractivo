@@ -1,3 +1,5 @@
+import { assertManualHeaders } from '../../core/src/manual-header-assertion.ts';
+import type { ManualHeaderAssertion } from '../../core/src/manual-header-assertion.ts';
 import { assertManualStatus } from '../../core/src/manual-status-assertion.ts';
 import { assertDeclaredStatus } from '../../core/src/http-assertions.ts';
 import type { StatusAssertion } from '../../core/src/http-assertions.ts';
@@ -39,6 +41,7 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
   );
   let media: MediaAssertion | undefined;
   let headers: HeaderAssertion | undefined;
+  let manualHeaders: readonly ManualHeaderAssertion[] | undefined;
   const evaluateHeaders = (observation: HttpObservation, names?: readonly string[]) => {
     const status = evaluateDeclaredStatus(inventory, plan, observation);
     const declared = inventory.content[plan.request.operationId]?.responses.find(
@@ -54,9 +57,10 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     return assertDeclaredMedia(status, observation, declared, values);
   };
   const hasSchema = inventory.content[plan.request.operationId]?.responses.some((response) => response.schemaRules?.length);
-  const observation = await executeLocalPlan(plan, signal, (observed, values, names) => {
+  const observation = await executeLocalPlan(plan, signal, (observed, values, names, selected) => {
     media = evaluateMedia(observed, values);
     headers = evaluateHeaders(observed, names);
+    manualHeaders = assertManualHeaders(plan.request.headerExpectations, observed, selected);
   }, hasSchema || expectations.length ? (observed, values, body) => {
     if (hasSchema) schema = evaluateResponseSchema(inventory, plan, evaluateDeclaredStatus(inventory, plan, observed), observed, values, body);
     pointers = evaluatePointers(observed, values, body);
@@ -79,6 +83,7 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     schema: schema ?? evaluateResponseSchema(inventory, plan, assertion, observation),
     pointer,
     pointers: results,
+    manualHeaders: manualHeaders ?? assertManualHeaders(plan.request.headerExpectations, observation),
     manualStatus: assertManualStatus(plan.request.statusExpectation, observation),
     manualBody: assertBody(plan.request.bodyExpectation, plan.request.method, observation),
   });

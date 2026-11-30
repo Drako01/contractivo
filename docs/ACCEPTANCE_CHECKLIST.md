@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #49 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #50 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -12,9 +12,9 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
-| RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status (CI pendiente), tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
+| RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status, hasta cuatro expectativas de cabeceras seguras (CI pendiente), tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const escalares acotados y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
-| RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
+| RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad (CI pendiente), longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
 | RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
@@ -312,3 +312,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #49: SHA `ab8fbe9560fdac8ad4d00858757b611dde4b1c15`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46523879660)); squash merge `86998afd6990348dfe564538a22c8c5cc025fdcf`.
 - RF-07/RF-09/RF-26/RF-33/RF-39/RNF-02/RNF-03: status HTTP final manual mediante hasta ocho alternativas exactas, clases o intervalos inclusivos, independiente de cobertura declarada; plan/hash/consentimiento, validación previa al transporte, resultado sin cuerpo ni cabeceras, configuración EN/ES/PT-BR. Tests unitarios, HTTP real, consentimiento y render: NOT RUN/PENDING para nuevo SHA. Igualdad de headers, gate visual y E2E integral pendientes.
+
+## M2 — vigésimo octavo incremento
+
+- PR #50: SHA `2d3bb7635f0640eb7c8c720d15f4fcdff4c570c0`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46524408929)); squash merge `c4289a520f1c095fc9efd789621b3f06209617f5`.
+- RF-07/RF-09/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: hasta cuatro cabeceras explícitas de allowlist fija de metadatos HTTP; existencia, ausencia, igualdad exacta de valor único y tipo base de Content-Type. Sin inspección de cookies/credenciales/redirecciones; valores observados transitorios, duplicados de igualdad INCONCLUSIVE, configuración y resultado EN/ES/PT-BR. Rango de JSON Pointer admite límites decimales exactos acotados, count mide elementos de array o propiedades de objeto con límites enteros seguros. Se conservan hash y consentimiento exactos. Tests unitarios, HTTP real, privacidad y manipulación del plan: NOT RUN/PENDING para nuevo SHA. Headers personalizados y sensibles no admitidos, parámetros de media type sin validación semántica, gate visual/E2E pendientes.

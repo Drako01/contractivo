@@ -1,4 +1,5 @@
 import { isPointerExpectation } from './pointer-assertion.ts';
+import type { HeaderExpectation } from './manual-header-assertion.ts';
 import type { PointerExpectation } from './pointer-assertion.ts';
 import type { OperationRef } from './contracts.ts';
 import { localEnvironment } from './environment.ts';
@@ -20,6 +21,7 @@ export type RequestPreview = Readonly<{
   maxResponseBytes: number;
   bodyExpectation?: BodyExpectation;
   statusExpectation?: string;
+  headerExpectations?: readonly HeaderExpectation[];
   pointerExpectation?: PointerExpectation;
   pointerExpectations?: readonly PointerExpectation[];
 }>;

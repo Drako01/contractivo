@@ -1,3 +1,4 @@
+import { isHeaderExpectations } from '../../core/src/manual-header-assertion.ts';
 import { isStatusExpectation } from '../../core/src/manual-status-assertion.ts';
 import { request } from 'node:http';
 import type { ClientRequest } from 'node:http';
@@ -9,7 +10,7 @@ import { isBodyExpectation, isLiteralRequestPath, validRequestPointerExpectation
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
-export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[]) => void,
+export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[], selected: ReadonlyMap<string, readonly string[]>) => void,
   inspectBody?: (observation: HttpObservation, contentTypes: readonly string[], body: Uint8Array) => void): Promise<HttpObservation> {
   const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
@@ -22,7 +23,7 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     path = r.url.slice(env.baseUrl.length);
     if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
         plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') || !isLiteralRequestPath(path) ||
-        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
+        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !isHeaderExpectations(r.headerExpectations) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
         !Number.isSafeInteger(plan.expiresAt) || plan.createdAt < 0 || plan.expiresAt - plan.createdAt !== PLAN_TTL_MS ||
@@ -92,10 +93,15 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
           if (settled) return;
           if (!res.complete) { finish(result('connection')); return; }
           const observation = Object.freeze({ outcome: 'observed' as const, status, bytes });
-          // Only the trusted assertion adapter sees transient media values and header names.
+          // Only the trusted assertion adapter sees transient media values and explicitly reviewed safe headers.
           try {
             const contentTypes = res.headersDistinct['content-type'] ?? [];
-            inspectHeaders?.(observation, contentTypes, Object.keys(res.headersDistinct));
+            const selected = new Map<string, readonly string[]>();
+            for (const item of plan.request.headerExpectations ?? []) {
+              const values = res.headersDistinct[item.name] ?? [];
+              selected.set(item.name, item.operator === 'exists' || item.operator === 'absent' ? values.map(() => '') : values);
+            }
+            inspectHeaders?.(observation, contentTypes, Object.keys(res.headersDistinct), selected);
             if (inspectBody) inspectBody(observation, contentTypes, Buffer.concat(chunks, bytes));
           }
           catch { finish(result('connection')); return; }
