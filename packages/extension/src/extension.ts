@@ -1,6 +1,6 @@
-import { evaluateDeclaredStatus } from '../../adapters/src/http-assertions.ts';
+import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
 import type { StatusAssertion } from '../../core/src/http-assertions.ts';
-import { executeLocalPlan } from '../../adapters/src/local-http.ts';
+import type { MediaAssertion } from '../../core/src/media-assertion.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import * as vscode from 'vscode';
@@ -29,7 +29,7 @@ class ControlCenter implements vscode.Disposable {
   private readonly sessions = new ProjectSessions();
   private busy = false;
   private runAbort?: AbortController;
-  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion };
+  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion };
   private operationPage = 0;
   private diagnosticPage = 0;
   private pageInventory?: Inventory;
@@ -155,9 +155,9 @@ class ControlCenter implements vscode.Disposable {
         this.lastObservation = undefined;
         const cancellation = token.onCancellationRequested(() => controller.abort());
         try {
-          const observation = await executeLocalPlan(plan, controller.signal);
+          const result = await executeDeclaredAssertions(snapshot, plan, controller.signal);
           if (this.isCurrent(panel, root) && this.sessions.preview === preview) {
-            this.lastObservation = { preview, hash: plan.sha256, observation, assertion: evaluateDeclaredStatus(snapshot, plan, observation) };
+            this.lastObservation = { preview, hash: plan.sha256, ...result };
           }
         } finally {
           cancellation.dispose();

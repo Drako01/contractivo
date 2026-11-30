@@ -8,7 +8,7 @@ import { isLiteralRequestPath } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
-export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal): Promise<HttpObservation> {
+export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectContentType?: (observation: HttpObservation, values: readonly string[]) => void): Promise<HttpObservation> {
   const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
   let target: URL;
@@ -83,8 +83,15 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal)
           bytes += chunk.length;
           if (bytes > max) finish(result('responseLimit'));
         });
-        res.on('end', () => finish(res.complete
-          ? { outcome: 'observed', status, bytes } : result('connection')));
+        res.on('end', () => {
+          if (settled) return;
+          if (!res.complete) { finish(result('connection')); return; }
+          const observation = Object.freeze({ outcome: 'observed' as const, status, bytes });
+          // Only the trusted assertion adapter sees the transient header; never the webview.
+          try { inspectContentType?.(observation, res.headersDistinct['content-type'] ?? []); }
+          catch { finish(result('connection')); return; }
+          finish(observation);
+        });
       });
       req.on('error', () => finish(result('connection')));
       req.on('upgrade', (_res, socket) => {

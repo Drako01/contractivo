@@ -132,6 +132,14 @@ const catalog = {
     "assertionActual": "Observed status",
     "assertionRule": "Matching rule",
     "assertionScope": "PASS means status coverage only; it does not prove business success, schema or data validity.",
+    "mediaTitle": "Declared response media type",
+    "mediaMatched": "Media type matches a declared rule.",
+    "mediaUndeclared": "Media type is not declared.",
+    "mediaMissing": "Content-Type is missing.",
+    "mediaAmbiguous": "Content-Type is ambiguous or unsupported.",
+    "mediaNotObserved": "No usable response body and media observation.",
+    "mediaExpected": "Declared media rules",
+    "mediaScope": "Only media type essence is checked; no raw header, parameters, schema or body validation.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -267,6 +275,14 @@ const catalog = {
     "assertionActual": "Estado observado",
     "assertionRule": "Regla coincidente",
     "assertionScope": "PASS indica únicamente cobertura del estado; no demuestra éxito de negocio ni validez del esquema o de los datos.",
+    "mediaTitle": "Tipo de contenido declarado",
+    "mediaMatched": "El tipo de contenido coincide con una regla.",
+    "mediaUndeclared": "El tipo de contenido no está declarado.",
+    "mediaMissing": "Falta Content-Type.",
+    "mediaAmbiguous": "Content-Type es ambiguo o no admitido.",
+    "mediaNotObserved": "No hay cuerpo y observación de contenido utilizables.",
+    "mediaExpected": "Reglas de contenido declaradas",
+    "mediaScope": "Solo se verifica el tipo de contenido base; no se conservan cabeceras ni se validan parámetros, esquema o cuerpo.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -402,6 +418,14 @@ const catalog = {
     "assertionActual": "Status observado",
     "assertionRule": "Regra correspondente",
     "assertionScope": "PASS indica apenas cobertura do status; não comprova sucesso de negócio nem validade do esquema ou dos dados.",
+    "mediaTitle": "Tipo de conteúdo declarado",
+    "mediaMatched": "O tipo de conteúdo corresponde a uma regra.",
+    "mediaUndeclared": "O tipo de conteúdo não foi declarado.",
+    "mediaMissing": "Content-Type está ausente.",
+    "mediaAmbiguous": "Content-Type é ambíguo ou não suportado.",
+    "mediaNotObserved": "Não há corpo e observação de conteúdo utilizáveis.",
+    "mediaExpected": "Regras de conteúdo declaradas",
+    "mediaScope": "Apenas o tipo de conteúdo base é verificado; sem retenção de cabeçalhos nem validação de parâmetros, esquema ou corpo.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;

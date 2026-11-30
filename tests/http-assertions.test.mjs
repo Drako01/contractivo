@@ -77,3 +77,44 @@ test('localized status result explicitly distinguishes coverage from business su
     assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.assertionScope));
   }
 });
+
+import { assertDeclaredMedia } from '../packages/core/src/media-assertion.ts';
+import { executeDeclaredAssertions } from '../packages/adapters/src/http-assertions.ts';
+
+test('media essence rules are bounded, case insensitive and conservative', () => {
+  const observation = { outcome: 'observed', status: 200, bytes: 5 };
+  const status = assertDeclaredStatus(observation, ['200'], true);
+  const check = (rules, values, obs = observation) => assertDeclaredMedia(status, obs, rules, values);
+  assert.equal(check(['application/json'], ['Application/JSON; charset=utf-8']).verdict, 'PASS');
+  assert.equal(check(['application/*'], ['application/problem+json']).verdict, 'PASS');
+  assert.equal(check(['*/*'], ['text/plain']).verdict, 'PASS');
+  assert.equal(check(['application/json'], ['text/plain']).verdict, 'FAIL');
+  assert.equal(check(['application/json'], []).reason, 'missing');
+  assert.equal(check(['application/json'], ['text/plain', 'application/json']).verdict, 'INCONCLUSIVE');
+  assert.equal(check(['application/json'], ['text/plain, application/json']).verdict, 'INCONCLUSIVE');
+  assert.equal(check(['application/*+json'], ['application/problem+json']).verdict, 'UNSUPPORTED');
+  assert.equal(check(['application/json'], ['application/json'], { ...observation, bytes: 0 }).verdict, 'INCONCLUSIVE');
+  assert.equal(check([], []).verdict, 'SKIP');
+  assert.ok(!JSON.stringify(check(['application/json'], ['text/private-canary'])).includes('private-canary'));
+});
+
+test('real fixture selects exact response media rule without retaining headers', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  const context = setup(fixture.origin, {
+    200: { description: 'ok', content: { 'application/json': {} } },
+    '2XX': { description: 'range', content: { 'text/plain': {} } },
+  });
+  const result = await executeDeclaredAssertions(context.inventory, context.plan, new AbortController().signal);
+  assert.equal(result.assertion.matched, '200');
+  assert.equal(result.media.verdict, 'PASS');
+  assert.deepEqual(result.media.expected, ['application/json']);
+  assert.ok(!JSON.stringify(result).includes('charset'));
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const state = { trusted: true, hasWorkspace: true, project: 'fixture', ...context,
+      observation: { hash: context.plan.sha256, ...result } };
+    assert.ok(renderPanel('a'.repeat(32), labels, state).includes(labels.mediaMatched));
+    assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.mediaTitle));
+  }
+});
