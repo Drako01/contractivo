@@ -90,10 +90,19 @@ test('imported history is deduplicated, non-destructive, retained and never regr
   assert.deepEqual(h.view(now+1).importedIds,[b.runId,a.runId]);
   for(const locale of ['en','es-AR','pt-BR']){
     const labels=labelsFor(locale),state={trusted:true,hasWorkspace:true,project:'sample',evidence:h.view(now+1)};
-    const html=renderPanel('a'.repeat(32),labels,state);
+    // CSP nonce is public page metadata, not report evidence: keep all identifiers disjoint.
+    const nonce='f'.repeat(32);
+    assert.notEqual(nonce,a.runId);assert.notEqual(nonce,b.runId);
+    const html=renderPanel(nonce,labels,state);
     assert.ok(html.includes(labels.evidenceImport));assert.ok(html.includes(labels.evidenceImportedSource));
-    assert.ok(!renderPanel('a'.repeat(32),labels,{...state,trusted:false}).includes(a.runId));
-    assert.ok(renderPanel('a'.repeat(32),labels,{...state,evidence:undefined}).includes(labels.evidenceImport));
+    assert.ok(html.includes(a.runId));assert.ok(html.includes(b.runId));
+    for(const restricted of [{...state,trusted:false},{...state,project:undefined}]){
+      const locked=renderPanel(nonce,labels,restricted);
+      assert.ok(locked.includes(nonce));
+      assert.ok(!locked.includes(a.runId));assert.ok(!locked.includes(b.runId));
+      assert.ok(!locked.includes('id="evidence-title"'));assert.ok(!locked.includes('id="evidence-import"'));
+    }
+    assert.ok(renderPanel(nonce,labels,{...state,evidence:undefined}).includes(labels.evidenceImport));
   }
   assert.equal(panelAction({action:'evidence-import'}),'evidence-import');assert.equal(panelAction({action:'evidence-import',file:'bad'}),undefined);
   assert.equal(h.reports(now+HISTORY_RETENTION_MS+2).length,0);
