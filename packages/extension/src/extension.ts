@@ -1,3 +1,5 @@
+import { isStatusExpectation } from '../../core/src/manual-status-assertion.ts';
+import type { ManualStatusAssertion } from '../../core/src/manual-status-assertion.ts';
 import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
 import type { StatusAssertion } from '../../core/src/http-assertions.ts';
 import type { BodyAssertion } from '../../core/src/body-assertion.ts';
@@ -36,7 +38,7 @@ class ControlCenter implements vscode.Disposable {
   private readonly sessions = new ProjectSessions();
   private busy = false;
   private runAbort?: AbortController;
-  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion; manualBody: ManualBodyAssertion; schema: SchemaAssertion; pointer: PointerAssertion; pointers: readonly PointerAssertion[] };
+  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion; manualBody: ManualBodyAssertion; manualStatus: ManualStatusAssertion; schema: SchemaAssertion; pointer: PointerAssertion; pointers: readonly PointerAssertion[] };
   private operationPage = 0;
   private diagnosticPage = 0;
   private pageInventory?: Inventory;
@@ -79,6 +81,7 @@ class ControlCenter implements vscode.Disposable {
         }
         else if (action === 'preview-request') await this.previewRequest(panel);
         else if (action === 'configure-body') await this.configureBody(panel);
+        else if (action === 'configure-status') await this.configureStatus(panel);
         else if (action === 'configure-pointer') await this.configurePointer(panel);
         else if (action === 'configure-environment') await this.configureEnvironment(panel);
         else if (action === 'clear-environment' && this.selected && this.isCurrent(panel, this.selected)) {
@@ -145,7 +148,7 @@ class ControlCenter implements vscode.Disposable {
     const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
       this.sessions.plan(Date.now()) === plan && this.sessions.isApproved(Date.now());
     const choice = await vscode.window.showWarningMessage(labels.runWarning, {
-      modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256 + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation) + '\n' + labels.pointerTitle + ': ' + pointerExpectationsLabel(labels, plan.request),
+      modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256  + '\n' + labels.manualStatusTitle + ': ' + (plan.request.statusExpectation ?? labels.manualBodyNone) + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation) + '\n' + labels.pointerTitle + ': ' + pointerExpectationsLabel(labels, plan.request),
     }, labels.runStart);
     if (choice !== labels.runStart || !current()) return;
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: labels.runProgress, cancellable: true },
@@ -193,6 +196,7 @@ class ControlCenter implements vscode.Disposable {
         labels.previewTimeout + ': ' + plan.request.requestTimeoutMs + ' ms',
         labels.planRunTimeout + ': ' + plan.runTimeoutMs + ' ms',
         labels.previewBytes + ': ' + plan.request.maxResponseBytes + ' B',
+        labels.manualStatusTitle + ': ' + (plan.request.statusExpectation ?? labels.manualBodyNone),
         labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation),
         labels.pointerTitle + ': ' + pointerExpectationsLabel(labels, plan.request),
       ].join('\n'),
@@ -227,6 +231,23 @@ class ControlCenter implements vscode.Disposable {
     if (picked && this.isCurrent(panel, root) && this.inventory === snapshot && this.sessions.environment === environment) {
       this.sessions.preview = picked.preview;
     }
+  }
+
+  private async configureStatus(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    const preview = this.sessions.preview;
+    if (!root || !preview || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const value = await vscode.window.showInputBox({
+      title: labels.manualStatusTitle, prompt: labels.manualStatusPrompt,
+      value: preview.statusExpectation ?? '', placeHolder: '200,202,400-404',
+      ignoreFocusOut: true,
+      validateInput: (input) => input === '' || isStatusExpectation(input) ? undefined : labels.manualStatusInvalid,
+    });
+    if (value === undefined || !this.isCurrent(panel, root) || this.sessions.preview !== preview ||
+        (value !== '' && !isStatusExpectation(value))) return;
+    const { statusExpectation: _old, ...request } = preview;
+    this.sessions.preview = Object.freeze({ ...request, ...(value === '' ? {} : { statusExpectation: value }) });
   }
 
   private async configureBody(panel: vscode.WebviewPanel): Promise<void> {

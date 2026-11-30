@@ -1,3 +1,4 @@
+import { isStatusExpectation } from '../../core/src/manual-status-assertion.ts';
 import { request } from 'node:http';
 import type { ClientRequest } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -21,7 +22,7 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     path = r.url.slice(env.baseUrl.length);
     if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
         plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') || !isLiteralRequestPath(path) ||
-        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
+        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
         !Number.isSafeInteger(plan.expiresAt) || plan.createdAt < 0 || plan.expiresAt - plan.createdAt !== PLAN_TTL_MS ||

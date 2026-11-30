@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #48 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #49 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -12,9 +12,9 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
-| RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
+| RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status (CI pendiente), tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const escalares acotados y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
-| RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango, longitud y uniqueBy, hasta cuatro expectativas (CI pendiente), configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
+| RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
 | RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
@@ -307,3 +307,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-07/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: hasta cuatro aserciones JSON Pointer ordenadas por una única solicitud; lista acotada e inmutable, duplicados rechazados, cada operando y orden incluidos en hash y consentimiento. Se preserva compatibilidad con una expectativa previa. Alta/edición/baja EN/ES/PT-BR, resultados individuales y resumen sin PASS parcial, sin retención de observaciones. Pruebas de límite, hash, consentimiento, HTTP real y render: NOT RUN/PENDING para nuevo SHA. Rangos fraccionarios, gate visual y E2E integral pendientes.
 
 - CI del primer candidato `dd4c1216f9568579bb6e099c260743a2f6de309a`: [Quality FAIL](https://github.com/Drako01/contractivo/actions/runs/46523459642), `pnpm typecheck` TS18048 en validación de lista; pruebas/build/smoke omitidos por CI. Corrección de narrowing desde `unknown` sin relajar validación; nuevo resultado PENDING.
+
+## M2 — vigésimo séptimo incremento
+
+- PR #49: SHA `ab8fbe9560fdac8ad4d00858757b611dde4b1c15`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46523879660)); squash merge `86998afd6990348dfe564538a22c8c5cc025fdcf`.
+- RF-07/RF-09/RF-26/RF-33/RF-39/RNF-02/RNF-03: status HTTP final manual mediante hasta ocho alternativas exactas, clases o intervalos inclusivos, independiente de cobertura declarada; plan/hash/consentimiento, validación previa al transporte, resultado sin cuerpo ni cabeceras, configuración EN/ES/PT-BR. Tests unitarios, HTTP real, consentimiento y render: NOT RUN/PENDING para nuevo SHA. Igualdad de headers, gate visual y E2E integral pendientes.

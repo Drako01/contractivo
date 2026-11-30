@@ -238,3 +238,61 @@ test('real JSON fixture evaluates selected schema and never retains payload or s
     }
   }
 });
+
+import { assertManualStatus, isStatusExpectation } from '../packages/core/src/manual-status-assertion.ts';
+import { ProjectSessions } from '../packages/extension/src/project-sessions.ts';
+
+test('manual status accepts only explicit bounded final-status rules', () => {
+  for (const [rule, code, verdict] of [
+    ['200', 200, 'PASS'], ['200,404', 404, 'PASS'], ['2XX', 299, 'PASS'],
+    ['400-404', 404, 'PASS'], ['400-404', 405, 'FAIL'], ['200', 500, 'FAIL'],
+    ['200,2XX', 204, 'PASS'], ['599', 599, 'PASS'], ['500', 500, 'PASS'],
+  ]) assert.equal(assertManualStatus(rule, observed(code)).verdict, verdict);
+  for (const rule of ['', 'default', '1XX', '600', '200\n', '2xx', '200, 404', '404-400',
+    '200,200', '200,201,202,203,204,205,206,207,208', 200, null]) {
+    assert.equal(isStatusExpectation(rule), false);
+    assert.equal(assertManualStatus(rule, observed(200)).verdict, 'UNSUPPORTED');
+  }
+  assert.equal(assertManualStatus(undefined, observed(200)).verdict, 'SKIP');
+  assert.equal(assertManualStatus('302', { outcome: 'redirect', status: 302, bytes: 0 }).verdict, 'PASS');
+  for (const [outcome, verdict] of [['blocked','BLOCKED'], ['cancelled','CANCELLED'], ['timeout','INCONCLUSIVE'], ['connection','INCONCLUSIVE']]) {
+    assert.equal(assertManualStatus('200', { outcome }).verdict, verdict);
+  }
+  assert.equal(assertManualStatus('2XX', observed(999)).verdict, 'INCONCLUSIVE');
+});
+
+test('manual HTTP status is independent of declared coverage, bound to consent and localized', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  const context = setup(fixture.origin, { 200: { description: 'ok' }, 404: { description: 'missing' } }, '/missing');
+  const preview = { ...context.preview, statusExpectation: '200,202' };
+  const sessions = new ProjectSessions();
+  sessions.reconcile(['one'], true); sessions.select('one'); sessions.inventory = context.inventory; sessions.environment = context.environment;
+  sessions.preview = preview;
+  const now = Date.now();
+  const plan = sessions.buildPlan(now);
+  assert.ok(sessions.approve(plan, now));
+  const result = await executeDeclaredAssertions(context.inventory, plan, new AbortController().signal);
+  assert.equal(result.assertion.verdict, 'PASS');
+  assert.equal(result.manualStatus.verdict, 'FAIL');
+  assert.equal(result.manualStatus.actual, 404);
+  assert.equal(result.manualStatus.expected, '200,202');
+  assert.ok(Object.isFrozen(result.manualStatus));
+  sessions.preview = { ...preview, statusExpectation: '404' };
+  assert.equal(sessions.isApproved(now), false);
+  assert.notEqual(sessions.buildPlan(now).sha256, plan.sha256);
+  const tampered = { ...plan, request: { ...plan.request, statusExpectation: '404' } };
+  const blocked = await executeDeclaredAssertions(context.inventory, tampered, new AbortController().signal);
+  assert.equal(blocked.observation.outcome, 'blocked');
+  assert.equal(blocked.manualStatus.verdict, 'BLOCKED');
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const state = { trusted: true, hasWorkspace: true, project: 'fixture', ...context, preview, plan,
+      observation: { hash: plan.sha256, ...result } };
+    const html = renderPanel('a'.repeat(32), labels, state);
+    assert.ok(html.includes(labels.manualStatusMismatch));
+    assert.ok(html.includes(labels.manualStatusScope));
+    assert.ok(html.includes(labels.manualStatusConfigure));
+    assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.manualStatusScope));
+  }
+});
