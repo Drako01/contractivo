@@ -24,10 +24,10 @@ Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventari
 - [ ] Bootstrap pnpm workspace, lockfile, tsconfig, build y lint/format/test.
 - [ ] Modelo de dominio, ID estable, veredictos, interfaces de puertos.
 - [ ] Importación local JSON/YAML con bounded parser y fuente.
-- [ ] OpenAPI normalization y dialectos, $ref local, diagnóstico.
+- [ ] OpenAPI normalization y dialectos, $ref local, diagnóstico. Séptimo incremento: inventario de parámetros declarados, herencia y override por operación, diagnósticos conservadores y detalle en Control Center EN/ES/PT-BR; CI PENDING. Referencias de parámetros, schemas, media types y security siguen pendientes.
 - [ ] Workspace trust y selector multi-root/monorepo.
 - [ ] Activity Bar con un clic que abre/revela WebviewPanel central; nunca sidebar; spike de API pública y prueba real, instancia única; view models y catálogo EN/ES/PT-BR.
-- [ ] Fixture server local y pruebas de parser/host. Sexto incremento: servidor HTTP sintético read-only, loopback y puerto efímero, variantes good/regressed y pruebas HTTP reales; CI PENDING. CRUD, identidades y Extension Host real permanecen pendientes.
+- [ ] Fixture server local y pruebas de parser/host. Sexto incremento: servidor HTTP sintético read-only, loopback y puerto efímero, variantes good/regressed y pruebas HTTP reales; PR #10 Quality PASS (24 tests). CRUD, identidades y Extension Host real permanecen pendientes.
 
 ### M2: ejecución segura
 - [ ] Configuración de entorno y referencias de secretos.

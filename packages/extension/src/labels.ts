@@ -39,7 +39,11 @@ const catalog = {
     "code": "Code",
     "location": "Location",
     "emptyOperations": "No operations found.",
-    "noDiagnostics": "No inventory diagnostics."
+    "noDiagnostics": "No inventory diagnostics.",
+    "parameters": "Declared parameters",
+    "required": "Required",
+    "optional": "Optional",
+    "parameterLimit": "First 10 declared parameters."
   },
   "es": {
     "lang": "es",
@@ -81,7 +85,11 @@ const catalog = {
     "code": "Código",
     "location": "Ubicación",
     "emptyOperations": "No se encontraron operaciones.",
-    "noDiagnostics": "Sin diagnósticos de inventario."
+    "noDiagnostics": "Sin diagnósticos de inventario.",
+    "parameters": "Parámetros declarados",
+    "required": "Obligatorio",
+    "optional": "Opcional",
+    "parameterLimit": "Primeros 10 parámetros declarados."
   },
   "pt": {
     "lang": "pt-BR",
@@ -123,7 +131,11 @@ const catalog = {
     "code": "Código",
     "location": "Local",
     "emptyOperations": "Nenhuma operação encontrada.",
-    "noDiagnostics": "Sem diagnósticos de inventário."
+    "noDiagnostics": "Sem diagnósticos de inventário.",
+    "parameters": "Parâmetros declarados",
+    "required": "Obrigatório",
+    "optional": "Opcional",
+    "parameterLimit": "Primeiros 10 parâmetros declarados."
   }
 } as const;
 
