@@ -1,0 +1,101 @@
+import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+import { importEvidenceFile } from '../../adapters/src/evidence-validation.ts';
+import { evidenceFormats, recordRun, renderEvidence } from '../../adapters/src/run-evidence.ts';
+import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
+import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
+import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
+import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
+
+export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate';
+const usage = [
+  'Contractivo CLI — single-request local REST verification',
+  'validate --config <relative.json>',
+  'plan --config <relative.json>',
+  'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'report --input <relative.json> --format <json|markdown|junit>',
+  'gate --input <relative.json> --trust-report',
+  'Run only against an authorized disposable loopback API. GET/HEAD only; synthetic inputs, no credentials.',
+  'Plan is offline and redacted. Inspect config/contract before approving. Each invocation requires explicit approval.',
+  'Gate is strict single-request evidence only. Imported digest does not authenticate provenance.',
+].join('\n')+'\n';
+const options: Record<Command, readonly string[]> = {
+  validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
+  report:['input','format'],gate:['input','trust-report'],
+};
+const flags = new Set(['allow-network','json','trust-report']);
+function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
+  const command = args[0] as Command;
+  if (!Object.hasOwn(options,command)) return undefined;
+  const values = new Map<string,string>();
+  for (let i=1;i<args.length;i++) {
+    const token = args[i];
+    if (!token.startsWith('--')) return undefined;
+    const name = token.slice(2);
+    if (!options[command].includes(name) || values.has(name)) return undefined;
+    if (flags.has(name)) values.set(name,'true');
+    else {
+      const value = args[++i];
+      if (!value || value.startsWith('--') || value.length > 1024) return undefined;
+      values.set(name,value);
+    }
+  }
+  return {command,values};
+}
+
+export async function runCli(args: readonly string[], root: string, io: CliIO, signal: AbortSignal = new AbortController().signal, now: () => number = Date.now): Promise<number> {
+  const fail = (code: number, reason: string): number => { io.stderr('Contractivo: '+reason+'\n'); return code; };
+  if (args.length === 1 && (args[0] === '--help' || args[0] === 'help')) { io.stdout(usage); return 0; }
+  const parsed = parseArgs(args);
+  if (!parsed) return fail(2,'INVALID_ARGUMENTS; use --help');
+  const {command,values} = parsed;
+  if (signal.aborted) return fail(130,'CANCELLED');
+  if (command === 'run' && (!values.has('allow-network') || !values.has('approve') || !values.has('created-at'))) return fail(4,'EXPLICIT_PLAN_APPROVAL_REQUIRED');
+  if (command === 'gate' && !values.has('trust-report')) return fail(4,'EXPLICIT_REPORT_TRUST_REQUIRED');
+  if (options[command].some((name) => !values.has(name))) return fail(2,'MISSING_ARGUMENT');
+  if (command === 'report' || command === 'gate') {
+    const input=values.get('input');
+    if (!workspaceRelative(input) || !input.endsWith('.json')) return fail(2,'INVALID_EVIDENCE_PATH');
+    const format=evidenceFormats.find((value) => value === values.get('format'));
+    if (command === 'report' && !format) return fail(2,'INVALID_REPORT_FORMAT');
+    try {
+      const report=await importEvidenceFile(root,resolve(root,input));
+      if (signal.aborted) return fail(130,'CANCELLED');
+      if (command === 'report' && format) { io.stdout(renderEvidence(report,format)); return 0; }
+      const gate=strictEvidenceGate(report);
+      io.stdout(JSON.stringify({...gate,runId:report.runId,digest:report.digest,provenance:'user-attested; not authenticated'})+'\n');
+      return gate.exitCode;
+    } catch { return fail(2,'INVALID_EVIDENCE'); }
+  }
+  const configPath=values.get('config');
+  if (!workspaceRelative(configPath)) return fail(2,'INVALID_CONFIG_PATH');
+  try {
+    const prepared=await prepareCliConfig(root,configPath);
+    if (signal.aborted) return fail(130,'CANCELLED');
+    if (command === 'validate') {
+      cliExecutionPlan(prepared,now());
+      io.stdout(JSON.stringify({valid:true,contractSha256:prepared.inventory.source.sha256,configSha256:prepared.configSha256,method:prepared.preview.method})+'\n');
+      return 0;
+    }
+    if (command === 'plan') {
+      const plan=cliExecutionPlan(prepared,now());
+      io.stdout(JSON.stringify(planReceipt(prepared,plan),null,2)+'\n');
+      return 0;
+    }
+    const raw=values.get('created-at') ?? '', approval=values.get('approve') ?? '';
+    if (!/^(?:0|[1-9]\d{0,15})$/u.test(raw) || !/^[a-f0-9]{64}$/u.test(approval)) return fail(4,'INVALID_APPROVAL');
+    const createdAt=Number(raw);
+    const plan=cliExecutionPlan(prepared,createdAt);
+    if (plan.sha256 !== approval || !isCurrentPlan(plan,prepared.projectId,prepared.inventory,prepared.environment,prepared.preview,now())) return fail(4,'STALE_OR_ALTERED_APPROVAL');
+    // Re-read both sources before any IO; exact config bytes are part of projectId and plan hash.
+    const fresh=await prepareCliConfig(root,configPath);
+    if (signal.aborted) return fail(130,'CANCELLED');
+    if (!isCurrentPlan(plan,fresh.projectId,fresh.inventory,fresh.environment,fresh.preview,now())) return fail(4,'STALE_OR_ALTERED_APPROVAL');
+    const started=now();
+    const result=await executeDeclaredAssertions(fresh.inventory,plan,signal);
+    const report=recordRun(plan,result,started,Math.max(started,now()),randomBytes(32)).report;
+    io.stdout(renderEvidence(report,'json'));
+    return strictEvidenceGate(report).exitCode;
+  } catch { return fail(2,'INVALID_CONFIG_OR_PLAN'); }
+}

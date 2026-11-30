@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { parseObservedShape } from '../../core/src/json-shape.ts';
+import { parseBoundedControlJson } from './bounded-json.ts';
 import { countEvidence, evidenceRow, evidenceVerdict, isEvidenceReason, verdicts } from '../../core/src/run-evidence.ts';
 import type { EvidenceRow, RunEvidence } from '../../core/src/run-evidence.ts';
 import type { Verdict } from '../../core/src/contracts.ts';
@@ -106,8 +106,7 @@ export function validateEvidence(raw: unknown): RunEvidence {
 }
 
 export function parseEvidence(input: string): RunEvidence {
-  if (Buffer.byteLength(input, 'utf8') > MAX_EVIDENCE_BYTES || !parseObservedShape(input, true, false).ok) invalid();
-  try { return validateEvidence(JSON.parse(input)); } catch { return invalid(); }
+  try { return validateEvidence(parseBoundedControlJson(input, MAX_EVIDENCE_BYTES)); } catch { return invalid(); }
 }
 export async function importEvidenceFile(root: string, file: string): Promise<RunEvidence> {
   if (extname(file).toLowerCase() !== '.json') return invalid();
