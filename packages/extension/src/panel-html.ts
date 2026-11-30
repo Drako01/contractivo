@@ -1,3 +1,4 @@
+import type { ManualHeaderAssertion } from '../../core/src/manual-header-assertion.ts';
 import type { ManualStatusAssertion } from '../../core/src/manual-status-assertion.ts';
 import type { BodyAssertion } from '../../core/src/body-assertion.ts';
 import type { SchemaAssertion } from '../../core/src/schema-assertion.ts';
@@ -12,7 +13,7 @@ import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { ImportFailure } from './import-failure.ts';
 import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
 import { requestPointerExpectations } from '../../core/src/request-preview.ts';
-import { bodyExpectationLabel, pointerExpectationLabel, pointerExpectationsLabel } from './labels.ts';
+import { bodyExpectationLabel, pointerExpectationLabel, pointerExpectationsLabel, headerExpectationsLabel } from './labels.ts';
 import type { Labels } from './labels.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { inventoryPage } from './inventory-page.ts';
@@ -27,14 +28,14 @@ export type PanelState = Readonly<{
   preview?: RequestPreview;
   plan?: ExecutionPlan;
   approved?: boolean;
-  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; manualStatus?: ManualStatusAssertion; schema?: SchemaAssertion; pointer?: PointerAssertion; pointers?: readonly PointerAssertion[] }>;
+  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; manualStatus?: ManualStatusAssertion; manualHeaders?: readonly ManualHeaderAssertion[]; schema?: SchemaAssertion; pointer?: PointerAssertion; pointers?: readonly PointerAssertion[] }>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
   diagnosticPage?: number;
 }>;
 
-type PanelAction = 'configure-status' | 'configure-pointer' | 'configure-body' | 'run-plan' | 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
+type PanelAction = 'configure-headers' | 'configure-status' | 'configure-pointer' | 'configure-body' | 'run-plan' | 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
   'previous-operations' | 'next-operations' | 'previous-diagnostics' | 'next-diagnostics';
 
 export function panelAction(value: unknown): PanelAction | undefined {
@@ -42,7 +43,7 @@ export function panelAction(value: unknown): PanelAction | undefined {
   const fields = Object.keys(value);
   if (fields.length !== 1 || fields[0] !== 'action') return undefined;
   const action = (value as Record<string, unknown>).action;
-  return action === 'configure-status' || action === 'configure-pointer' || action === 'configure-body' || action === 'run-plan' || action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
+  return action === 'configure-headers' || action === 'configure-status' || action === 'configure-pointer' || action === 'configure-body' || action === 'run-plan' || action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
     action === 'previous-operations' || action === 'next-operations' ||
     action === 'previous-diagnostics' || action === 'next-diagnostics' ? action : undefined;
 }
@@ -96,14 +97,14 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     (preview ? '<dl><div><dt>' + e(labels.method) + '</dt><dd>' + e(preview.method) + '</dd></div><div><dt>URL</dt><dd>' +
       e(preview.url) + '</dd></div><div><dt>' + e(labels.environmentBudget) + '</dt><dd>' + preview.requestCount + '</dd></div><div><dt>' +
       e(labels.previewTimeout) + '</dt><dd>' + preview.requestTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.previewBytes) + '</dt><dd>' +
-      preview.maxResponseBytes + ' B</dd></div><div><dt>SHA-256</dt><dd>' + e(preview.contractSha256) + '</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, preview.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.manualStatusTitle) + '</dt><dd>' + e(preview.statusExpectation ?? labels.manualBodyNone) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationsLabel(labels, preview)) + '</dd></div></dl><button type="button" class="secondary" id="configure-status">' + e(labels.manualStatusConfigure) + '</button> <button type="button" class="secondary" id="configure-body">' + e(labels.manualBodyConfigure) + '</button> <button type="button" class="secondary" id="configure-pointer">' + e(labels.pointerConfigure) + '</button> ' : '') +
+      preview.maxResponseBytes + ' B</dd></div><div><dt>SHA-256</dt><dd>' + e(preview.contractSha256) + '</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, preview.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.manualStatusTitle) + '</dt><dd>' + e(preview.statusExpectation ?? labels.manualBodyNone) + '</dd></div><div><dt>' + e(labels.manualHeadersTitle) + '</dt><dd>' + e(headerExpectationsLabel(labels, preview.headerExpectations)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationsLabel(labels, preview)) + '</dd></div></dl><button type="button" class="secondary" id="configure-headers">' + e(labels.manualHeadersConfigure) + '</button> <button type="button" class="secondary" id="configure-status">' + e(labels.manualStatusConfigure) + '</button> <button type="button" class="secondary" id="configure-body">' + e(labels.manualBodyConfigure) + '</button> <button type="button" class="secondary" id="configure-pointer">' + e(labels.pointerConfigure) + '</button> ' : '') +
     '<button type="button" id="preview-request">' + e(labels.previewChoose) + '</button></section>';
   const plan = preview ? state.plan : undefined;
   const planSection = !preview ? '' :
     '<section class="panel" aria-labelledby="plan"><h2 id="plan">' + e(labels.planTitle) + '</h2><p>' + e(labels.planHint) + '</p>' +
     (plan ? '<dl><div><dt>' + e(labels.planHash) + '</dt><dd>' + e(plan.sha256) + '</dd></div><div><dt>' +
       e(labels.planExpires) + '</dt><dd>' + e(new Date(plan.expiresAt).toISOString()) + '</dd></div><div><dt>' +
-      e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, plan.request.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.manualStatusTitle) + '</dt><dd>' + e(plan.request.statusExpectation ?? labels.manualBodyNone) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationsLabel(labels, plan.request)) + '</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
+      e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, plan.request.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.manualStatusTitle) + '</dt><dd>' + e(plan.request.statusExpectation ?? labels.manualBodyNone) + '</dd></div><div><dt>' + e(labels.manualHeadersTitle) + '</dt><dd>' + e(headerExpectationsLabel(labels, plan.request.headerExpectations)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationsLabel(labels, plan.request)) + '</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
     (plan ? '<p role="status">' + e(state.approved ? labels.approvalGranted : labels.approvalRequired) + '</p>' +
       (state.approved ? '<button type="button" id="run-plan">' + e(labels.runStart) + '</button> <button type="button" id="revoke-plan" class="secondary">' + e(labels.approvalRevoke) + '</button> ' :
         '<button type="button" id="approve-plan">' + e(labels.approvalReview) + '</button> ') : '') +
@@ -120,6 +121,16 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     e(outcomeLabels[result.outcome]) + '</p><dl><div><dt>' + e(labels.planHash) + '</dt><dd>' + e(observed.hash) + '</dd></div>' +
     ('status' in result ? '<div><dt>HTTP</dt><dd>' + result.status + '</dd></div><div><dt>' + e(labels.runBytes) + '</dt><dd>' +
       result.bytes + ' B</dd></div>' : '') + '</dl><p>' + e(labels.runNoVerdict) + '</p></section>';
+  const manualHeaders = observed?.manualHeaders ?? [];
+  const manualHeaderReasons = {
+    matched: labels.manualHeadersMatched, mismatch: labels.manualHeadersMismatch, ambiguous: labels.manualHeadersAmbiguous,
+    notObserved: labels.assertionNotObserved, unsupported: labels.manualHeadersInvalid,
+  };
+  const manualHeadersSection = !manualHeaders.length ? '' :
+    '<section class="panel" aria-labelledby="manual-header-assertions"><h2 id="manual-header-assertions">' + e(labels.manualHeadersTitle) + '</h2>' +
+    '<ul class="entries">' + manualHeaders.map((item) => '<li><code>' + e(item.name ?? '—') + '</code> · ' +
+      e(item.operator ? labels['header_' + item.operator as keyof Labels] : '—') + ' · <strong>' + e(item.verdict) + '</strong> · ' +
+      e(manualHeaderReasons[item.reason]) + '</li>').join('') + '</ul><p>' + e(labels.manualHeadersScope) + '</p></section>';
   const manualStatus = observed?.manualStatus;
   const statusReasons = {
     matched: labels.manualStatusMatched, mismatch: labels.manualStatusMismatch, notObserved: labels.assertionNotObserved,
@@ -258,6 +269,6 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '</style></head><body><main><header><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#14212D"/><path d="M37 23L20 50L37 77M63 23L80 50L63 77" fill="none" stroke="#36D4C4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 50L46 60L66 40" fill="none" stroke="#A594FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Contractivo</h1><span class="tag">' + e(selected ?? labels.none) + '</span></header>' +
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
-    environmentSection + previewSection + planSection + observationSection + assertionSection + manualStatusSection + mediaSection + headerSection + bodySection + manualBodySection + schemaSection + pointerSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["configure-status","configure-pointer","configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
+    environmentSection + previewSection + planSection + observationSection + assertionSection + manualStatusSection + mediaSection + headerSection + manualHeadersSection + bodySection + manualBodySection + schemaSection + pointerSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["configure-headers","configure-status","configure-pointer","configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }

@@ -31,8 +31,8 @@ test('inclusive range and Unicode string length reject coercion and malformed bo
     ['length', '[0,0]', '""', 'PASS'], ['length', '[0,2]', '[]', 'FAIL'],
   ]) assert.equal(check(operator, operand, json).verdict, verdict);
   for (const [operator, operand] of [['equals', '{"x":1,"x":2}'], ['contains', 'NaN'], ['equals', 'NaN'],
-    ['equals', '"'+ 'x'.repeat(1025)+'"'], ['range', '[2,1]'], ['range', '[0,1.5]'],
-    ['range', '[0,9007199254740992]'], ['range', '[0,2]\n'], ['length', '[-1,1]']]) {
+    ['equals', '"'+ 'x'.repeat(1025)+'"'], ['range', '[2,1]'], ['range', '[0,"1.5"]'],
+    ['range', '[0,1e99999]'], ['range', '[0,2,3]'], ['length', '[-1,1]']]) {
     assert.equal(check(operator, operand, '0').verdict, 'UNSUPPORTED');
   }
   assert.equal(isPointerExpectation({ pointer: '', operator: 'exists', operand: '1' }), false);
@@ -239,4 +239,41 @@ test('one HTTP observation yields ordered individual results and a conservative 
   const blocked = await executeDeclaredAssertions(inventory, tampered, new AbortController().signal);
   assert.equal(blocked.observation.outcome, 'blocked');
   assert.deepEqual(blocked.pointers.map((item) => item.verdict), ['BLOCKED', 'BLOCKED', 'BLOCKED']);
+});
+
+test('exact decimal ranges and collection cardinality are bounded and type strict', () => {
+  for (const [operator, operand, json, verdict] of [
+    ['range', '[0.1,0.3]', '0.3', 'PASS'],
+    ['range', '[0.1,0.3]', '0.3000000000000000001', 'FAIL'],
+    ['range', '[9007199254740993,9007199254740994]', '9007199254740993.0', 'PASS'],
+    ['range', '[-2.5,-1e0]', '-1.5', 'PASS'],
+    ['range', '[1e-30,2e-30]', '1.5e-30', 'PASS'],
+    ['range', '[0,1]', '"0.5"', 'FAIL'],
+    ['count', '[2,2]', '[1,null]', 'PASS'],
+    ['count', '[2,2]', '{"a":1,"b":null}', 'PASS'],
+    ['count', '[0,0]', '{}', 'PASS'],
+    ['count', '[0,0]', '[]', 'PASS'],
+    ['count', '[1,1]', '"a"', 'FAIL'],
+    ['count', '[1,1]', '[1,2]', 'FAIL'],
+    ['range', '[2.1,2.0]', '2', 'UNSUPPORTED'],
+    ['count', '[-1,2]', '[]', 'UNSUPPORTED'],
+    ['count', '[0,1.5]', '[]', 'UNSUPPORTED'],
+  ]) assert.equal(check(operator, operand, json).verdict, verdict);
+  assert.equal(check('count', '[1,1]', '{"a":1,"a":2}').verdict, 'INCONCLUSIVE');
+});
+
+test('real fixture evaluates decimal range and collection count in one reviewed request', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  const inventory = manualInventory([{ method: 'GET', path: '/orders/collection' }]);
+  const environment = localEnvironment(fixture.origin);
+  const preview = { ...staticRequestPreview(inventory.operations[0], environment), pointerExpectations: [
+    { pointer: '/orders', operator: 'count', operand: '[2,2]' },
+    { pointer: '/orders/0/quantity', operator: 'range', operand: '[0.99,1.01]' },
+  ] };
+  const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+  const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+  assert.deepEqual(result.pointers.map((item) => item.verdict), ['PASS', 'PASS']);
+  assert.equal(result.pointer.verdict, 'PASS');
+  assert.ok(!JSON.stringify(result).includes('fixture-only'));
 });

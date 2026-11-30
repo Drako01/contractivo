@@ -1,24 +1,30 @@
 import type { Verdict } from './contracts.ts';
 import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
-import { matchesNumeric, parseNumericLexeme } from './numeric-schema.ts';
+import { parseNumericLexeme } from './numeric-schema.ts';
 
-export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length', 'contains', 'uniqueBy'] as const;
+export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length', 'contains', 'uniqueBy', 'count'] as const;
 export type PointerOperator = (typeof pointerOperators)[number];
 // Literal operands preserve JSON text; uniqueBy uses a relative RFC 6901 pointer.
 export type PointerExpectation = Readonly<{ pointer: string; operator: PointerOperator; operand?: string }>;
 type Operand = Readonly<{ kind: 'literal'; value: JsonShape }> |
   Readonly<{ kind: 'bounds'; min: number; max: number }> |
-  Readonly<{ kind: 'key'; tokens: readonly string[] }>;
-type OperandOperator = 'equals' | 'range' | 'length' | 'contains' | 'uniqueBy';
+  Readonly<{ kind: 'key'; tokens: readonly string[] }> |
+  Readonly<{ kind: 'decimalBounds'; min: Decimal; max: Decimal }>;
+type Decimal = NonNullable<ReturnType<typeof parseNumericLexeme>>;
+type OperandOperator = 'equals' | 'range' | 'length' | 'contains' | 'uniqueBy' | 'count';
 
 export function needsPointerOperand(operator: PointerOperator): operator is OperandOperator {
-  return operator === 'equals' || operator === 'range' || operator === 'length' || operator === 'contains' || operator === 'uniqueBy';
+  return operator === 'equals' || operator === 'range' || operator === 'length' || operator === 'contains' || operator === 'uniqueBy' || operator === 'count';
 }
 
-function decimalEqual(a: NonNullable<ReturnType<typeof parseNumericLexeme>>, b: NonNullable<ReturnType<typeof parseNumericLexeme>>): boolean {
+function compareDecimal(a: Decimal, b: Decimal): bigint {
   const exponent = Math.min(a.exponent, b.exponent);
-  return a.coefficient * 10n ** BigInt(a.exponent - exponent) === b.coefficient * 10n ** BigInt(b.exponent - exponent);
+  return a.coefficient * 10n ** BigInt(a.exponent - exponent) - b.coefficient * 10n ** BigInt(b.exponent - exponent);
+}
+
+function decimalEqual(a: Decimal, b: Decimal): boolean {
+  return compareDecimal(a, b) === 0n;
 }
 
 function parseOperand(operator: OperandOperator, operand: unknown): Operand | undefined {
@@ -32,12 +38,19 @@ function parseOperand(operator: OperandOperator, operand: unknown): Operand | un
     if (!parsed.ok) return undefined;
     return { kind: 'literal', value: parsed.shape };
   }
-  // Range endpoints and length bounds use canonical safe integers, not rounded JS values.
+  if (operator === 'range') {
+    const parsed = parseObservedShape(operand, true);
+    if (!parsed.ok || parsed.shape.kind !== 'array' || parsed.shape.items.length !== 2) return undefined;
+    const [min, max] = parsed.shape.items;
+    if (min.kind !== 'number' || max.kind !== 'number' || !min.decimal || !max.decimal || compareDecimal(min.decimal, max.decimal) > 0n) return undefined;
+    return { kind: 'decimalBounds', min: min.decimal, max: max.decimal };
+  }
+  // Length and cardinality bounds remain canonical nonnegative safe integers.
   const match = /^\[(-?(?:0|[1-9]\d*)),(-?(?:0|[1-9]\d*))\]$/u.exec(operand);
   if (!match || match[0] !== operand) return undefined;
   const min = Number(match[1]), max = Number(match[2]);
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max ||
-      (operator === 'length' && min < 0)) return undefined;
+      min < 0) return undefined;
   return { kind: 'bounds', min, max };
 }
 
@@ -111,10 +124,12 @@ function matchesOperand(operator: OperandOperator, operand: Operand, found: Json
       ? found.kind === 'array' && found.items.some((item) => equalShape(item, operand.value))
       : equalShape(found, operand.value);
   }
-  if (operator === 'length') return found.kind === 'string' && found.length >= operand.min && found.length <= operand.max;
-  return found.kind === 'number' && !!found.decimal && matchesNumeric({
-    minimum: { value: operand.min, exclusive: false }, maximum: { value: operand.max, exclusive: false },
-  }, found.decimal);
+  if (operand.kind === 'decimalBounds') return found.kind === 'number' && !!found.decimal &&
+    compareDecimal(found.decimal, operand.min) >= 0n && compareDecimal(found.decimal, operand.max) <= 0n;
+  const size = operator === 'length' && found.kind === 'string' ? found.length :
+    operator === 'count' && found.kind === 'array' ? found.items.length :
+    operator === 'count' && found.kind === 'object' ? found.properties.size : undefined;
+  return size !== undefined && size >= operand.min && size <= operand.max;
 }
 export type PointerAssertion = Readonly<{
   verdict: Verdict;
