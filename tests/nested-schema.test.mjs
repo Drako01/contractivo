@@ -147,3 +147,45 @@ test('source rounding cannot create a false PASS for numeric or cardinality sche
   const canonical = importOpenApiJson(source('{"type":"number","minimum":1}'), 'fixture.json');
   assert.equal(canonical.content[canonical.operations[0].id].responses[0].schemaRules[0].rule.kind, 'type');
 });
+
+test('typed additional properties validate only undeclared names in both dialects', () => {
+  for (const dialect of ['3.0', '3.1']) {
+    const map = { type: 'object', properties: { id: { type: 'string' } },
+      required: ['id'], additionalProperties: { type: 'number', minimum: 1 } };
+    assert.equal(check(map, '{"id":"a"}', dialect).verdict, 'PASS');
+    assert.equal(check(map, '{"id":"a","extra":1,"__proto__":2}', dialect).verdict, 'PASS');
+    assert.equal(check(map, '{"id":"a","extra":0.9999999999999999999}', dialect).verdict, 'FAIL');
+    assert.equal(check(map, '{"id":"a","extra":"1"}', dialect).verdict, 'FAIL');
+    assert.equal(check(map, '{"extra":1}', dialect).verdict, 'FAIL');
+    assert.equal(check(map, '{"id":1}', dialect).verdict, 'FAIL');
+    assert.equal(check(map, '{"id":"a","extra":1e10000}', dialect).reason, 'observationLimit');
+    assert.equal(check({ type: 'object', additionalProperties: { type: 'string', pattern: 'a' } },
+      '{}', dialect).verdict, 'UNSUPPORTED');
+    assert.equal(check({ type: 'object', additionalProperties: { type: 'object',
+      additionalProperties: { type: 'integer' } } }, '{"outer":{"inner":2}}', dialect).verdict, 'PASS');
+    assert.equal(check({ type: 'object', additionalProperties: { type: 'object',
+      additionalProperties: { type: 'integer' } } }, '{"outer":{"inner":2.5}}', dialect).verdict, 'FAIL');
+  }
+  let deep = { type: 'string' };
+  for (let i = 0; i < 18; i++) deep = { type: 'object', additionalProperties: deep };
+  assert.equal(check(deep, '{}').verdict, 'UNSUPPORTED');
+});
+
+test('real fixture validates typed undeclared properties without retaining names or values', async (t) => {
+  for (const mode of ['good', 'regressed']) {
+    const fixture = await startShopFixture(mode);
+    t.after(() => fixture.close());
+    const schema = { type: 'object', properties: { id: { type: 'string' }, sku: { type: 'string' } },
+      additionalProperties: { type: 'integer', minimum: 1 } };
+    const inventory = importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: {
+      '/orders/synthetic-1': { get: { responses: { 200: { content: { 'application/json': { schema } } } } } },
+    } }), 'fixture.json');
+    const environment = localEnvironment(fixture.origin);
+    const preview = staticRequestPreview(inventory.operations[0], environment);
+    const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+    const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+    assert.equal(result.schema.verdict, mode === 'good' ? 'PASS' : 'FAIL');
+    assert.ok(!JSON.stringify(result.schema).includes('quantity'));
+    assert.ok(!JSON.stringify(result).includes('fixture-only'));
+  }
+});
