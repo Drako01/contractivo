@@ -25,6 +25,8 @@ const safeReasons = new Set([
   'incompleteContract', 'present', 'empty', 'undeclaredBody', 'optionalBody', 'protocolExcluded',
   'protocolSuppressed', 'unsupported', 'typeMismatch', 'invalidJson', 'observationLimit', 'ambiguousJson',
 ]);
+export function isEvidenceReason(reason: unknown): reason is string { return typeof reason === 'string' && safeReasons.has(reason); }
+
 export function evidenceRow(id: string, result: Readonly<{ verdict: Verdict; reason: string }>): EvidenceRow {
   if (!/^(?:declared-(?:status|media|headers|body|schema)|manual-(?:status|body|header-[1-4]|pointer-[1-4]))$/u.test(id) ||
       !verdicts.includes(result.verdict)) throw new Error('INVALID_EVIDENCE_ROW');

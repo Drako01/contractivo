@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { canonicalPlan } from '../../core/src/execution-plan.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import { countEvidence, evidenceRow, evidenceVerdict } from '../../core/src/run-evidence.ts';
@@ -10,7 +10,7 @@ export type RunResult = Awaited<ReturnType<typeof executeDeclaredAssertions>>;
 export type RecordedRun = Readonly<{ report: RunEvidence; comparisonKey: string }>;
 export const evidenceFormats = ['json', 'markdown', 'junit'] as const;
 export type EvidenceFormat = (typeof evidenceFormats)[number];
-const hash = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
+import { evidenceDigest, EVIDENCE_LIMITATIONS, validateEvidence } from './evidence-validation.ts';
 
 function safeObservation(raw: HttpObservation): HttpObservation {
   if ('status' in raw) {
@@ -48,17 +48,16 @@ export function recordRun(plan: ExecutionPlan, result: RunResult, startedAt: num
     startedAt, finishedAt, contractSha256: plan.request.contractSha256, planSha256: plan.sha256,
     method: plan.request.method, executionStatus, observation, results: Object.freeze(rows),
     counts: countEvidence(rows), verdict: evidenceVerdict(rows, observation),
-    limitations: Object.freeze(['single-request-only', 'no-business-coverage-claim', 'no-raw-payload-or-credentials', 'fixture-equivalence-not-verified']),
+    limitations: EVIDENCE_LIMITATIONS,
   });
-  const report = Object.freeze({ ...body, digest: hash(JSON.stringify(body)) });
+  const report = Object.freeze({ ...body, digest: evidenceDigest(body) });
   const comparisonKey = createHmac('sha256', sessionKey).update(canonicalPlan({
     ...plan, projectId: '0'.repeat(32), createdAt: 0, expiresAt: 0,
   }), 'utf8').digest('hex');
   return Object.freeze({ report, comparisonKey });
 }
 export function verifyEvidence(report: RunEvidence): boolean {
-  const { digest, ...body } = report;
-  return /^[a-f0-9]{64}$/u.test(digest) && hash(JSON.stringify(body)) === digest;
+  try { validateEvidence(report); return true; } catch { return false; }
 }
 const xml = (value: string): string => value.replace(/[&<>"']/gu, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
@@ -67,9 +66,10 @@ export function evidenceFilename(report: RunEvidence, format: EvidenceFormat): s
   if (!/^[a-f0-9]{32}$/u.test(report.runId) || !evidenceFormats.includes(format)) throw new Error('INVALID_EVIDENCE_EXPORT');
   return 'contractivo-run-' + report.runId + '.' + ({ json: 'json', markdown: 'md', junit: 'xml' } as const)[format];
 }
-/** Only internally generated reports, no imports or arbitrary templates. */
+/** Revalidate and reconstruct the canonical allowlisted report before rendering. */
 export function renderEvidence(report: RunEvidence, format: EvidenceFormat): string {
-  if (!verifyEvidence(report) || !evidenceFormats.includes(format)) throw new Error('INVALID_EVIDENCE_EXPORT');
+  if (!evidenceFormats.includes(format)) throw new Error('INVALID_EVIDENCE_EXPORT');
+  try { report = validateEvidence(report); } catch { throw new Error('INVALID_EVIDENCE_EXPORT'); }
   if (format === 'json') return JSON.stringify(report, null, 2) + '\n';
   if (format === 'markdown') return [
     '# Contractivo — single-request evidence', '',
