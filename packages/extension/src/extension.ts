@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
-import { manualInventory } from '../../adapters/src/manual-inventory.ts';
+import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { labelsFor } from './labels.ts';
@@ -39,6 +39,7 @@ class ControlCenter implements vscode.Disposable {
       try {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
+        else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
         else await this.importContract(panel);
       } finally {
         this.busy = false;
@@ -126,6 +127,47 @@ class ControlCenter implements vscode.Disposable {
       if (this.isCurrent(panel, root)) this.inventory = next;
     } catch {
       if (this.isCurrent(panel, root)) this.manualFailed = true;
+    }
+  }
+
+  private async changeManual(panel: vscode.WebviewPanel, remove: boolean): Promise<void> {
+    const root = this.selected;
+    const snapshot = this.inventory;
+    if (!root || !snapshot || snapshot.source.kind !== 'manual' || !this.isCurrent(panel, root)) return;
+    const current = () => this.isCurrent(panel, root) && this.inventory === snapshot;
+    const labels = labelsFor(vscode.env.language);
+    const picked = await vscode.window.showQuickPick(
+      snapshot.operations.map((operation) => ({ label: operation.method + ' ' + operation.path, operation })),
+      { placeHolder: remove ? labels.removeManual : labels.editManual },
+    );
+    if (!picked || !current()) return;
+    try {
+      if (remove) {
+        const confirmed = await vscode.window.showWarningMessage(
+          labels.removeManualWarning + ' ' + picked.label, { modal: true }, labels.confirmRemove,
+        );
+        if (confirmed !== labels.confirmRemove || !current()) return;
+        this.inventory = changeManualOperation(snapshot, picked.operation.id);
+      } else {
+        const pickedMethod = await vscode.window.showQuickPick([...HTTP_METHODS], { placeHolder: labels.manualMethod });
+        const method = HTTP_METHODS.find((candidate) => candidate === pickedMethod);
+        if (!method || !current()) return;
+        const path = await vscode.window.showInputBox({
+          title: labels.manualPath,
+          prompt: labels.manualPathHint,
+          value: picked.operation.path,
+          ignoreFocusOut: true,
+        });
+        if (path === undefined || !current()) return;
+        this.inventory = changeManualOperation(snapshot, picked.operation.id, { method, path });
+      }
+      this.manualFailed = false;
+      this.importFailed = false;
+    } catch {
+      if (current()) {
+        this.importFailed = false;
+        this.manualFailed = true;
+      }
     }
   }
 

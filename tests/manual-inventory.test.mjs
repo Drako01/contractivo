@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { manualInventory } from '../packages/adapters/src/manual-inventory.ts';
+import { changeManualOperation, manualInventory } from '../packages/adapters/src/manual-inventory.ts';
 import { labelsFor } from '../packages/extension/src/labels.ts';
 import { panelAction, renderPanel } from '../packages/extension/src/panel-html.ts';
 
@@ -44,5 +44,47 @@ test('manual mode is explicit, localized and hidden in restricted workspaces', (
     const locked = renderPanel('a'.repeat(32), labels, { ...state, trusted: false });
     assert.ok(!locked.includes('id="manual"'));
     assert.ok(!locked.includes('&lt;img&gt;'));
+  }
+});
+
+test('manual edit and removal rebuild provenance without changing the original snapshot', () => {
+  const first = manualInventory([{ method: 'GET', path: '/orders' }, { method: 'POST', path: '/orders' }]);
+  const edited = changeManualOperation(first, first.operations[1].id, { method: 'PATCH', path: '/orders/{id}' });
+  assert.equal(edited.operations[0].id, first.operations[0].id);
+  assert.equal(edited.operations[1].method, 'PATCH');
+  assert.notEqual(edited.source.sha256, first.source.sha256);
+  assert.equal(first.operations[1].method, 'POST');
+  const remaining = changeManualOperation(edited, edited.operations[1].id);
+  assert.equal(remaining.operations.length, 1);
+  assert.equal(remaining.source.sha256, manualInventory([{ method: 'GET', path: '/orders' }]).source.sha256);
+  assert.equal(changeManualOperation(remaining, remaining.operations[0].id), undefined);
+});
+
+test('manual changes reject unknown IDs, invalid replacements, duplicates and imported snapshots', () => {
+  const first = manualInventory([{ method: 'GET', path: '/orders' }, { method: 'POST', path: '/orders' }]);
+  assert.throws(() => changeManualOperation(first, 'stale'), /UNKNOWN_MANUAL_OPERATION/);
+  assert.throws(() => changeManualOperation(first, first.operations[1].id, { method: 'GET', path: '/orders' }), /DUPLICATE_MANUAL_OPERATION/);
+  assert.throws(() => changeManualOperation(first, first.operations[0].id, { method: 'GET', path: '//outside' }), /INVALID_OPERATION_PATH/);
+  assert.throws(() => changeManualOperation({ ...first, source: { ...first.source, kind: 'openapi' } }, first.operations[0].id), /NOT_MANUAL_INVENTORY/);
+  assert.equal(first.operations.length, 2);
+});
+
+test('manual management actions are localized, scoped and carry no untrusted payload', () => {
+  const inventory = manualInventory([{ method: 'GET', path: '/orders' }]);
+  for (const action of ['edit-manual', 'remove-manual']) {
+    assert.equal(panelAction({ action }), action);
+    assert.equal(panelAction({ action, id: inventory.operations[0].id }), undefined);
+  }
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const state = { trusted: true, hasWorkspace: true, project: 'fixture', inventory };
+    const html = renderPanel('a'.repeat(32), labels, state);
+    assert.ok(html.includes(labels.editManual));
+    assert.ok(html.includes(labels.removeManual));
+    for (const alternative of [{ ...state, trusted: false }, { ...state, inventory: undefined }, { ...state, inventory: { ...inventory, source: { ...inventory.source, kind: 'openapi' } } }]) {
+      const unavailable = renderPanel('a'.repeat(32), labels, alternative);
+      assert.ok(!unavailable.includes('id="edit-manual"'));
+      assert.ok(!unavailable.includes('id="remove-manual"'));
+    }
   }
 });

@@ -33,3 +33,18 @@ export function manualInventory(entries: readonly ManualOperation[]): Inventory 
     security: Object.freeze(Object.create(null)),
   });
 }
+
+/** Apply a single explicit change to a manual snapshot; never modify an imported contract. */
+export function changeManualOperation(
+  inventory: Inventory,
+  id: string,
+  replacement?: ManualOperation,
+): Inventory | undefined {
+  if (inventory.source.kind !== 'manual') throw new Error('NOT_MANUAL_INVENTORY');
+  const index = inventory.operations.findIndex((operation) => operation.id === id);
+  if (index < 0) throw new Error('UNKNOWN_MANUAL_OPERATION');
+  const entries: ManualOperation[] = inventory.operations.map(({ method, path }) => ({ method, path }));
+  if (replacement) entries[index] = replacement;
+  else entries.splice(index, 1);
+  return entries.length ? manualInventory(entries) : undefined;
+}
