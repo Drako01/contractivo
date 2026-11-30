@@ -11,12 +11,12 @@ export function renderEvidenceSection(labels: Labels, state: ReturnType<Evidence
     stable: labels.evidenceStable, unknown: labels.evidenceUnknown, notComparable: labels.evidenceNotComparable,
   };
   const comparison = state?.comparison;
-  return '<section class="panel" aria-labelledby="evidence-title"><h2 id="evidence-title">' + e(labels.evidenceTitle) + '</h2><p>' + e(labels.evidenceHint) + '</p>' +
+  return '<section class="panel" aria-labelledby="evidence-title"><h2 id="evidence-title">' + e(labels.evidenceTitle) + '</h2><p>' + e(labels.evidenceHint) + '</p>' + button('evidence-import', labels.evidenceImport) +
     (!latest ? '<p role="status">' + e(labels.evidenceEmpty) + '</p></section>' :
       '<dl><div><dt>' + e(labels.evidenceRuns) + '</dt><dd>' + reports.length + '</dd></div><div><dt>' + e(labels.evidenceLatest) +
       '</dt><dd>' + e(latest.method + ' · ' + latest.verdict) + '</dd></div><div><dt>' + e(labels.evidenceBaseline) +
       '</dt><dd>' + e(state?.baselineId ?? labels.none) + '</dd></div></dl><p>' + e(labels.evidenceRecent) + '</p><ul class="entries">' +
-      reports.slice(0, 10).map((report) => '<li><strong>' + e(report.method + ' · ' + report.verdict) + '</strong> · ' + e(new Date(report.finishedAt).toISOString()) +
+      reports.slice(0, 10).map((report) => '<li><strong>' + e(report.method + ' · ' + report.verdict + ' · ' + (state?.importedIds.includes(report.runId) ? labels.evidenceImportedSource : labels.evidenceLocalSource)) + '</strong> · ' + e(new Date(report.finishedAt).toISOString()) +
       '<br><code>' + e(report.runId) + '</code><br>' + e(Object.entries(report.counts).map(([key, value]) => key + ' ' + value).join(' · ')) + '</li>').join('') +
       '</ul>' + button('evidence-export', labels.evidenceExport) + button('evidence-baseline', labels.evidenceBaseline) +
       (state?.baselineId ? button('evidence-clear-baseline', labels.evidenceClearBaseline) : '') +
