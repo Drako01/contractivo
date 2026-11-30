@@ -1,3 +1,5 @@
+import { evaluateDeclaredStatus } from '../../adapters/src/http-assertions.ts';
+import type { StatusAssertion } from '../../core/src/http-assertions.ts';
 import { executeLocalPlan } from '../../adapters/src/local-http.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
@@ -27,7 +29,7 @@ class ControlCenter implements vscode.Disposable {
   private readonly sessions = new ProjectSessions();
   private busy = false;
   private runAbort?: AbortController;
-  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation };
+  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion };
   private operationPage = 0;
   private diagnosticPage = 0;
   private pageInventory?: Inventory;
@@ -155,7 +157,7 @@ class ControlCenter implements vscode.Disposable {
         try {
           const observation = await executeLocalPlan(plan, controller.signal);
           if (this.isCurrent(panel, root) && this.sessions.preview === preview) {
-            this.lastObservation = { preview, hash: plan.sha256, observation };
+            this.lastObservation = { preview, hash: plan.sha256, observation, assertion: evaluateDeclaredStatus(snapshot, plan, observation) };
           }
         } finally {
           cancellation.dispose();
