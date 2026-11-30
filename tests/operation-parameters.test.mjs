@@ -53,3 +53,27 @@ test('declared metadata excludes raw examples and is escaped in all three locale
     assert.ok(!html.includes('secret-canary'));
   }
 });
+
+test('path template bindings distinguish missing and unused declarations without discarding metadata', () => {
+  const result = parse({ get: { parameters: [
+    { name: 'id', in: 'query' },
+    { name: 'other', in: 'path', required: true },
+  ] } });
+  assert.equal(parameters(result).length, 2);
+  assert.deepEqual(result.diagnostics.map((d) => d.code), ['PATH_PARAMETER_MISSING', 'PATH_PARAMETER_UNUSED']);
+  assert.ok(result.diagnostics.every((d) => d.pointer === '/paths/~1orders~1{id}/get'));
+});
+
+test('path templates detect malformed braces and accept repeated bindings with operation overrides', () => {
+  const read = (path, item) => importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: { [path]: item } }), 'api.json');
+  for (const path of ['/orders/{}', '/orders/{id', '/orders/{{id}}', '/orders/{a/b}']) {
+    assert.ok(read(path, { get: {} }).diagnostics.some((d) => d.code === 'INVALID_PATH_TEMPLATE'));
+  }
+  const good = read('/{id}/orders/{id}', {
+    parameters: [{ name: 'id', in: 'path', required: true }],
+    get: { parameters: [{ name: 'id', in: 'path', required: true }] },
+  });
+  assert.deepEqual(good.diagnostics, []);
+  assert.equal(parameters(good).length, 1);
+  assert.deepEqual(read('/orders', { get: { parameters: [{ name: 'id', in: 'path', required: true }] } }).diagnostics.map((d) => d.code), ['PATH_PARAMETER_UNUSED']);
+});

@@ -79,3 +79,28 @@ export function declaredParameters(
   }
   return Object.freeze([...inherited.values()]);
 }
+
+/** Check declared path bindings without constructing or executing a request. */
+export function inspectPathBindings(
+  path: string,
+  parameters: readonly DeclaredParameter[],
+  pointer: string,
+  diagnostics: Diagnostic[],
+): void {
+  const names = new Set<string>();
+  const remainder = path.replace(/\{([^{}\/]+)\}/gu, (_match, name: string) => {
+    names.add(name);
+    return '';
+  });
+  if (/[{}]/u.test(remainder)) {
+    diagnostics.push({ code: 'INVALID_PATH_TEMPLATE', pointer });
+    return;
+  }
+  const declared = new Set(parameters.filter((parameter) => parameter.in === 'path').map((parameter) => parameter.name));
+  if ([...names].some((name) => !declared.has(name))) {
+    diagnostics.push({ code: 'PATH_PARAMETER_MISSING', pointer });
+  }
+  if ([...declared].some((name) => !names.has(name))) {
+    diagnostics.push({ code: 'PATH_PARAMETER_UNUSED', pointer });
+  }
+}
