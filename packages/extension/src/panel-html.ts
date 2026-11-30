@@ -44,7 +44,14 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(inventory.source.path) +
     '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
     '<section class="panel" aria-labelledby="operations"><h2 id="operations">' + e(labels.operations) + ' (' + inventory.operations.length + ')</h2>' +
-    (inventory.operations.length ? '<ul class="entries">' + inventory.operations.slice(0, 100).map((operation) => '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code></li>').join('') + '</ul>' : '<p>' + e(labels.emptyOperations) + '</p>') +
+    (inventory.operations.length ? '<ul class="entries">' + inventory.operations.slice(0, 100).map((operation) => {
+      const parameters = inventory.parameters[operation.id] ?? [];
+      const summary = parameters.length ? '<details><summary>' + e(labels.parameters) + ' (' + parameters.length + ')</summary><ul>' +
+        parameters.slice(0, 10).map((parameter) => '<li><code>' + e(parameter.in) + ' · ' + e(parameter.name) + '</code> — ' +
+          e(parameter.required ? labels.required : labels.optional) + '</li>').join('') + '</ul>' +
+        (parameters.length > 10 ? '<p>' + e(labels.parameterLimit) + '</p>' : '') + '</details>' : '';
+      return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + '</li>';
+    }).join('') + '</ul>' : '<p>' + e(labels.emptyOperations) + '</p>') +
     (inventory.operations.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') + '</section>' +
     '<section class="panel" aria-labelledby="diagnostics"><h2 id="diagnostics">' + e(labels.diagnostics) + ' (' + inventory.diagnostics.length + ')</h2>' +
     (inventory.diagnostics.length ? '<ul class="entries">' + inventory.diagnostics.slice(0, 100).map((diagnostic) => '<li><strong>' + e(diagnostic.code) + '</strong> <code>' + e(diagnostic.pointer) + '</code></li>').join('') + '</ul>' : '<p>' + e(labels.noDiagnostics) + '</p>') +
