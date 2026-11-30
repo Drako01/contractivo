@@ -147,6 +147,13 @@ const catalog = {
     "headersNoExpectation": "No required headers declared.",
     "headersExpected": "Required header names",
     "headersScope": "Presence only; header values, duplicates and schemas are not validated or retained.",
+    "bodyTitle": "Response body coverage",
+    "bodyPresent": "Observed body has a declared representation.",
+    "bodyEmpty": "No body bytes observed where no body is declared or permitted.",
+    "bodyUndeclared": "Body bytes observed where no body is declared or permitted.",
+    "bodyOptional": "No body observed; the declaration does not establish that it is required.",
+    "bodyExcluded": "Bodyless HTTP response; raw framing is not verified.",
+    "bodyScope": "Coverage of delivered bytes only; no body retained, no schema or raw framing validation.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -297,6 +304,13 @@ const catalog = {
     "headersNoExpectation": "No se declararon cabeceras obligatorias.",
     "headersExpected": "Nombres de cabeceras obligatorias",
     "headersScope": "Solo presencia; no se validan ni retienen valores, duplicados o esquemas de cabeceras.",
+    "bodyTitle": "Cobertura del cuerpo de respuesta",
+    "bodyPresent": "El cuerpo observado tiene una representación declarada.",
+    "bodyEmpty": "No se observaron bytes donde no se declara o permite cuerpo.",
+    "bodyUndeclared": "Se observaron bytes donde no se declara o permite cuerpo.",
+    "bodyOptional": "No se observó cuerpo; la declaración no establece que sea obligatorio.",
+    "bodyExcluded": "Respuesta HTTP sin cuerpo; no se verifica el framing crudo.",
+    "bodyScope": "Solo cobertura de bytes entregados; sin retención del cuerpo ni validación de esquema o framing crudo.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -447,6 +461,13 @@ const catalog = {
     "headersNoExpectation": "Nenhum cabeçalho obrigatório declarado.",
     "headersExpected": "Nomes dos cabeçalhos obrigatórios",
     "headersScope": "Apenas presença; valores, duplicatas e esquemas de cabeçalhos não são validados nem retidos.",
+    "bodyTitle": "Cobertura do corpo da resposta",
+    "bodyPresent": "O corpo observado tem uma representação declarada.",
+    "bodyEmpty": "Nenhum byte observado onde o corpo não é declarado ou permitido.",
+    "bodyUndeclared": "Bytes observados onde o corpo não é declarado ou permitido.",
+    "bodyOptional": "Nenhum corpo observado; a declaração não estabelece que seja obrigatório.",
+    "bodyExcluded": "Resposta HTTP sem corpo; o enquadramento bruto não é verificado.",
+    "bodyScope": "Apenas cobertura dos bytes entregues; sem retenção do corpo nem validação de esquema ou enquadramento bruto.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;

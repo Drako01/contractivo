@@ -1,5 +1,6 @@
 import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
 import type { StatusAssertion } from '../../core/src/http-assertions.ts';
+import type { BodyAssertion } from '../../core/src/body-assertion.ts';
 import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
@@ -30,7 +31,7 @@ class ControlCenter implements vscode.Disposable {
   private readonly sessions = new ProjectSessions();
   private busy = false;
   private runAbort?: AbortController;
-  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion };
+  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion };
   private operationPage = 0;
   private diagnosticPage = 0;
   private pageInventory?: Inventory;
