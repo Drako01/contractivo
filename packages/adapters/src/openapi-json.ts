@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { HTTP_METHODS, operationRef } from '../../core/src/contracts.ts';
 import type { ContractSource, OperationRef } from '../../core/src/contracts.ts';
 import { resolveLocalReference, resolveInventoryReference } from './local-reference.ts';
-import { declaredParameters } from './operation-parameters.ts';
+import { declaredParameters, inspectPathBindings } from './operation-parameters.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import { declaredContent } from './operation-content.ts';
 import type { DeclaredContent } from './operation-content.ts';
@@ -168,7 +168,11 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       }
       if (operations.length >= MAX_OPERATIONS) throw new Error('OPERATION_LIMIT');
       operations.push(operation);
+      const beforeParameters = diagnostics.length;
       parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics, resolveMetadata);
+      if (diagnostics.length === beforeParameters) {
+        inspectPathBindings(path, parameters[operation.id], pointer(location, key), diagnostics);
+      }
       content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata);
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
         ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
