@@ -91,3 +91,18 @@ export function resolveInventoryReference(
   if (result.ok) onResolved(value);
   return result;
 }
+
+/** One hop, only named components.schemas entries in the current OpenAPI resource.
+ * Chains and structural recursion are bounded by the schema compiler.
+ */
+export function resolveSchemaComponent(root: unknown, owner: RecordValue): ReferenceResolution {
+  if (Object.keys(owner).length !== 1 || typeof owner.$ref !== 'string') return fail('REFERENCE_SIBLINGS_UNSUPPORTED');
+  const reference = owner.$ref;
+  if (!reference.startsWith('#')) return fail('REFERENCE_EXTERNAL_UNSUPPORTED');
+  if (reference.length > 2048) return fail('REFERENCE_LIMIT');
+  let fragment: string;
+  try { fragment = decodeURIComponent(reference.slice(1)); }
+  catch { return fail('REFERENCE_INVALID_POINTER'); }
+  if (!/^\/components\/schemas\/[A-Za-z0-9._-]+$/u.test(fragment)) return fail('REFERENCE_INVALID_POINTER');
+  return lookup(root, reference);
+}

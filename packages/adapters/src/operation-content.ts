@@ -73,7 +73,7 @@ function requiredHeaders(value: unknown, location: string, diagnostics: Diagnost
   return Object.freeze(required.sort());
 }
 
-/** Declared status, media types and explicitly required header names; no values or schemas. */
+/** Declared status, media types, required header names and compiled response schema rules. */
 export function declaredContent(
   operation: Record<string, unknown>,
   location: string,
@@ -81,6 +81,7 @@ export function declaredContent(
   resolve: MetadataResolver,
   schemaDialect: '3.0' | '3.1' | 'unsupported' = 'unsupported',
   exactIntegerSource = false,
+  compileSchema: typeof compileRootSchema = compileRootSchema,
 ): DeclaredContent {
   let request = EMPTY;
   if (operation.requestBody !== undefined) {
@@ -117,7 +118,7 @@ export function declaredContent(
           const entry = (definition.value as Record<string, unknown>).content as Record<string, unknown>;
           const representation = entry[media];
           return record(representation) && Object.hasOwn(representation, 'schema')
-            ? [Object.freeze({ media, rule: compileRootSchema(representation.schema, schemaDialect, exactIntegerSource) })] : [];
+            ? [Object.freeze({ media, rule: compileSchema(representation.schema, schemaDialect, exactIntegerSource) })] : [];
         }) : [];
         responses.push(Object.freeze({
           status, mediaTypes,
