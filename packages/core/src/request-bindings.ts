@@ -1,8 +1,10 @@
-/** Restricted scalar serialization: no escaping, URL normalization or credential injection. */
-export type ScalarType = 'string' | 'integer' | 'boolean';
+/** Restricted scalar/array serialization: only generated delimiters, no credential injection. */
+export type ScalarType = 'string' | 'integer' | 'boolean' | 'number';
+export type ArraySerialization = 'csv' | 'repeat' | 'space' | 'pipe';
 export type BindingLocation = 'path' | 'query';
-export type RequestBinding = Readonly<{ in: BindingLocation; name: string; value: string }>;
+export type RequestBinding = Readonly<{ in: BindingLocation; name: string; value: string; serialization?: ArraySerialization }>;
 export const MAX_BINDINGS = 12;
+export const MAX_ARRAY_ITEMS = 16;
 
 export function safeBindingName(name: unknown): name is string {
   return typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.~-]{0,63}$/u.test(name) &&
@@ -13,7 +15,21 @@ export function validBindingValue(type: ScalarType, value: unknown): value is st
   if (typeof value !== 'string' || !/^[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}$/u.test(value) || /[\r\n]/u.test(value)) return false;
   if (type === 'boolean') return value === 'true' || value === 'false';
   if (type === 'integer') return /^(?:0|-?[1-9]\d*)$/u.test(value) && Number.isSafeInteger(Number(value));
+  // Bounded exact decimal lexemes; never coerce to binary floating point.
+  if (type === 'number') return /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(value);
   return type === 'string';
+}
+
+/** Comma-separated native input; item values never contain delimiters. */
+export function arrayBindingValues(type: ScalarType, value: unknown): readonly string[] | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined;
+  const items = value.split(',');
+  if (!items.length || items.length > MAX_ARRAY_ITEMS || !items.every((item) => validBindingValue(type, item))) return undefined;
+  return Object.freeze(items);
+}
+
+export function isArraySerialization(value: unknown): value is ArraySerialization {
+  return value === 'csv' || value === 'repeat' || value === 'space' || value === 'pipe';
 }
 
 export function isLiteralRequestPath(path: string): boolean {
@@ -27,13 +43,20 @@ export function normalizeBindings(raw: unknown): readonly RequestBinding[] | und
   const seen = new Set<string>();
   const result: RequestBinding[] = [];
   for (const item of raw) {
-    if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).length !== 3 ||
+    if (!item || typeof item !== 'object' || Array.isArray(item) ||
         !Object.hasOwn(item, 'in') || !Object.hasOwn(item, 'name') || !Object.hasOwn(item, 'value') ||
-        (item.in !== 'path' && item.in !== 'query') || !safeBindingName(item.name) || !validBindingValue('string', item.value)) return undefined;
+        (item.in !== 'path' && item.in !== 'query') || !safeBindingName(item.name)) return undefined;
+    const array = Object.hasOwn(item, 'serialization');
+    if (Object.keys(item).length !== (array ? 4 : 3)) return undefined;
+    if (array) {
+      if (!isArraySerialization(item.serialization) || (item.in === 'path' && item.serialization !== 'csv') ||
+          !arrayBindingValues('string', item.value)) return undefined;
+    } else if (!validBindingValue('string', item.value)) return undefined;
     const key = item.in + ':' + item.name;
     if (seen.has(key)) return undefined;
     seen.add(key);
-    result.push(Object.freeze({ in: item.in, name: item.name, value: item.value }));
+    result.push(Object.freeze({ in: item.in, name: item.name, value: item.value,
+      ...(array ? { serialization: item.serialization as ArraySerialization } : {}) }));
   }
   return Object.freeze(result.sort((a, b) => {
     const left = a.in + ':' + a.name, right = b.in + ':' + b.name;
@@ -41,26 +64,40 @@ export function normalizeBindings(raw: unknown): readonly RequestBinding[] | und
   }));
 }
 
-/** Whole-segment path templates and form-style scalar query values only. */
+/** Whole-segment simple path and bounded query serialization. Only the serializer creates delimiters. */
 export function serializeBoundTarget(template: string, raw: unknown): string | undefined {
   const bindings = normalizeBindings(raw);
-  if (!bindings || !template.startsWith('/') || template.length > 2048) return undefined;
-  const path = new Map(bindings.filter((item) => item.in === 'path').map((item) => [item.name, item.value]));
+  if (!bindings || !template.startsWith('/') || template.length > 2048 || template.includes('//')) return undefined;
+  const path = new Map(bindings.filter((item) => item.in === 'path').map((item) => [item.name, item]));
   const used = new Set<string>();
   const segments: string[] = [];
   for (const segment of template.split('/')) {
     if (segment.startsWith('{') && segment.endsWith('}')) {
       const name = segment.slice(1, -1);
-      const value = path.get(name);
-      if (!safeBindingName(name) || value === undefined) return undefined;
+      const binding = path.get(name);
+      if (!safeBindingName(name) || binding === undefined) return undefined;
       used.add(name);
-      segments.push(value);
-    } else segments.push(segment);
+      segments.push(binding.value);
+    } else {
+      // Literal segments cannot acquire commas, escapes, or path traversal via the source.
+      if (!isLiteralRequestPath('/' + segment)) return undefined;
+      segments.push(segment);
+    }
   }
   const pathname = segments.join('/');
-  if (used.size !== path.size || !isLiteralRequestPath(pathname)) return undefined;
-  const query = bindings.filter((item) => item.in === 'query').map((item) => item.name + '=' + item.value).join('&');
-  const target = pathname + (query ? '?' + query : '');
+  if (used.size !== path.size || !pathname.startsWith('/') || pathname.includes('//')) return undefined;
+  const pairs: string[] = [];
+  for (const item of bindings) {
+    if (item.in !== 'query') continue;
+    const values = item.serialization === undefined ? [item.value] : item.value.split(',');
+    if (item.serialization === 'repeat') {
+      for (const value of values) pairs.push(item.name + '=' + value);
+    } else {
+      const delimiter = item.serialization === 'space' ? '%20' : item.serialization === 'pipe' ? '%7C' : ',';
+      pairs.push(item.name + '=' + values.join(delimiter));
+    }
+  }
+  const target = pathname + (pairs.length ? '?' + pairs.join('&') : '');
   return target.length <= 2048 ? target : undefined;
 }
 

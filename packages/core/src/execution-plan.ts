@@ -25,7 +25,7 @@ export function canonicalPlan(draft: PlanDraft): string {
     r.requestTimeoutMs, r.maxResponseBytes, draft.runTimeoutMs, draft.createdAt, draft.expiresAt, r.bodyExpectation ?? null,
     r.pointerExpectation ? [r.pointerExpectation.pointer, r.pointerExpectation.operator, r.pointerExpectation.operand ?? null] : null,
     ...(r.pointerExpectations === undefined ? [] : [r.pointerExpectations.map((item) => [item.pointer, item.operator, item.operand ?? null])]),
-    ...(r.bindings === undefined ? [] : [['bindings', r.bindings.map((item) => [item.in, item.name, item.value])]]),
+    ...(r.bindings === undefined ? [] : [['bindings', r.bindings.map((item) => [item.in, item.name, item.value, ...(item.serialization === undefined ? [] : [item.serialization])])]]),
     ...(r.statusExpectation === undefined ? [] : [['status', r.statusExpectation]]),
     ...(r.headerExpectations === undefined ? [] : [['headers', r.headerExpectations.map((item) => [item.name, item.operator, item.value ?? null])]]),
   ]);

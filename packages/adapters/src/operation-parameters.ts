@@ -1,7 +1,7 @@
 import type { Diagnostic } from './openapi-json.ts';
 import type { MetadataResolver } from './local-reference.ts';
 import { safeBindingName } from '../../core/src/request-bindings.ts';
-import type { ScalarType } from '../../core/src/request-bindings.ts';
+import type { ArraySerialization, ScalarType } from '../../core/src/request-bindings.ts';
 
 export type ParameterLocation = 'path' | 'query' | 'header' | 'cookie';
 export type DeclaredParameter = Readonly<{
@@ -9,6 +9,8 @@ export type DeclaredParameter = Readonly<{
   in: ParameterLocation;
   required: boolean;
   scalarType?: ScalarType;
+  arrayItemType?: ScalarType;
+  arraySerialization?: ArraySerialization;
 }>;
 
 const locations = new Set<string>(['path', 'query', 'header', 'cookie']);
@@ -18,18 +20,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Only explicitly typed, unconstrained primitive schemas are executable in this subset. */
-function scalarType(raw: Record<string, unknown>): ScalarType | undefined {
+type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization'>;
+
+function primitiveSchema(value: unknown): ScalarType | undefined {
+  if (!isRecord(value) || Object.keys(value).length !== 1) return undefined;
+  const type = value.type;
+  return type === 'string' || type === 'integer' || type === 'boolean' || type === 'number' ? type : undefined;
+}
+
+/** Only explicitly typed, unconstrained primitive or homogeneous array schemas are executable. */
+function serializationMetadata(raw: Record<string, unknown>): SerializationMetadata {
   if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query') ||
-      !isRecord(raw.schema) || Object.keys(raw.schema).length !== 1 ||
-      (raw.schema.type !== 'string' && raw.schema.type !== 'integer' && raw.schema.type !== 'boolean') ||
-      Object.hasOwn(raw, 'content') || (raw.allowReserved !== undefined && raw.allowReserved !== false) ||
+      !isRecord(raw.schema) || Object.hasOwn(raw, 'content') ||
+      (raw.allowReserved !== undefined && raw.allowReserved !== false) ||
       (raw.allowEmptyValue !== undefined && raw.allowEmptyValue !== false) ||
-      (raw.explode !== undefined && typeof raw.explode !== 'boolean') ||
-      (raw.style !== undefined && raw.style !== (raw.in === 'path' ? 'simple' : 'form'))) return undefined;
-  // Never infer semantics from vendor extensions or unknown parameter keywords.
-  if (Object.keys(raw).some((key) => !['name','in','required','schema','description','deprecated','style','explode','allowReserved','allowEmptyValue','example','examples'].includes(key))) return undefined;
-  return raw.schema.type;
+      (raw.explode !== undefined && typeof raw.explode !== 'boolean')) return {};
+  if (Object.keys(raw).some((key) => !['name','in','required','schema','description','deprecated','style','explode','allowReserved','allowEmptyValue','example','examples'].includes(key))) return {};
+  const style = raw.style ?? (raw.in === 'path' ? 'simple' : 'form');
+  const scalar = primitiveSchema(raw.schema);
+  if (scalar && style === (raw.in === 'path' ? 'simple' : 'form')) return { scalarType: scalar };
+  if (raw.schema.type !== 'array' || Object.keys(raw.schema).length !== 2 || !Object.hasOwn(raw.schema, 'items')) return {};
+  const item = primitiveSchema(raw.schema.items);
+  if (!item) return {};
+  let serialization: ArraySerialization;
+  if (raw.in === 'path' && style === 'simple') serialization = 'csv';
+  else if (raw.in === 'query' && style === 'form') serialization = raw.explode === false ? 'csv' : 'repeat';
+  else if (raw.in === 'query' && raw.explode !== true && style === 'spaceDelimited') serialization = 'space';
+  else if (raw.in === 'query' && raw.explode !== true && style === 'pipeDelimited') serialization = 'pipe';
+  else return {};
+  return { arrayItemType: item, arraySerialization: serialization };
 }
 
 function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic[], resolve: MetadataResolver) {
@@ -67,18 +86,18 @@ function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic
       duplicates.add(key);
       continue;
     }
-    const scalar = scalarType(raw);
+    const serialization = serializationMetadata(raw);
     result.set(key, Object.freeze({
       name: raw.name,
       in: raw.in as ParameterLocation,
       required: raw.required === true,
-      ...(scalar ? { scalarType: scalar } : {}),
+      ...serialization,
     }));
   }
   return result;
 }
 
-/** Inventory metadata; only explicitly supported scalar serialization is retained. No examples or credentials. */
+/** Inventory metadata; only explicitly supported scalar/array serialization is retained. No examples or credentials. */
 export function declaredParameters(
   pathParameters: unknown,
   operationParameters: unknown,

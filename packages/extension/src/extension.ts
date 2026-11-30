@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
 import { availableRequestPreviews, boundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
-import { validBindingValue } from '../../core/src/request-bindings.ts';
+import { arrayBindingValues, validBindingValue } from '../../core/src/request-bindings.ts';
 import type { RequestBinding } from '../../core/src/request-bindings.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
@@ -242,16 +242,19 @@ class ControlCenter implements vscode.Disposable {
     if (!picked.choice) return;
     const bindings: RequestBinding[] = [];
     for (const parameter of picked.choice.parameters) {
-      const type = parameter.scalarType;
+      const type = parameter.scalarType ?? parameter.arrayItemType;
+      const serialization = parameter.arraySerialization;
       if (!type || (parameter.in !== 'path' && parameter.in !== 'query')) return;
       const value = await vscode.window.showInputBox({
-        title: parameter.in + ' · ' + parameter.name + ' (' + type + ')',
-        prompt: labels.bindingPrompt + (parameter.required ? '' : ' ' + labels.bindingOptional),
+        title: parameter.in + ' · ' + parameter.name + ' (' + type + (serialization ? '[] · ' + serialization : '') + ')',
+        prompt: (serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional),
         ignoreFocusOut: true,
-        validateInput: (input) => (!parameter.required && input === '') || validBindingValue(type, input) ? undefined : labels.bindingInvalid,
+        validateInput: (input) => (!parameter.required && input === '') ||
+          (serialization ? arrayBindingValues(type, input) !== undefined : validBindingValue(type, input))
+          ? undefined : serialization ? labels.bindingArrayInvalid : labels.bindingInvalid,
       });
       if (value === undefined || !current()) return;
-      if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value });
+      if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value, ...(serialization ? { serialization } : {}) });
     }
     try {
       const preview = boundRequestPreview(snapshot, environment, picked.choice.operation.id, bindings);

@@ -231,7 +231,7 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     (inventory.operations.length ? '<ul class="entries">' + operationPage.items.map((operation) => {
       const parameters = inventory.parameters[operation.id] ?? [];
       const summary = parameters.length ? '<details><summary>' + e(labels.parameters) + ' (' + parameters.length + ')</summary><ul>' +
-        parameters.slice(0, 10).map((parameter) => '<li><code>' + e(parameter.in) + ' · ' + e(parameter.name) + '</code> — ' +
+        parameters.slice(0, 10).map((parameter) => '<li><code>' + e(parameter.in) + ' · ' + e(parameter.name) + (parameter.scalarType ? ' · ' + e(parameter.scalarType) : parameter.arrayItemType ? ' · ' + e(parameter.arrayItemType) + '[] · ' + e(parameter.arraySerialization ?? '') : '') + '</code> — ' +
           e(parameter.required ? labels.required : labels.optional) + '</li>').join('') + '</ul>' +
         (parameters.length > 10 ? '<p>' + e(labels.parameterLimit) + '</p>' : '') + '</details>' : '';
       const content = inventory.content[operation.id];
