@@ -1,0 +1,37 @@
+# Security, privacy and trust model
+
+## Principio fundamental
+
+Una herramienta de verificación funcional no es autorización para probar cualquier servicio. Solo ejecutar operaciones sobre destinos autorizados, preferentemente locales o descartables. No escanear rangos, descubrir hosts, enumerar IDs reales, ejecutar payloads ofensivos ni utilizar datos de terceros. Producción deshabilitada por defecto; el alcance v1 no admite mutaciones sobre producción.
+
+## Activos y límites de confianza
+
+Workspace y archivos importados son no confiables, incluso si Git los contiene. Webview y mensajes entrantes son no confiables; secretos, filesystem, transporte, reports e integraciones son límites distintos. El operador debe declarar la autorización y el entorno. Cualquier configuración que amplíe el alcance invalida un consentimiento previo.
+
+| Riesgo | Control requerido | Verificación |
+| --- | --- | --- |
+| SSRF / DNS rebinding | Loopback por defecto; destinos externos exactos allowlist opt-in; resolver A/AAAA, fijar IP autorizada al conectar, preservar hostname/TLS SNI, revalidar por solicitud; bloquear metadata/link-local y redes privadas no autorizadas | Fixtures resolver/connector, IPv4/IPv6, redirects |
+| Redirecciones y credenciales | No seguir redirects; no enviar secretos a otro origen; TLS verificado, no disable validation | 30x, certificados inválidos, header exfiltration |
+| Mutación accidental | Plan exacto, método/operación clasificados, entorno descartable, confirmación reforzada, presupuesto y cleanup | Plan modificado, entorno cambiado, cancelación |
+| Secret leakage | SecretStorage en editor; CI env efímero; refs no valores; redacción por defecto, nunca token en webview/logs/report; opt-out no habilita credenciales | Canary en todos los canales, errores, request/response |
+| Traversal/symlink | Root allowlist, realpath/identity checks, archivos acotados y sin follow peligroso | Escape de root, TOCTOU, symlink en padres |
+| Resource exhaustion | Límite de bytes antes/después de descompresión, profundidad YAML/JSON, alias/ciclos, regex, timeout, presupuesto de run | Bombas, body truncado, streaming infinito |
+| Webview XSS | CSP nonce, localResourceRoots estrictos, textContent/escape, no remote scripts, mensajes validados y capability checks | Payloads HTML, mensajes maliciosos, CSP test |
+| Shell injection | Sin shell ni eval en DSL; spawn argv fijo solo si adaptador explícito autorizado | Metacaracteres, argumentos, configuración maliciosa |
+| Replay / stale consent | Hash de plan, expiración, projectId, contract hash, target y límites, approval de un solo run | Cambio de archivo/destino/identidad |
+| Evidencia manipulada | Hash, esquema, procedencia, atomicidad, import no confiable | Duplicados, alteraciones, archivo parcial |
+| Supply chain | Lockfile, versiones CI fijadas, audit/SBOM, revisión de dependencias, mínimo permiso y publicación protegida | Release gates y artefacto verificable |
+
+## Red y secretos
+
+Default: loopback explícito (127.0.0.1/::1) y sin red hasta Run. Hostname localhost requiere resolver y verificar loopback. Externos: consentimiento separado, origen exacto scheme/host/port y resolución fijada, sin redirects. Bloquear credenciales en URL, esquemas no HTTP(S), puertos no declarados, proxies implícitos y nombres ambiguos. HTTP no TLS permitido solo loopback descartable; otros destinos HTTPS. No auth discovery ni adquisición de tokens mediante scripts de usuario. API key/header/bearer/basic mediante referencia; OAuth client credentials y flows interactivos requieren ADR, protección y fixture antes de soporte.
+
+Las mutaciones incluyen no solo POST/PUT/PATCH/DELETE: GET con efecto declarado también se clasifica mutante. Métodos no reconocidos bloqueados. Precondiciones y cleanup se declaran por separado. Nada automático en activación, importación o al guardar. No reintentar mutaciones ni cancelar trabajo de terceros.
+
+## Datos y retención
+
+Persistir metadata y valores mínimos requeridos por aserciones; no body crudo por defecto. Redactar headers sensibles, query/path variables marcadas, cookies, tokens, valores extraídos y campos configurables; limitar tamaño y exportar preview. Las reglas heurísticas no garantizan anonimización; si no se puede sanear, omitir. No enviar repositorio, logs, secretos o reportes a servicios externos sin decisión explícita. Retención inicial propuesta 30 días/100 runs por proyecto, con límites de tamaño y eliminación explícita. Sin telemetría ni AI por defecto.
+
+## Disclosure y operación
+
+Reportar vulnerabilidades por canal privado (GitHub private vulnerability reporting cuando el owner lo active); no publicar secretos en issues. Rotar tokens expuestos. Documentar política de soporte y actualizar threat model por cada superficie. No afirmar certificación OWASP, pentest ni compliance. Workspace no confiable: mostrar documentación y bloquear lecturas sensibles, ejecución y persistencia de configuración.
