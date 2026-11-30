@@ -57,12 +57,13 @@ test('header names are case-insensitive, canonical and deduplicated; path and qu
   assert.equal(preview(inherited,[b('ACCEPT-LANGUAGE','en')]).bindings[0].name,'accept-language');
 });
 test('reserved and unknown headers and sensitive custom names stay non-executable',()=>{
-  for(const name of ['Host','Content-Length','Transfer-Encoding','Connection','Accept-Encoding','Authorization','Cookie','Set-Cookie','Proxy-Authorization','Forwarded','X-Forwarded-For','X-HTTP-Method-Override','X-API-Key','X-Trace','X-Contractivo-Test-Token','X-Contractivo-Test-Secret','X-Contractivo-Test-Session','x-contractivo-test-1bad','x-contractivo-test-','x-contractivo-test-'+ 'a'.repeat(40)]){
+  for(const name of ['Host','Content-Length','Transfer-Encoding','Connection','Accept-Encoding','Authorization','Cookie','Set-Cookie','Proxy-Authorization','Forwarded','X-Forwarded-For','X-HTTP-Method-Override','X-API-Key','X-Trace','X-Contractivo-Test-Token','X-Contractivo-Test-Secret','X-Contractivo-Test-Session','x-contractivo-test-1bad','x-contractivo-test-','x-contractivo-test-'+ 'a'.repeat(41)]){
     assert.equal(safeRequestHeaderName(name),false,name);
     assert.equal(normalizeBindings([b(name,'value')]),undefined,name);
     assert.deepEqual(parameterizedChoices(parse([param(name,string)])),[],name);
   }
   assert.equal(safeRequestHeaderName('X-Contractivo-Test-Region'),true);
+  assert.equal(safeRequestHeaderName('x-contractivo-test-'+ 'a'.repeat(40)),true);
 });
 test('header count and byte budgets, wire delimiters and injection are checked before IO',()=>{
   for(const value of ['x\r\ny: z','x\n','x:y','x%0d%0a','a b','a/b','a,b','a=b','é','x'.repeat(129)]) assert.equal(normalizeBindings([b('accept-language',value)]),undefined,value);
