@@ -12,13 +12,15 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write packages tests fixtures package.json tsconfig.json",
     "format:check": "prettier --check packages tests fixtures package.json tsconfig.json",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test:extension": "pnpm build && node tests/extension-host/run.mjs"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
     "prettier": "3.5.3",
     "typescript": "5.8.3",
     "@types/vscode": "1.99.1",
-    "esbuild": "0.25.5"
+    "esbuild": "0.25.5",
+    "@vscode/test-electron": "2.5.2"
   }
 }
