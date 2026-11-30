@@ -63,7 +63,7 @@ export function declaredContent(
       const entries = Object.entries(raw).filter(([key]) => !key.startsWith('x-'));
       if (entries.length > MAX_RESPONSES) diagnostics.push({ code: 'RESPONSE_LIMIT', pointer: location + '/responses' });
       else for (const [status, rawDefinition] of entries) {
-        if (!/^(?:[1-5][0-9]{2}|[1-5]XX|default)$/u.test(status) || !record(definition)) {
+        if (!/^(?:[1-5][0-9]{2}|[1-5]XX|default)$/u.test(status)) {
           diagnostics.push({ code: 'INVALID_RESPONSE', pointer: location + '/responses' });
           continue;
         }
