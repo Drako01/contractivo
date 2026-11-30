@@ -18,6 +18,7 @@ export function evaluateDeclaredStatus(inventory: Inventory, plan: ExecutionPlan
 import { assertDeclaredMedia } from '../../core/src/media-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
 import { evaluatePointer } from './response-pointer.ts';
+import { requestPointerExpectations, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
 import { executeLocalPlan } from './local-http.ts';
 import { evaluateResponseSchema } from './response-schema.ts';
@@ -29,7 +30,12 @@ import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 
 export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal) {
   let schema: SchemaAssertion | undefined;
-  let pointer: PointerAssertion | undefined;
+  let pointers: readonly PointerAssertion[] | undefined;
+  const validPointers = validRequestPointerExpectations(plan.request);
+  const expectations = validPointers ? requestPointerExpectations(plan.request) : [];
+  const evaluatePointers = (observed: HttpObservation, values?: readonly string[], body?: Uint8Array): readonly PointerAssertion[] => Object.freeze(
+    expectations.map((expectation) => evaluatePointer(expectation, plan.request.method, observed, values, body)),
+  );
   let media: MediaAssertion | undefined;
   let headers: HeaderAssertion | undefined;
   const evaluateHeaders = (observation: HttpObservation, names?: readonly string[]) => {
@@ -50,14 +56,19 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
   const observation = await executeLocalPlan(plan, signal, (observed, values, names) => {
     media = evaluateMedia(observed, values);
     headers = evaluateHeaders(observed, names);
-  }, hasSchema || plan.request.pointerExpectation ? (observed, values, body) => {
+  }, hasSchema || expectations.length ? (observed, values, body) => {
     if (hasSchema) schema = evaluateResponseSchema(inventory, plan, evaluateDeclaredStatus(inventory, plan, observed), observed, values, body);
-    pointer = evaluatePointer(plan.request.pointerExpectation, plan.request.method, observed, values, body);
+    pointers = evaluatePointers(observed, values, body);
   } : undefined);
   const assertion = evaluateDeclaredStatus(inventory, plan, observation);
   const declared = inventory.content[plan.request.operationId]?.responses.find(
     (response) => response.status === assertion.matched,
   );
+  const results = pointers ?? evaluatePointers(observation);
+  // Legacy summary never reports PASS when any configured assertion is non-PASS.
+  const pointer: PointerAssertion = !validPointers ? Object.freeze({ verdict: 'UNSUPPORTED', reason: 'unsupported' }) :
+    results.find((item) => item.verdict === 'FAIL') ?? results.find((item) => item.verdict !== 'PASS') ?? results[0] ??
+    evaluatePointer(undefined, plan.request.method, observation);
   return Object.freeze({
     observation,
     assertion,
@@ -65,7 +76,8 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     media: media ?? evaluateMedia(observation),
     headers: headers ?? evaluateHeaders(observation),
     schema: schema ?? evaluateResponseSchema(inventory, plan, assertion, observation),
-    pointer: pointer ?? evaluatePointer(plan.request.pointerExpectation, plan.request.method, observation),
+    pointer,
+    pointers: results,
     manualBody: assertBody(plan.request.bodyExpectation, plan.request.method, observation),
   });
 }

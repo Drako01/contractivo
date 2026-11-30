@@ -1,5 +1,6 @@
 import type { PointerExpectation } from '../../core/src/pointer-assertion.ts';
-import type { BodyExpectation } from '../../core/src/request-preview.ts';
+import { requestPointerExpectations } from '../../core/src/request-preview.ts';
+import type { BodyExpectation, RequestPreview } from '../../core/src/request-preview.ts';
 
 const catalog = {
   "en": {
@@ -169,7 +170,12 @@ const catalog = {
     "manualBodySuppressed": "HTTP parsing may suppress this body; wire absence is not verified.",
     "manualBodyScope": "Manual byte-presence assertion only; no body content retained or validated.",
     "pointerTitle": "JSON Pointer assertion",
-    "pointerConfigure": "Configure data assertion",
+    "pointerConfigure": "Manage data assertions (max 4)",
+    "pointerAdd": "Add assertion",
+    "pointerEdit": "Edit assertion",
+    "pointerRemove": "Remove assertion",
+    "pointerClear": "Clear all assertions",
+    "pointerDuplicate": "An identical assertion already exists.",
     "pointerPrompt": "RFC 6901 pointer (empty = root). Use synthetic fields only.",
     "pointerInvalid": "Invalid or unsupported pointer.",
     "pointerMatched": "Observed data matches the expectation.",
@@ -371,7 +377,12 @@ const catalog = {
     "manualBodySuppressed": "El parser HTTP puede omitir este cuerpo; no se verifica la ausencia en la red.",
     "manualBodyScope": "Aserción manual de presencia de bytes; no se conserva ni valida el contenido del cuerpo.",
     "pointerTitle": "Aserción JSON Pointer",
-    "pointerConfigure": "Configurar aserción de datos",
+    "pointerConfigure": "Gestionar aserciones de datos (máx. 4)",
+    "pointerAdd": "Agregar aserción",
+    "pointerEdit": "Editar aserción",
+    "pointerRemove": "Eliminar aserción",
+    "pointerClear": "Quitar todas las aserciones",
+    "pointerDuplicate": "Ya existe una aserción idéntica.",
     "pointerPrompt": "Pointer RFC 6901 (vacío = raíz). Usar solo campos sintéticos.",
     "pointerInvalid": "Pointer inválido o no soportado.",
     "pointerMatched": "Los datos observados coinciden con la expectativa.",
@@ -573,7 +584,12 @@ const catalog = {
     "manualBodySuppressed": "O parser HTTP pode suprimir este corpo; a ausência na rede não é verificada.",
     "manualBodyScope": "Asserção manual de presença de bytes; o conteúdo do corpo não é mantido nem validado.",
     "pointerTitle": "Asserção JSON Pointer",
-    "pointerConfigure": "Configurar asserção de dados",
+    "pointerConfigure": "Gerenciar asserções de dados (máx. 4)",
+    "pointerAdd": "Adicionar asserção",
+    "pointerEdit": "Editar asserção",
+    "pointerRemove": "Remover asserção",
+    "pointerClear": "Limpar todas as asserções",
+    "pointerDuplicate": "Já existe uma asserção idêntica.",
     "pointerPrompt": "Pointer RFC 6901 (vazio = raiz). Use apenas campos sintéticos.",
     "pointerInvalid": "Pointer inválido ou não suportado.",
     "pointerMatched": "Os dados observados correspondem à expectativa.",
@@ -625,4 +641,9 @@ export function bodyExpectationLabel(labels: Labels, expectation?: BodyExpectati
 
 export function pointerExpectationLabel(labels: Labels, expectation?: PointerExpectation): string {
   return expectation ? labels['pointer_' + expectation.operator as keyof Labels] + ' · ' + JSON.stringify(expectation.pointer) + (expectation.operand !== undefined ? ' · ' + expectation.operand : '') : labels.manualBodyNone;
+}
+
+export function pointerExpectationsLabel(labels: Labels, request: RequestPreview): string {
+  const list = requestPointerExpectations(request);
+  return list.length ? list.map((item, index) => (index + 1) + '. ' + pointerExpectationLabel(labels, item)).join('\n') : labels.manualBodyNone;
 }

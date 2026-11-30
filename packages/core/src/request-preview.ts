@@ -1,3 +1,4 @@
+import { isPointerExpectation } from './pointer-assertion.ts';
 import type { PointerExpectation } from './pointer-assertion.ts';
 import type { OperationRef } from './contracts.ts';
 import { localEnvironment } from './environment.ts';
@@ -19,7 +20,30 @@ export type RequestPreview = Readonly<{
   maxResponseBytes: number;
   bodyExpectation?: BodyExpectation;
   pointerExpectation?: PointerExpectation;
+  pointerExpectations?: readonly PointerExpectation[];
 }>;
+
+export const MAX_POINTER_EXPECTATIONS = 4;
+
+/** Legacy single expectation and ordered list are mutually exclusive. */
+export function validRequestPointerExpectations(request: RequestPreview): boolean {
+  if (!isPointerExpectation(request.pointerExpectation)) return false;
+  const list = request.pointerExpectations;
+  if (list === undefined) return true;
+  if (request.pointerExpectation !== undefined || !Array.isArray(list) || list.length < 1 || list.length > MAX_POINTER_EXPECTATIONS) return false;
+  const keys = new Set<string>();
+  for (const item of list) {
+    if (item === undefined || !isPointerExpectation(item)) return false;
+    const key = JSON.stringify([item.pointer, item.operator, item.operand ?? null]);
+    if (keys.has(key)) return false;
+    keys.add(key);
+  }
+  return true;
+}
+
+export function requestPointerExpectations(request: RequestPreview): readonly PointerExpectation[] {
+  return request.pointerExpectations ?? (request.pointerExpectation ? [request.pointerExpectation] : []);
+}
 
 /** A bounded literal request target, not an executable or authorized plan. */
 export function staticRequestPreview(operation: OperationRef, environment: LocalEnvironment): RequestPreview {
