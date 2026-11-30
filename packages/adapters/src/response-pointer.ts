@@ -2,7 +2,7 @@ import { assertPointer, isPointerExpectation } from '../../core/src/pointer-asse
 import type { PointerAssertion, PointerExpectation } from '../../core/src/pointer-assertion.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 
-export function evaluatePointer(expectation: PointerExpectation | undefined, method: 'GET' | 'HEAD',
+export function evaluatePointer(expectation: PointerExpectation | undefined, method: 'GET' | 'HEAD' | 'POST',
   observation: HttpObservation, contentTypes?: readonly string[], body?: Uint8Array): PointerAssertion {
   const result = (verdict: PointerAssertion['verdict'], reason: PointerAssertion['reason']): PointerAssertion => Object.freeze({ verdict, reason });
   if (!isPointerExpectation(expectation)) return result('UNSUPPORTED', 'unsupported');

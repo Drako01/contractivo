@@ -72,7 +72,7 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
   }, hasSchema || expectations.length ? (observed, values, body) => {
     if (hasSchema) schema = evaluateResponseSchema(inventory, plan, evaluateDeclaredStatus(inventory, plan, observed), observed, values, body);
     pointers = evaluatePointers(observed, values, body);
-  } : undefined);
+  } : undefined, inventory);
   const assertion = evaluateDeclaredStatus(inventory, plan, observation);
   const declared = inventory.content[plan.request.operationId]?.responses.find(
     (response) => response.status === assertion.matched,

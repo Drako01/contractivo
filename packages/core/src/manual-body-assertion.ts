@@ -11,7 +11,7 @@ export type ManualBodyAssertion = Readonly<{
 
 /** Explicit user expectation about observed payload bytes only, never wire-level proof or schema validation. */
 export function assertBody(
-  expectation: BodyExpectation | undefined, method: 'GET' | 'HEAD', observation: HttpObservation,
+  expectation: BodyExpectation | undefined, method: 'GET' | 'HEAD' | 'POST', observation: HttpObservation,
 ): ManualBodyAssertion {
   const result = (verdict: Verdict, reason: ManualBodyAssertion['reason']): ManualBodyAssertion =>
     Object.freeze({ verdict, reason, ...(expectation && isBodyExpectation(expectation) ? { expected: expectation } : {}) });
