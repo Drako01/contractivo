@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { HTTP_METHODS, operationRef } from '../../core/src/contracts.ts';
 import type { ContractSource, OperationRef } from '../../core/src/contracts.ts';
-import { resolveLocalReference } from './local-reference.ts';
+import { resolveLocalReference, resolveInventoryReference } from './local-reference.ts';
 import { declaredParameters } from './operation-parameters.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import { declaredContent } from './operation-content.ts';
@@ -34,7 +34,7 @@ function pointer(parent: string, key: string): string {
   return parent + '/' + key.replace(/~/gu, '~0').replace(/\//gu, '~1');
 }
 
-function inspect(root: unknown): Diagnostic[] {
+function inspect(root: unknown, referenceOwners: Map<string, object>): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const stack = [{ value: root, path: '', depth: 0 }];
   let count = 0;
@@ -55,6 +55,7 @@ function inspect(root: unknown): Diagnostic[] {
         if (!resolution.ok) {
           diagnostics.push({ code: resolution.code, pointer: location });
         } else if (!/^\/paths\/[^/]+$/u.test(path)) {
+          referenceOwners.set(location, value);
           diagnostics.push({ code: 'REFERENCE_NOT_EXPANDED', pointer: location });
         }
       }
@@ -64,7 +65,7 @@ function inspect(root: unknown): Diagnostic[] {
   return diagnostics;
 }
 
-/** Local JSON inventory only. No schema validation, dereferencing or network. */
+/** Local JSON inventory only. No schema validation, schema expansion or network. */
 export function importOpenApiJson(input: string, sourcePath: string): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   let root: unknown;
@@ -76,10 +77,13 @@ export function importOpenApiJson(input: string, sourcePath: string): Inventory 
   return inventoryOpenApi(root, input, sourcePath);
 }
 
-/** Normalize a bounded, parsed local document; never follows references. */
+/** Normalize a bounded, parsed local document; only bounded internal metadata references. */
 export function inventoryOpenApi(root: unknown, input: string, sourcePath: string): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
-  const diagnostics = inspect(root);
+  const referenceOwners = new Map<string, object>();
+  const diagnostics = inspect(root, referenceOwners);
+  const expanded = new Set<object>();
+  const resolveMetadata = (value: unknown) => resolveInventoryReference(root, value, (owner) => { expanded.add(owner); });
   if (!record(root) || typeof root.openapi !== 'string') throw new Error('INVALID_OPENAPI');
   const match = /^3\.(0|1)\.\d+$/u.exec(root.openapi);
   if (!match) throw new Error('UNSUPPORTED_DIALECT');
@@ -96,7 +100,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
   const security: Partial<Record<string, DeclaredSecurity>> = Object.create(null);
   const dialect = match[1] === '0' ? '3.0' : '3.1';
   const inheritedSecurity = Object.hasOwn(root, 'security')
-    ? declaredSecurity(root.security, root.components, dialect, 'contract', '/security', diagnostics)
+    ? declaredSecurity(root.security, root.components, dialect, 'contract', '/security', diagnostics, resolveMetadata)
     : undefined;
   for (const [path, rawItem] of Object.entries(root.paths)) {
     let item: unknown = rawItem;
@@ -111,7 +115,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
         diagnostics.push({ code: 'REFERENCE_SIBLINGS_UNSUPPORTED', pointer: location });
         continue;
       }
-      const resolution = resolveLocalReference(root, item.$ref);
+      const resolution = resolveMetadata(item);
       if (!resolution.ok) continue;
       if (!record(resolution.value)) {
         diagnostics.push({ code: 'INVALID_PATH_ITEM', pointer: location });
@@ -137,10 +141,10 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       }
       if (operations.length >= MAX_OPERATIONS) throw new Error('OPERATION_LIMIT');
       operations.push(operation);
-      parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics);
-      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics);
+      parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics, resolveMetadata);
+      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata);
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
-        ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics)
+        ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
         : inheritedSecurity;
       if (operationSecurity) security[operation.id] = operationSecurity;
     }
@@ -152,6 +156,9 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
     parameters: Object.freeze(parameters),
     content: Object.freeze(content),
     security: Object.freeze(security),
-    diagnostics: Object.freeze(diagnostics.map((item) => Object.freeze(item))),
+    diagnostics: Object.freeze(diagnostics.filter((item) => {
+      const owner = referenceOwners.get(item.pointer);
+      return item.code !== 'REFERENCE_NOT_EXPANDED' || !owner || !expanded.has(owner);
+    }).map((item) => Object.freeze(item))),
   });
 }

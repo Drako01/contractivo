@@ -1,12 +1,12 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento funcional integrado: PR #13 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento funcional integrado: PR #14 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Parcial: selector local con trust y descarte de inventario al cambiar root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML, parámetros, contenido y seguridad declarados en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
-| RF-03 Referencias | Parcial: fragmentos internos y Path Items | Ciclo/ref externa/traversal excluidos sin red | M1 |
+| RF-03 Referencias | Parcial: fragmentos internos, Path Items y referencias de metadata | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo e inventario manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Pendiente | Serialización style/explode y preview redacted | M2 |
@@ -128,3 +128,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #13: SHA `6976e104e95d9e709ad32fb08d2d5938547da6f8`, Ubuntu / Node 22.16.0, frozen install, typecheck, 35 PASS / 0 FAIL / 0 SKIP y build PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46492003925)); squash merge `7f3fb76b1b0cd6f42594c9b45f4bfe0ec85b62c3`.
 - RF-04/RF-26/RF-33/RF-35: inventario manual explícito en memoria, operación con método/ruta, hash, límite, deduplicación, trust y confirmación para reemplazo de inventario. Tests de modelo/bridge/render NOT RUN/PENDING para el SHA nuevo. No persiste operaciones, no realiza HTTP y no se ha validado el Extension Host real; gates siguen abiertos.
+
+## M1 — décimo primer incremento
+
+- PR #14: SHA `6cebe905deaff2bcf5b0ccd452b4f6aa6673780a`, Ubuntu / Node 22.16.0, frozen install, typecheck, 39 PASS / 0 FAIL / 0 SKIP y build PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46492456691)); squash merge `637d4b71076f011d0535e5c3967a4ff33aea9846`.
+- RF-02/RF-03/RF-35: referencias puras internas para parámetros, request bodies, responses y security schemes, seguimiento por identidad de objeto, exclusión de ciclos/externas/siblings y diagnósticos para schemas aún no expandidos. NOT RUN/PENDING para el nuevo SHA; no se abren archivos referenciados ni se valida schema. Gate parcial.
