@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
+import { availableRequestPreviews } from '../../adapters/src/request-preview.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
@@ -52,6 +53,7 @@ class ControlCenter implements vscode.Disposable {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
+        else if (action === 'preview-request') await this.previewRequest(panel);
         else if (action === 'configure-environment') await this.configureEnvironment(panel);
         else if (action === 'clear-environment' && this.selected && this.isCurrent(panel, this.selected)) {
           this.sessions.environment = undefined;
@@ -90,6 +92,27 @@ class ControlCenter implements vscode.Disposable {
       this.manualFailed = false;
     }
     this.sessions.select(uri);
+  }
+
+  private async previewRequest(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    const snapshot = this.inventory;
+    const environment = this.sessions.environment;
+    if (!root || !snapshot || !environment || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const previews = availableRequestPreviews(snapshot, environment);
+    if (!previews.length) {
+      this.sessions.preview = undefined;
+      await vscode.window.showInformationMessage(labels.previewUnavailable);
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      previews.map((preview) => ({ label: preview.method + ' ' + preview.url, preview })),
+      { placeHolder: labels.previewChoose },
+    );
+    if (picked && this.isCurrent(panel, root) && this.inventory === snapshot && this.sessions.environment === environment) {
+      this.sessions.preview = picked.preview;
+    }
   }
 
   private async configureEnvironment(panel: vscode.WebviewPanel): Promise<void> {
@@ -239,6 +262,7 @@ class ControlCenter implements vscode.Disposable {
       project: project?.name,
       inventory: this.inventory,
       environment: this.sessions.environment,
+      preview: this.sessions.preview,
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,

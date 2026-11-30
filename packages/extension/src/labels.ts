@@ -87,6 +87,12 @@ const catalog = {
     "environmentBudget": "Request budget",
     "environmentPrompt": "Enter a literal loopback HTTP URL with an explicit port, for an authorized disposable API.",
     "environmentInvalid": "Use http://127.0.0.1:PORT or http://[::1]:PORT, without credentials or a path.",
+    "previewTitle": "Request preview",
+    "previewHint": "Review one literal GET or HEAD without parameters, credentials or body. This is not an execution plan and sends no request.",
+    "previewChoose": "Choose request to preview",
+    "previewUnavailable": "No supported request previews. Review contract diagnostics and choose a literal GET or HEAD without declared parameters or credentials.",
+    "previewTimeout": "Request timeout",
+    "previewBytes": "Response byte limit",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -177,6 +183,12 @@ const catalog = {
     "environmentBudget": "Presupuesto de solicitudes",
     "environmentPrompt": "Ingresá una URL HTTP loopback literal con puerto explícito, para una API descartable autorizada.",
     "environmentInvalid": "Usá http://127.0.0.1:PUERTO o http://[::1]:PUERTO, sin credenciales ni ruta.",
+    "previewTitle": "Vista previa de solicitud",
+    "previewHint": "Revisá un GET o HEAD literal sin parámetros, credenciales ni cuerpo. No es un plan de ejecución y no envía solicitudes.",
+    "previewChoose": "Elegir solicitud para revisar",
+    "previewUnavailable": "No hay solicitudes compatibles. Revisá los diagnósticos y elegí un GET o HEAD literal sin parámetros declarados ni credenciales.",
+    "previewTimeout": "Tiempo límite de solicitud",
+    "previewBytes": "Límite de bytes de respuesta",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -267,6 +279,12 @@ const catalog = {
     "environmentBudget": "Limite de solicitações",
     "environmentPrompt": "Informe uma URL HTTP loopback literal com porta explícita, para uma API descartável autorizada.",
     "environmentInvalid": "Use http://127.0.0.1:PORTA ou http://[::1]:PORTA, sem credenciais nem caminho.",
+    "previewTitle": "Prévia da solicitação",
+    "previewHint": "Revise um GET ou HEAD literal sem parâmetros, credenciais ou corpo. Não é um plano de execução e não envia solicitações.",
+    "previewChoose": "Escolher solicitação para revisar",
+    "previewUnavailable": "Nenhuma prévia compatível. Revise os diagnósticos e escolha um GET ou HEAD literal sem parâmetros declarados nem credenciais.",
+    "previewTimeout": "Tempo limite da solicitação",
+    "previewBytes": "Limite de bytes da resposta",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
