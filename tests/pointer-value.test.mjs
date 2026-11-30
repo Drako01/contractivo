@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertPointer, isPointerExpectation } from '../packages/core/src/pointer-assertion.ts';
 import { manualInventory } from '../packages/adapters/src/manual-inventory.ts';
-import { staticRequestPreview } from '../packages/core/src/request-preview.ts';
+import { staticRequestPreview, MAX_POINTER_EXPECTATIONS, validRequestPointerExpectations } from '../packages/core/src/request-preview.ts';
 import { localEnvironment } from '../packages/core/src/environment.ts';
 import { createExecutionPlan, isCurrentPlan } from '../packages/adapters/src/execution-plan.ts';
 import { executeDeclaredAssertions } from '../packages/adapters/src/http-assertions.ts';
@@ -180,4 +180,63 @@ test('uniqueBy is reviewed and checked against a real good/regressed HTTP collec
       assert.ok(renderPanel('a'.repeat(32), labels, { trusted: true, hasWorkspace: true, project: 'fixture', inventory, environment, preview, plan }).includes(labels.pointer_uniqueBy));
     }
   }
+});
+
+test('ordered multiple expectations are bounded, immutable and bound to consent', () => {
+  const inventory = manualInventory([{ method: 'GET', path: '/health' }]);
+  const environment = localEnvironment('http://127.0.0.1:8080');
+  const base = staticRequestPreview(inventory.operations[0], environment);
+  const list = [{ pointer: '/a', operator: 'exists' }, { pointer: '/b', operator: 'equals', operand: '1' }];
+  const preview = { ...base, pointerExpectations: list };
+  const sessions = new ProjectSessions();
+  sessions.reconcile(['one'], true); sessions.select('one'); sessions.inventory = inventory; sessions.environment = environment;
+  sessions.preview = preview;
+  const plan = sessions.buildPlan(1000);
+  assert.ok(sessions.approve(plan, 1000));
+  assert.ok(Object.isFrozen(plan.request.pointerExpectations));
+  assert.ok(Object.isFrozen(plan.request.pointerExpectations[0]));
+  sessions.preview = { ...base, pointerExpectations: [...list].reverse() };
+  assert.equal(sessions.isApproved(1000), false);
+  assert.notEqual(sessions.buildPlan(1000).sha256, plan.sha256);
+  list[1].operand = '2';
+  assert.equal(plan.request.pointerExpectations[1].operand, '1');
+  for (const invalid of [
+    { ...base, pointerExpectations: [] }, { ...base, pointerExpectations: Array(MAX_POINTER_EXPECTATIONS + 1).fill(list[0]) },
+    { ...base, pointerExpectations: [list[0], list[0]] }, { ...base, pointerExpectations: Array(1) },
+    { ...base, pointerExpectations: [undefined] }, { ...base, pointerExpectations: [list[0]], pointerExpectation: list[1] },
+  ]) {
+    assert.equal(validRequestPointerExpectations(invalid), false);
+    assert.throws(() => createExecutionPlan('c'.repeat(32), inventory, environment, invalid, 1000));
+  }
+});
+
+test('one HTTP observation yields ordered individual results and a conservative summary', async (t) => {
+  const fixture = await startShopFixture('regressed');
+  t.after(() => fixture.close());
+  const inventory = manualInventory([{ method: 'GET', path: '/orders/synthetic-1' }]);
+  const environment = localEnvironment(fixture.origin);
+  const preview = { ...staticRequestPreview(inventory.operations[0], environment), pointerExpectations: [
+    { pointer: '/id', operator: 'exists' },
+    { pointer: '/quantity', operator: 'equals', operand: '1' },
+    { pointer: '/sku', operator: 'string' },
+  ] };
+  const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+  assert.equal(plan.request.requestCount, 1);
+  const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+  assert.deepEqual(result.pointers.map((item) => item.verdict), ['PASS', 'FAIL', 'PASS']);
+  assert.equal(result.pointer.verdict, 'FAIL');
+  assert.ok(Object.isFrozen(result.pointers));
+  assert.ok(!JSON.stringify(result).includes('fixture-only'));
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const html = renderPanel('a'.repeat(32), labels, { trusted: true, hasWorkspace: true, project: 'fixture', inventory, environment, preview, plan, observation: { hash: plan.sha256, ...result } });
+    assert.ok(html.includes(labels.pointer_exists));
+    assert.ok(html.includes(labels.pointer_equals));
+    assert.ok(html.includes(labels.pointer_string));
+    assert.ok(html.includes('FAIL'));
+  }
+  const tampered = { ...plan, request: { ...plan.request, pointerExpectations: [...plan.request.pointerExpectations].reverse() } };
+  const blocked = await executeDeclaredAssertions(inventory, tampered, new AbortController().signal);
+  assert.equal(blocked.observation.outcome, 'blocked');
+  assert.deepEqual(blocked.pointers.map((item) => item.verdict), ['BLOCKED', 'BLOCKED', 'BLOCKED']);
 });

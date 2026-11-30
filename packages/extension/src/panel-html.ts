@@ -10,7 +10,8 @@ import type { RequestPreview } from '../../core/src/request-preview.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { ImportFailure } from './import-failure.ts';
 import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
-import { bodyExpectationLabel, pointerExpectationLabel } from './labels.ts';
+import { requestPointerExpectations } from '../../core/src/request-preview.ts';
+import { bodyExpectationLabel, pointerExpectationLabel, pointerExpectationsLabel } from './labels.ts';
 import type { Labels } from './labels.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { inventoryPage } from './inventory-page.ts';
@@ -25,7 +26,7 @@ export type PanelState = Readonly<{
   preview?: RequestPreview;
   plan?: ExecutionPlan;
   approved?: boolean;
-  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; schema?: SchemaAssertion; pointer?: PointerAssertion }>;
+  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; schema?: SchemaAssertion; pointer?: PointerAssertion; pointers?: readonly PointerAssertion[] }>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
@@ -94,14 +95,14 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     (preview ? '<dl><div><dt>' + e(labels.method) + '</dt><dd>' + e(preview.method) + '</dd></div><div><dt>URL</dt><dd>' +
       e(preview.url) + '</dd></div><div><dt>' + e(labels.environmentBudget) + '</dt><dd>' + preview.requestCount + '</dd></div><div><dt>' +
       e(labels.previewTimeout) + '</dt><dd>' + preview.requestTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.previewBytes) + '</dt><dd>' +
-      preview.maxResponseBytes + ' B</dd></div><div><dt>SHA-256</dt><dd>' + e(preview.contractSha256) + '</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, preview.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationLabel(labels, preview.pointerExpectation)) + '</dd></div></dl><button type="button" class="secondary" id="configure-body">' + e(labels.manualBodyConfigure) + '</button> <button type="button" class="secondary" id="configure-pointer">' + e(labels.pointerConfigure) + '</button> ' : '') +
+      preview.maxResponseBytes + ' B</dd></div><div><dt>SHA-256</dt><dd>' + e(preview.contractSha256) + '</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, preview.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationsLabel(labels, preview)) + '</dd></div></dl><button type="button" class="secondary" id="configure-body">' + e(labels.manualBodyConfigure) + '</button> <button type="button" class="secondary" id="configure-pointer">' + e(labels.pointerConfigure) + '</button> ' : '') +
     '<button type="button" id="preview-request">' + e(labels.previewChoose) + '</button></section>';
   const plan = preview ? state.plan : undefined;
   const planSection = !preview ? '' :
     '<section class="panel" aria-labelledby="plan"><h2 id="plan">' + e(labels.planTitle) + '</h2><p>' + e(labels.planHint) + '</p>' +
     (plan ? '<dl><div><dt>' + e(labels.planHash) + '</dt><dd>' + e(plan.sha256) + '</dd></div><div><dt>' +
       e(labels.planExpires) + '</dt><dd>' + e(new Date(plan.expiresAt).toISOString()) + '</dd></div><div><dt>' +
-      e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, plan.request.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationLabel(labels, plan.request.pointerExpectation)) + '</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
+      e(labels.planRunTimeout) + '</dt><dd>' + plan.runTimeoutMs + ' ms</dd></div><div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, plan.request.bodyExpectation)) + '</dd></div><div><dt>' + e(labels.pointerTitle) + '</dt><dd>' + e(pointerExpectationsLabel(labels, plan.request)) + '</dd></div></dl>' : '<p>' + e(labels.planEmpty) + '</p>') +
     (plan ? '<p role="status">' + e(state.approved ? labels.approvalGranted : labels.approvalRequired) + '</p>' +
       (state.approved ? '<button type="button" id="run-plan">' + e(labels.runStart) + '</button> <button type="button" id="revoke-plan" class="secondary">' + e(labels.approvalRevoke) + '</button> ' :
         '<button type="button" id="approve-plan">' + e(labels.approvalReview) + '</button> ') : '') +
@@ -182,10 +183,14 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     noExpectation: labels.manualBodyNone, unsupported: labels.schemaUnsupported, invalidJson: labels.schemaInvalidJson,
     ambiguousJson: labels.schemaAmbiguousJson, observationLimit: labels.schemaObservationLimit,
   };
+  const pointerResults = observed?.pointers ?? (pointer ? [pointer] : []);
+  const reviewedPointers = preview ? requestPointerExpectations(preview) : [];
   const pointerSection = !pointer || pointer.reason === 'noExpectation' ? '' :
     '<section class="panel" aria-labelledby="pointer-assertion"><h2 id="pointer-assertion">' + e(labels.pointerTitle) + '</h2>' +
     '<p role="status"><strong>' + e(pointer.verdict) + '</strong> · ' + e(pointerReasons[pointer.reason]) +
-    '</p><p>' + e(labels.pointerScope) + '</p></section>';
+    '</p>' + (pointerResults.length > 1 ? '<ol class="entries">' + pointerResults.map((item, index) =>
+      '<li><code>' + e(pointerExpectationLabel(labels, reviewedPointers[index])) + '</code> · <strong>' + e(item.verdict) + '</strong> · ' + e(pointerReasons[item.reason]) + '</li>').join('') + '</ol>' : '') +
+    '<p>' + e(labels.pointerScope) + '</p></section>';
   const schema = observed?.schema;
   const schemaReasons = {
     matched: labels.schemaMatched, typeMismatch: labels.schemaMismatch, invalidJson: labels.schemaInvalidJson,
