@@ -6,6 +6,8 @@ import { declaredParameters } from './operation-parameters.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import { declaredContent } from './operation-content.ts';
 import type { DeclaredContent } from './operation-content.ts';
+import { declaredSecurity } from './operation-security.ts';
+import type { DeclaredSecurity } from './operation-security.ts';
 
 type RecordValue = Record<string, unknown>;
 export type Diagnostic = Readonly<{ code: string; pointer: string }>;
@@ -16,6 +18,7 @@ export type Inventory = Readonly<{
   diagnostics: readonly Diagnostic[];
   parameters: Readonly<Record<string, readonly DeclaredParameter[]>>;
   content: Readonly<Record<string, DeclaredContent>>;
+  security: Readonly<Partial<Record<string, DeclaredSecurity>>>;
 }>;
 
 export const MAX_BYTES = 1024 * 1024;
@@ -90,6 +93,11 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
   const operations: OperationRef[] = [];
   const parameters: Record<string, readonly DeclaredParameter[]> = Object.create(null);
   const content: Record<string, DeclaredContent> = Object.create(null);
+  const security: Partial<Record<string, DeclaredSecurity>> = Object.create(null);
+  const dialect = match[1] === '0' ? '3.0' : '3.1';
+  const inheritedSecurity = Object.hasOwn(root, 'security')
+    ? declaredSecurity(root.security, root.components, dialect, 'contract', '/security', diagnostics)
+    : undefined;
   for (const [path, rawItem] of Object.entries(root.paths)) {
     let item: unknown = rawItem;
     if (path.startsWith('x-')) continue;
@@ -131,14 +139,19 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       operations.push(operation);
       parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics);
       content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics);
+      const operationSecurity = Object.hasOwn(rawOperation, 'security')
+        ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics)
+        : inheritedSecurity;
+      if (operationSecurity) security[operation.id] = operationSecurity;
     }
   }
   return Object.freeze({
     source,
-    dialect: match[1] === '0' ? '3.0' : '3.1',
+    dialect,
     operations: Object.freeze(operations),
     parameters: Object.freeze(parameters),
     content: Object.freeze(content),
+    security: Object.freeze(security),
     diagnostics: Object.freeze(diagnostics.map((item) => Object.freeze(item))),
   });
 }

@@ -58,7 +58,18 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
           content.responses.map((response) => '<li><strong>' + e(response.status) + '</strong> <code>' +
             e(response.mediaTypes.join(', ')) + '</code></li>').join('') + '</ul>' : '') +
         '</details>' : '';
-      return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + contentSummary + '</li>';
+      const security = inventory.security[operation.id];
+      const securitySummary = security ? '<details><summary>' + e(labels.declaredSecurity) + '</summary><p>' +
+        e(security.source === 'contract' ? labels.securityInherited : labels.securityOwn) + '</p>' +
+        (!security.complete ? '<p>' + e(labels.securityIncomplete) + '</p>' :
+          !security.alternatives.length ? '<p>' + e(labels.securityNone) + '</p>' :
+          '<ol>' + security.alternatives.map((alternative, index) => '<li><strong>' +
+            e(labels.securityAlternative) + ' ' + (index + 1) + '</strong>' +
+            (!alternative.length ? '<p>' + e(labels.securityAnonymous) + '</p>' : '<ul>' +
+              alternative.map((scheme) => '<li><code>' + e(scheme.name) + ' · ' + e(scheme.type) + '</code>' +
+                (scheme.scopesOrRoles.length ? '<p>' + e(labels.securityScopes) + ': ' + e(scheme.scopesOrRoles.join(', ')) + '</p>' : '') +
+                '</li>').join('') + '</ul>') + '</li>').join('') + '</ol>') + '</details>' : '';
+      return '<li><strong>' + e(operation.method) + '</strong> <code>' + e(operation.path) + '</code>' + summary + contentSummary + securitySummary + '</li>';
     }).join('') + '</ul>' : '<p>' + e(labels.emptyOperations) + '</p>') +
     (inventory.operations.length > 100 ? '<p>' + e(labels.limited) + '</p>' : '') + '</section>' +
     '<section class="panel" aria-labelledby="diagnostics"><h2 id="diagnostics">' + e(labels.diagnostics) + ' (' + inventory.diagnostics.length + ')</h2>' +
