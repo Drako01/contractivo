@@ -1,3 +1,4 @@
+import type { RequestMethod } from './request-preview.ts';
 import type { Verdict } from './contracts.ts';
 import type { HttpObservation } from './http-observation.ts';
 import type { StatusAssertion } from './http-assertions.ts';
@@ -11,7 +12,7 @@ export type BodyAssertion = Readonly<{
 export function assertDeclaredBody(
   status: StatusAssertion,
   observation: HttpObservation,
-  method: 'GET' | 'HEAD' | 'POST',
+  method: RequestMethod,
   hasDeclaredContent: boolean,
 ): BodyAssertion {
   const result = (verdict: Verdict, reason: BodyAssertion['reason']): BodyAssertion =>

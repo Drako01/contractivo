@@ -26,7 +26,7 @@ import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { pointerTokens, pointerOperators, needsPointerOperand, validPointerOperand } from '../../core/src/pointer-assertion.ts';
 import type { PointerAssertion, PointerExpectation } from '../../core/src/pointer-assertion.ts';
-import { MAX_POINTER_EXPECTATIONS, requestPointerExpectations, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
+import { isDisposableMutation, MAX_POINTER_EXPECTATIONS, requestPointerExpectations, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import { bodyExpectationLabel, pointerExpectationLabel, pointerExpectationsLabel, headerExpectationsLabel, labelsFor } from './labels.ts';
 import { classifyImportFailure } from './import-failure.ts';
 import type { ImportFailure } from './import-failure.ts';
@@ -155,7 +155,7 @@ class ControlCenter implements vscode.Disposable {
     const labels = labelsFor(vscode.env.language);
     const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
       this.sessions.plan(Date.now()) === plan && this.sessions.isApproved(Date.now());
-    const choice = await vscode.window.showWarningMessage(plan.request.method === 'POST' ? labels.mutationRunWarning : labels.runWarning, {
+    const choice = await vscode.window.showWarningMessage(isDisposableMutation(plan.request.method) ? labels.mutationRunWarning : labels.runWarning, {
       modal: true, detail: plan.request.method + ' ' + plan.request.url + Object.entries(serializeRequestHeaders(plan.request.bindings ?? []) ?? {}).map(([name, value]) => '\n' + labels.requestHeaderTitle + ': ' + name + ': ' + value).join('') + (plan.request.jsonBody === undefined ? '' : '\n' + labels.requestJsonTitle + ': ' + plan.request.jsonBody) + '\n' + labels.planHash + ': ' + plan.sha256  + '\n' + labels.manualStatusTitle + ': ' + (plan.request.statusExpectation ?? labels.manualBodyNone)  + '\n' + labels.manualHeadersTitle + ': ' + headerExpectationsLabel(labels, plan.request.headerExpectations) + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation) + '\n' + labels.pointerTitle + ': ' + pointerExpectationsLabel(labels, plan.request),
     }, labels.runStart);
     if (choice !== labels.runStart || !current()) return;
@@ -194,7 +194,7 @@ class ControlCenter implements vscode.Disposable {
     const labels = labelsFor(vscode.env.language);
     const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
       this.sessions.plan(Date.now()) === plan;
-    const choice = await vscode.window.showWarningMessage(plan.request.method === 'POST' ? labels.mutationApprovalWarning : labels.approvalWarning, {
+    const choice = await vscode.window.showWarningMessage(isDisposableMutation(plan.request.method) ? labels.mutationApprovalWarning : labels.approvalWarning, {
       modal: true,
       detail: [
         plan.request.method + ' ' + plan.request.url,

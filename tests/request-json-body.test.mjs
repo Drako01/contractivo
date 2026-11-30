@@ -23,7 +23,7 @@ const doc=(operation=op(),method='post',dialect='3.1.0',path='/orders')=>({opena
 const parse=(operation=op(),method='post',dialect='3.1.0',path='/orders')=>importOpenApiJson(JSON.stringify(doc(operation,method,dialect,path)),'api.json');
 const preview=(inv,json,bindings=[],target=env)=>boundRequestPreview(inv,target,inv.operations[0].id,bindings,json);
 const good='{"amount":1.000000000000000001,"name":"café"}';
-test('only explicitly opted-in POST with a required closed JSON schema is eligible in both dialects',()=>{
+test('explicitly opted-in JSON POST remains eligible in both dialects',()=>{
   for(const dialect of ['3.0.3','3.1.0']){
     const inv=parse(op(),'post',dialect);
     assert.equal(availableRequestPreviews(inv,env).length,0);
@@ -32,7 +32,7 @@ test('only explicitly opted-in POST with a required closed JSON schema is eligib
     const r=preview(inv,good);assert.equal(r.method,'POST');assert.equal(r.url,env.baseUrl+'/orders');assert.equal(r.jsonBody,good);
     assert.deepEqual(r.bindings,[]);assert.ok(Object.isFrozen(r));
   }
-  for(const method of ['get','head','put','patch','delete','options','trace']) assert.deepEqual(parameterizedChoices(parse(op(),method)),[],method);
+  for(const method of ['get','head','delete','options','trace']) assert.deepEqual(parameterizedChoices(parse(op(),method)),[],method);
 });
 test('unmarked, optional, open, unsupported, secured or ambiguous bodies cannot execute',()=>{
   for(const extra of [
@@ -114,4 +114,79 @@ test('real disposable loopback receives exact UTF-8 body and rejects forged plan
   assert.deepEqual(await executeLocalPlan({...plan,request:{...request,jsonBody:'{"amount":2,"name":"ok"}'}},new AbortController().signal,undefined,undefined,inv),{outcome:'blocked'});
   const cancelled=new AbortController();cancelled.abort();assert.equal((await executeDeclaredAssertions(inv,plan,cancelled.signal)).observation.outcome,'cancelled');
   assert.equal(hits.length,1);
+});
+
+test('PUT and PATCH reuse the exact closed JSON gate, including both dialects and mixed parameters',()=>{
+  for(const method of ['put','patch']) for(const dialect of ['3.0.3','3.1.0']){
+    const inv=parse(op(),method,dialect);
+    const r=preview(inv,good);
+    assert.equal(r.method,method.toUpperCase());
+    assert.equal(r.jsonBody,good);
+    for(const extra of [{'x-contractivo-disposable':false},{requestBody:{...body(),required:false}},{security:[{token:[]}]}]){
+      assert.deepEqual(parameterizedChoices(parse(op(extra),method,dialect)),[]);
+    }
+    assert.throws(()=>preview(inv,'{}'),/INVALID_REQUEST_JSON_BODY/);
+    const plan=createExecutionPlan(project,inv,env,r,Date.now());
+    assert.ok(isCurrentPlan(plan,project,inv,env,r,plan.createdAt));
+    assert.equal(isCurrentPlan(plan,project,inv,env,{...r,method:'POST'},plan.createdAt),false);
+  }
+});
+const deleteOperation=(extra={})=>({'x-contractivo-disposable':true,parameters:[{in:'path',name:'id',required:true,schema:{type:'integer'}}],responses:{204:{description:'Removed'}},...extra});
+const deleteBindings=[{in:'path',name:'id',value:'7'}];
+test('DELETE requires explicit opt-in, no body, and a required resource path binding',()=>{
+  for(const dialect of ['3.0.3','3.1.0']){
+    const inv=parse(deleteOperation(),'delete',dialect,'/orders/{id}');
+    assert.equal(availableRequestPreviews(inv,env).length,0);
+    const r=preview(inv,undefined,deleteBindings);
+    assert.equal(r.method,'DELETE');assert.equal(r.url,env.baseUrl+'/orders/7');
+    assert.equal(r.jsonBody,undefined);
+    assert.throws(()=>preview(inv,good,deleteBindings),/INVALID_REQUEST_JSON_BODY/);
+    assert.throws(()=>preview(inv,undefined,[]),/INVALID_REQUEST_BINDINGS/);
+    assert.throws(()=>preview(inv,undefined,[{...deleteBindings[0],value:'invalid'}]),/INVALID_REQUEST_BINDINGS/);
+    for(const extra of [{'x-contractivo-disposable':false},{requestBody:body()},{requestBody:{required:false,content:{}}},{parameters:[]},{security:[{token:[]}]}]){
+      assert.deepEqual(parameterizedChoices(parse(deleteOperation(extra),'delete',dialect,'/orders/{id}')),[]);
+    }
+    assert.deepEqual(parameterizedChoices(parse(deleteOperation({parameters:[]}),'delete',dialect,'/orders')),[]);
+    const edit=editBoundRequestPreview(inv,env,r,[{...deleteBindings[0],value:'8'}]);
+    const now=Date.now(), plan=createExecutionPlan(project,inv,env,r,now);
+    assert.equal(isCurrentPlan(plan,project,inv,env,edit,now),false);
+  }
+});
+test('real loopback sends one exact request per eligible mutation, with no body or framing injection for DELETE',async(t)=>{
+  const hits=[];
+  const server=createServer((req,res)=>{const chunks=[];req.on('data',chunk=>chunks.push(chunk));req.on('end',()=>{
+    hits.push({method:req.method,url:req.url,headers:req.headers,body:Buffer.concat(chunks).toString('utf8')});
+    if(req.method==='DELETE'){res.writeHead(204);res.end();}else{res.writeHead(201,{'content-type':'application/json'});res.end('{"ok":true}');}
+  });});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  t.after(()=>{server.closeAllConnections();return new Promise(resolve=>server.close(resolve));});
+  const target=localEnvironment('http://127.0.0.1:'+server.address().port);
+  for(const method of ['put','patch','delete']){
+    const deleting=method==='delete';
+    const inv=deleting?parse(deleteOperation(),method,'3.1.0','/orders/{id}'):parse(op(),method);
+    const r=preview(inv,deleting?undefined:good,deleting?deleteBindings:[],target);
+    const plan=createExecutionPlan(project,inv,target,r,Date.now());
+    const before=hits.length;
+    assert.equal((await executeLocalPlan(plan,new AbortController().signal)).outcome,'blocked');
+    const result=await executeDeclaredAssertions(inv,plan,new AbortController().signal);
+    assert.equal(result.assertion.verdict,'PASS');assert.equal(hits.length,before+1);
+    assert.equal(hits[before].method,method.toUpperCase());
+    assert.equal(hits[before].body,deleting?'':good);
+    assert.equal(hits[before].headers['content-type'],deleting?undefined:'application/json');
+    const forged={...plan,request:{...r,jsonBody:deleting?good:undefined}};
+    forged.sha256=createHash('sha256').update(canonicalPlan(forged)).digest('hex');
+    assert.equal((await executeLocalPlan(forged,new AbortController().signal,undefined,undefined,inv)).outcome,'blocked');
+    const controller=new AbortController();controller.abort();
+    assert.equal((await executeDeclaredAssertions(inv,plan,controller.signal)).observation.outcome,'cancelled');
+    assert.equal(hits.length,before+1);
+  }
+});
+test('mutation consent and localized environment metadata do not expose synthetic body values',()=>{
+  const inv=parse(op(),'patch'),r=preview(inv,'{"amount":2,"name":"patch-private-canary"}');
+  for(const locale of ['en','es-AR','pt-BR']){
+    const labels=labelsFor(locale),html=renderPanel('a'.repeat(32),labels,{trusted:true,hasWorkspace:true,project:'fixture',inventory:inv,environment:env,preview:r});
+    assert.ok(html.includes(labels.environmentMutationMethods));
+    assert.ok(!html.includes('patch-private-canary'));
+    assert.ok(labels.mutationApprovalWarning&&labels.mutationRunWarning);
+  }
 });

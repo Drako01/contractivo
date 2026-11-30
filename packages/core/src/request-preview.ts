@@ -14,7 +14,13 @@ export function isBodyExpectation(value: unknown): value is BodyExpectation | un
   return value === undefined || value === 'present' || value === 'absent';
 }
 
-export type RequestMethod = 'GET' | 'HEAD' | 'POST';
+export type DisposableMutationMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type RequestMethod = 'GET' | 'HEAD' | DisposableMutationMethod;
+
+/** Mutations are never enabled by the environment alone. */
+export function isDisposableMutation(method: unknown): method is DisposableMutationMethod {
+  return method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+}
 
 export type RequestPreview = Readonly<{
   operationId: string;

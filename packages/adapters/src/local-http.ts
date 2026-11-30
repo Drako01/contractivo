@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { canonicalPlan, PLAN_TTL_MS } from '../../core/src/execution-plan.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
-import { isBodyExpectation, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
+import { isBodyExpectation, isDisposableMutation, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 import { matchesBoundTarget, matchesLiteralTarget, serializeRequestHeaders } from '../../core/src/request-bindings.ts';
 import { validSyntheticJsonBody, REQUEST_JSON_MEDIA } from '../../core/src/request-json-body.ts';
@@ -29,7 +29,8 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
         plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') ||
         !(r.bindings === undefined ? matchesLiteralTarget(r.operationId, r.method, path) : matchesBoundTarget(r.operationId, r.method, r.bindings, path)) ||
-        (r.method === 'POST' ? (!inventory || r.bindings === undefined || !validSyntheticJsonBody(r.jsonBody) ||
+        (isDisposableMutation(r.method) ? (!inventory || r.bindings === undefined ||
+          (r.method === 'DELETE' ? r.jsonBody !== undefined : !validSyntheticJsonBody(r.jsonBody)) ||
           !isCurrentPlan(plan, plan.projectId, inventory, env, r, now)) : (r.method !== 'GET' && r.method !== 'HEAD') || r.jsonBody !== undefined) || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !isHeaderExpectations(r.headerExpectations) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||

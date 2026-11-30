@@ -6,6 +6,7 @@ import type { MetadataResolver } from './local-reference.ts';
 export type DeclaredContent = Readonly<{
   request: readonly string[];
   syntheticJsonBody?: SchemaRule;
+  syntheticDelete?: true;
   responses: readonly Readonly<{ status: string; mediaTypes: readonly string[]; requiredHeaders?: readonly string[]; schemaRules?: readonly Readonly<{ media: string; rule: SchemaRule }>[] }>[];
 }>;
 
@@ -145,5 +146,7 @@ export function declaredContent(
       }
     }
   }
-  return Object.freeze({ request, responses: Object.freeze(responses), ...(syntheticJsonBody ? { syntheticJsonBody } : {}) });
+  const syntheticDelete = operation['x-contractivo-disposable'] === true && !Object.hasOwn(operation, 'requestBody');
+  return Object.freeze({ request, responses: Object.freeze(responses), ...(syntheticJsonBody ? { syntheticJsonBody } : {}),
+    ...(syntheticDelete ? { syntheticDelete: true as const } : {}) });
 }
