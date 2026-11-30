@@ -17,10 +17,7 @@ export function staticRequestPreview(operation: OperationRef, environment: Local
   const target = localEnvironment(environment.baseUrl);
   if (operation.method !== 'GET' && operation.method !== 'HEAD') throw new Error('UNSUPPORTED_PREVIEW_METHOD');
   const path = operation.path;
-  // Reject encoded, ambiguous, templated and normalizable paths rather than guessing.
-  if (path.length > 2048 || !/^\/[A-Za-z0-9._~\/-]*$/u.test(path) ||
-      path.includes('//') || path.split('/').some((part) => part === '.' || part === '..') ||
-      /[\r\n]/u.test(path)) throw new Error('UNSUPPORTED_PREVIEW_PATH');
+  if (!isLiteralRequestPath(path)) throw new Error('UNSUPPORTED_PREVIEW_PATH');
   return Object.freeze({
     operationId: operation.id,
     contractSha256: operation.source.sha256,
@@ -30,4 +27,10 @@ export function staticRequestPreview(operation: OperationRef, environment: Local
     requestTimeoutMs: target.requestTimeoutMs,
     maxResponseBytes: target.maxResponseBytes,
   });
+}
+
+export function isLiteralRequestPath(path: string): boolean {
+  return path.length <= 2048 && /^\/[A-Za-z0-9._~\/-]*$/u.test(path) &&
+    !path.includes('//') && !path.split('/').some((part) => part === '.' || part === '..') &&
+    !/[\r\n]/u.test(path);
 }

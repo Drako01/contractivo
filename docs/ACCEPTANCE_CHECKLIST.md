@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #26 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #27 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
-| RF-08 HTTP | Pendiente | DNS, TLS, redirects, timeout, cancel y budget | M2 |
+| RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Pendiente | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
@@ -49,7 +49,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 
 - Cada PR de desarrollo debe actualizar este checklist y ROADMAP.md antes de abrirse, identificando RF/RNF afectados, alcance implementado, limitaciones y gates restantes.
 - Registrar resultados del CI con SHA exacto y enlace al run. Si el CI del propio PR todavía no terminó, registrar NOT RUN/PENDING y reconciliar la evidencia en el siguiente PR, sin inventar aprobaciones ni generar commits que invaliden el SHA validado.
-- Estado actual: 11 RF parciales, 29 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
+- Estado actual: 12 RF parciales, 28 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
 
 ## Requisitos no funcionales y release
 
@@ -195,3 +195,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #26: SHA `48afc59cc7b2516af9ccd5ad6a3da1da5088da71`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503191648)); squash merge `03ae73cb2133cdfae7fbc772d106d2212a7839fe`.
 - RF-01/RF-07/RF-26/RF-33/RNF-03/RNF-07: aprobación modal nativa del plan exacto, confirmación de API autorizada, relectura del contrato importado, revocación, consumo atómico de un solo uso y descarte al cambiar contexto o cerrar panel. Tests NOT RUN/PENDING para SHA nuevo. Sin tráfico ni ejecución en UI; queda pendiente revalidar fuente inmediatamente antes de ejecutar y probar autorización modal en Extension Host real.
+
+## M2 — quinto incremento
+
+- PR #27: SHA `91514524cdcb38bbd6975adf2e4e4ead5a82d1c4`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503667156)); squash merge `d9aa5a037084f8f3a3b52676b0ff14173fc5dbdc`.
+- RF-07/RF-08/RF-26/RF-33/RF-39/RNF-02/RNF-03: transporte real local GET/HEAD explícito con revalidación de archivo y plan, consumo único, no redirects, límites, cancelación, resultado de metadata sin cuerpos/headers y sin inferir veredicto. Pruebas sintéticas reales y de UI NOT RUN/PENDING en SHA nuevo. Sin destinos externos, TLS/DNS, aserciones, persistencia ni prueba interactiva de modal/Run en Extension Host.

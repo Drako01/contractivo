@@ -1,0 +1,95 @@
+import { request } from 'node:http';
+import type { ClientRequest } from 'node:http';
+import { createHash } from 'node:crypto';
+import { canonicalPlan } from '../../core/src/execution-plan.ts';
+import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
+import { localEnvironment } from '../../core/src/environment.ts';
+import { isLiteralRequestPath } from '../../core/src/request-preview.ts';
+import type { HttpObservation } from '../../core/src/http-observation.ts';
+
+/** One literal loopback request only. Host must consume explicit consent before calling. */
+export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal): Promise<HttpObservation> {
+  const result = (outcome: HttpObservation['outcome']): HttpObservation => Object.freeze({ outcome }) as HttpObservation;
+  const now = Date.now();
+  let target: URL;
+  let path: string;
+  let deadline: number;
+  try {
+    const env = localEnvironment(plan.baseUrl);
+    const r = plan.request;
+    path = r.url.slice(env.baseUrl.length);
+    if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
+        plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') || !isLiteralRequestPath(path) ||
+        (r.method !== 'GET' && r.method !== 'HEAD') || r.requestCount !== 1 ||
+        r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
+        plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
+        !Number.isSafeInteger(plan.expiresAt) || now < plan.createdAt || now >= plan.expiresAt ||
+        createHash('sha256').update(canonicalPlan(plan), 'utf8').digest('hex') !== plan.sha256) return result('blocked');
+    target = new URL(env.baseUrl);
+    // The canonical profile includes an explicit port even for HTTP's default port.
+    deadline = Math.min(r.requestTimeoutMs, plan.runTimeoutMs, plan.expiresAt - now);
+  } catch { return result('blocked'); }
+  if (signal.aborted) return result('cancelled');
+  const max = plan.request.maxResponseBytes;
+  return new Promise((resolve) => {
+    let req: ClientRequest | undefined;
+    let settled = false;
+    const finish = (observation: HttpObservation) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      req?.destroy();
+      resolve(Object.freeze(observation));
+    };
+    const abort = () => finish(result('cancelled'));
+    const timer = setTimeout(() => finish(result('timeout')), deadline);
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      req = request({
+        protocol: 'http:',
+        hostname: target.hostname === '[::1]' ? '::1' : '127.0.0.1',
+        port: Number(target.port || '80'),
+        method: plan.request.method,
+        path,
+        agent: false,
+        maxHeaderSize: 8192,
+        headers: { 'accept-encoding': 'identity', connection: 'close' },
+      }, (res) => {
+        res.on('error', () => finish(result('connection')));
+        res.on('aborted', () => finish(result('connection')));
+        const status = res.statusCode;
+        if (status === undefined || status < 200 || status > 599) {
+          finish(result('connection'));
+          return;
+        }
+        if ([301, 302, 303, 307, 308].includes(status)) {
+          finish({ outcome: 'redirect', status, bytes: 0 });
+          return;
+        }
+        if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
+          finish(result('encoding'));
+          return;
+        }
+        const length = res.headers['content-length'];
+        if (plan.request.method !== 'HEAD' && length !== undefined && Number(length) > max) {
+          finish(result('responseLimit'));
+          return;
+        }
+        let bytes = 0;
+        res.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > max) finish(result('responseLimit'));
+        });
+        res.on('end', () => finish(res.complete
+          ? { outcome: 'observed', status, bytes } : result('connection')));
+      });
+      req.on('error', () => finish(result('connection')));
+      req.on('upgrade', (_res, socket) => {
+        socket.destroy();
+        finish(result('connection'));
+      });
+      req.end();
+    } catch { finish(result('connection')); }
+  });
+}

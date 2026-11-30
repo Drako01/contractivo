@@ -1,3 +1,6 @@
+import { executeLocalPlan } from '../../adapters/src/local-http.ts';
+import type { HttpObservation } from '../../core/src/http-observation.ts';
+import type { RequestPreview } from '../../core/src/request-preview.ts';
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
@@ -23,6 +26,8 @@ class ControlCenter implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private readonly sessions = new ProjectSessions();
   private busy = false;
+  private runAbort?: AbortController;
+  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation };
   private operationPage = 0;
   private diagnosticPage = 0;
   private pageInventory?: Inventory;
@@ -54,6 +59,7 @@ class ControlCenter implements vscode.Disposable {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
+        else if (action === 'run-plan') await this.runPlan(panel);
         else if (action === 'approve-plan') await this.approvePlan(panel);
         else if (action === 'revoke-plan' && this.selected && this.isCurrent(panel, this.selected)) {
           this.sessions.revokeApproval();
@@ -83,6 +89,8 @@ class ControlCenter implements vscode.Disposable {
       receiver.dispose();
       if (this.panel === panel) {
         this.sessions.revokeApproval();
+        this.runAbort?.abort();
+        this.lastObservation = undefined;
         this.panel = undefined;
       }
     });
@@ -106,6 +114,55 @@ class ControlCenter implements vscode.Disposable {
     this.sessions.select(uri);
   }
 
+  private async verifySource(root: string, snapshot: Inventory): Promise<boolean> {
+    if (snapshot.source.kind === 'manual') return true;
+    const folder = localFolders().find((item) => item.uri.toString() === root);
+    if (!folder) return false;
+    try {
+      const latest = await importWorkspaceContract(folder.uri.fsPath, join(folder.uri.fsPath, ...snapshot.source.path.split('/')));
+      return latest.source.sha256 === snapshot.source.sha256;
+    } catch { return false; }
+  }
+
+  private async runPlan(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    const snapshot = this.inventory;
+    const preview = this.sessions.preview;
+    const plan = this.sessions.plan(Date.now());
+    if (!root || !snapshot || !preview || !plan || !this.sessions.isApproved(Date.now()) || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
+      this.sessions.plan(Date.now()) === plan && this.sessions.isApproved(Date.now());
+    const choice = await vscode.window.showWarningMessage(labels.runWarning, {
+      modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256,
+    }, labels.runStart);
+    if (choice !== labels.runStart || !current()) return;
+    const fresh = await this.verifySource(root, snapshot);
+    if (!current()) return;
+    if (!fresh) {
+      this.sessions.preview = undefined;
+      await vscode.window.showInformationMessage(labels.approvalSourceChanged);
+      return;
+    }
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: labels.runProgress, cancellable: true },
+      async (_progress, token) => {
+        if (token.isCancellationRequested || !current() || !this.sessions.consumeApproval(plan, Date.now())) return;
+        const controller = new AbortController();
+        this.runAbort = controller;
+        this.lastObservation = undefined;
+        const cancellation = token.onCancellationRequested(() => controller.abort());
+        try {
+          const observation = await executeLocalPlan(plan, controller.signal);
+          if (this.isCurrent(panel, root) && this.sessions.preview === preview) {
+            this.lastObservation = { preview, hash: plan.sha256, observation };
+          }
+        } finally {
+          cancellation.dispose();
+          if (this.runAbort === controller) this.runAbort = undefined;
+        }
+      });
+  }
+
   private async approvePlan(panel: vscode.WebviewPanel): Promise<void> {
     const root = this.selected;
     const snapshot = this.inventory;
@@ -127,20 +184,12 @@ class ControlCenter implements vscode.Disposable {
       ].join('\n'),
     }, labels.approvalConfirm);
     if (choice !== labels.approvalConfirm || !current()) return;
-    if (snapshot.source.kind === 'openapi') {
-      const folder = localFolders().find((item) => item.uri.toString() === root);
-      if (!folder) return;
-      try {
-        const latest = await importWorkspaceContract(folder.uri.fsPath, join(folder.uri.fsPath, ...snapshot.source.path.split('/')));
-        if (!current()) return;
-        if (latest.source.sha256 !== snapshot.source.sha256) throw new Error('SOURCE_CHANGED');
-      } catch {
-        if (current()) {
-          this.sessions.preview = undefined;
-          await vscode.window.showInformationMessage(labels.approvalSourceChanged);
-        }
-        return;
-      }
+    const fresh = await this.verifySource(root, snapshot);
+    if (!current()) return;
+    if (!fresh) {
+      this.sessions.preview = undefined;
+      await vscode.window.showInformationMessage(labels.approvalSourceChanged);
+      return;
     }
     if (current()) this.sessions.approve(plan, Date.now());
   }
@@ -295,6 +344,7 @@ class ControlCenter implements vscode.Disposable {
     this.sessions.reconcile(folders.map((folder) => folder.uri.toString()), vscode.workspace.isTrusted);
     const project = folders.find((folder) => folder.uri.toString() === this.selected);
     if (!project || !vscode.workspace.isTrusted) {
+      this.runAbort?.abort();
       this.importFailed = undefined;
       this.manualFailed = false;
     }
@@ -306,6 +356,7 @@ class ControlCenter implements vscode.Disposable {
     }
     this.operationPage = inventoryPage(this.inventory?.operations ?? [], this.operationPage).page;
     this.diagnosticPage = inventoryPage(this.inventory?.diagnostics ?? [], this.diagnosticPage).page;
+    if (this.lastObservation?.preview !== this.sessions.preview) this.lastObservation = undefined;
     if (!this.panel) return;
     const now = Date.now();
     this.panel.webview.html = renderPanel(randomBytes(16).toString('hex'), labelsFor(vscode.env.language), {
@@ -317,6 +368,7 @@ class ControlCenter implements vscode.Disposable {
       preview: this.sessions.preview,
       plan: this.sessions.plan(now),
       approved: this.sessions.isApproved(now),
+      observation: this.lastObservation,
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,
@@ -325,6 +377,8 @@ class ControlCenter implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.runAbort?.abort();
+    this.lastObservation = undefined;
     this.sessions.reconcile([], false);
     this.pageInventory = undefined;
     this.pageRoot = undefined;
