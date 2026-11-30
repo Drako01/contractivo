@@ -3,16 +3,17 @@ import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
 import { matchesNumeric, parseNumericLexeme } from './numeric-schema.ts';
 
-export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length', 'contains'] as const;
+export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length', 'contains', 'uniqueBy'] as const;
 export type PointerOperator = (typeof pointerOperators)[number];
-// Literal operands are canonical JSON text, never parsed floating-point numbers.
+// Literal operands preserve JSON text; uniqueBy uses a relative RFC 6901 pointer.
 export type PointerExpectation = Readonly<{ pointer: string; operator: PointerOperator; operand?: string }>;
 type Operand = Readonly<{ kind: 'literal'; value: JsonShape }> |
-  Readonly<{ kind: 'bounds'; min: number; max: number }>;
-type OperandOperator = 'equals' | 'range' | 'length' | 'contains';
+  Readonly<{ kind: 'bounds'; min: number; max: number }> |
+  Readonly<{ kind: 'key'; tokens: readonly string[] }>;
+type OperandOperator = 'equals' | 'range' | 'length' | 'contains' | 'uniqueBy';
 
 export function needsPointerOperand(operator: PointerOperator): operator is OperandOperator {
-  return operator === 'equals' || operator === 'range' || operator === 'length' || operator === 'contains';
+  return operator === 'equals' || operator === 'range' || operator === 'length' || operator === 'contains' || operator === 'uniqueBy';
 }
 
 function decimalEqual(a: NonNullable<ReturnType<typeof parseNumericLexeme>>, b: NonNullable<ReturnType<typeof parseNumericLexeme>>): boolean {
@@ -22,6 +23,10 @@ function decimalEqual(a: NonNullable<ReturnType<typeof parseNumericLexeme>>, b: 
 
 function parseOperand(operator: OperandOperator, operand: unknown): Operand | undefined {
   if (typeof operand !== 'string' || operand.length > 1024) return undefined;
+  if (operator === 'uniqueBy') {
+    const tokens = pointerTokens(operand);
+    return tokens === undefined ? undefined : { kind: 'key', tokens };
+  }
   if (operator === 'equals' || operator === 'contains') {
     const parsed = parseObservedShape(operand, true, true);
     if (!parsed.ok) return undefined;
@@ -66,7 +71,41 @@ function equalShape(found: JsonShape, expected: JsonShape): boolean {
   }
 }
 
+/** A type-tagged scalar identity. Canonical decimal normalization avoids rounding
+ * and quadratic pairwise comparisons. Objects and arrays are not supported keys.
+ */
+function scalarKey(shape: JsonShape): string | undefined {
+  switch (shape.kind) {
+    case 'null': return 'null';
+    case 'boolean': return shape.value === undefined ? undefined : 'boolean:' + shape.value;
+    case 'string': return shape.value === undefined ? undefined : 'string:' + shape.value;
+    case 'number': {
+      if (!shape.decimal) return undefined;
+      const { coefficient, exponent } = shape.decimal;
+      if (coefficient === 0n) return 'number:0';
+      const digits = coefficient.toString();
+      const normalized = digits.replace(/0+$/u, '');
+      return 'number:' + normalized + 'e' + (exponent + digits.length - normalized.length);
+    }
+    default: return undefined;
+  }
+}
+
+function uniqueBy(found: JsonShape, tokens: readonly string[]): boolean {
+  if (found.kind !== 'array') return false;
+  const seen = new Set<string>();
+  for (const item of found.items) {
+    const value = locate(item, tokens);
+    if (!value) return false;
+    const key = scalarKey(value);
+    if (key === undefined || seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
 function matchesOperand(operator: OperandOperator, operand: Operand, found: JsonShape): boolean {
+  if (operand.kind === 'key') return uniqueBy(found, operand.tokens);
   if (operand.kind === 'literal') {
     return operator === 'contains'
       ? found.kind === 'array' && found.items.some((item) => equalShape(item, operand.value))
@@ -132,7 +171,8 @@ export function assertPointer(expectation: PointerExpectation | undefined, json?
   if (!expectation) return result('SKIP', 'noExpectation');
   if (json === undefined || !json.length) return result('INCONCLUSIVE', 'notObserved');
   const op = expectation.operator;
-  const parsed = parseObservedShape(json, op === 'equals' || op === 'range' || op === 'contains', op === 'equals' || op === 'contains');
+  const literals = op === 'equals' || op === 'contains' || op === 'uniqueBy';
+  const parsed = parseObservedShape(json, literals || op === 'range', literals);
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
   const found = locate(parsed.shape, pointerTokens(expectation.pointer)!);
   if (found === false) return result('UNSUPPORTED', 'unsupported');

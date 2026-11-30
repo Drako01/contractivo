@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #46 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #47 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const escalares acotados y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
-| RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad escalar, rango y longitud, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
+| RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango, longitud y uniqueBy (CI pendiente), configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
 | RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
@@ -295,3 +295,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #46: SHA `faa77e6d62e1a4a2694f21612799f9e0033967e9`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46519979422)); squash merge `17a899b3e173c93a332025c888306b996e21d7ac`.
 - RF-07/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: igualdad JSON estructural y contains de valor completo en arrays, sin coerción; objetos por claves exactas, arrays ordenados, decimales exactos, parser acotado y resultados sin valores observados. Operando explícito en plan y consentimiento; configuración EN/ES/PT-BR. Tests positivos, negativos y HTTP sintético: NOT RUN/PENDING para el nuevo SHA. uniqueBy, múltiples expectativas y gate visual/E2E pendientes.
+
+## M2 — vigésimo quinto incremento
+
+- PR #47: SHA `4715ca261c939226aa0d55129e213adb1fa59ba4`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46520528020)); squash merge `58791af0f82958da248c16e68e5ec092853dd36c`.
+- RF-07/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: uniqueBy de escalares, pointer relativo a cada elemento, claves presentes y tipadas, igualdad decimal exacta normalizada, Set transitorio acotado por parser; array vacío satisface unicidad, claves ausentes o estructurales FAIL, sin retención de claves observadas. Configuración, hash y consentimiento EN/ES/PT-BR. Tests unitarios, HTTP good/regressed, invalidación y render: NOT RUN/PENDING para nuevo SHA. Múltiples expectativas, rangos fraccionarios, gate visual/E2E pendientes.

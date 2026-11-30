@@ -127,3 +127,57 @@ test('real HTTP collection membership and structural equality do not retain obse
     }
   }
 });
+
+test('uniqueBy compares scalar keys without coercion or decimal rounding', () => {
+  for (const [operand, json, verdict] of [
+    ['/id', '[{"id":1},{"id":1.0}]', 'FAIL'],
+    ['/id', '[{"id":1},{"id":"1"}]', 'PASS'],
+    ['/id', '[{"id":9007199254740993},{"id":9007199254740992}]', 'PASS'],
+    ['', '[1e2,100.0]', 'FAIL'],
+    ['', '[-0,0e10]', 'FAIL'],
+    ['', '[-100,-1e2]', 'FAIL'],
+    ['', '[null,false,0,"0","null"]', 'PASS'],
+    ['', '[null,null]', 'FAIL'],
+    ['', '["a","a"]', 'FAIL'],
+    ['/a~1b/0', '[{"a/b":[1]},{"a/b":[2]}]', 'PASS'],
+    ['/id', '[{"id":1},{}]', 'FAIL'],
+    ['/id', '[{"id":{}}]', 'FAIL'],
+    ['', '[[]]', 'FAIL'],
+    ['/id', '[]', 'PASS'],
+    ['/id', '{}', 'FAIL'],
+    ['/01', '[[1]]', 'FAIL'],
+  ]) assert.equal(check('uniqueBy', operand, json).verdict, verdict);
+  for (const operand of ['id', '/a~2', '/constructor', '/__proto__', '/prototype', '/' + 'a'.repeat(512)]) {
+    assert.equal(check('uniqueBy', operand, '[]').verdict, 'UNSUPPORTED');
+  }
+  assert.equal(check('uniqueBy', '', '[1e99999]').verdict, 'INCONCLUSIVE');
+  assert.equal(check('uniqueBy', '/id', '[{"id":1,"id":2}]').reason, 'ambiguousJson');
+  assert.equal(check('uniqueBy', '/id', '{}', '/missing').verdict, 'FAIL');
+});
+
+test('uniqueBy is reviewed and checked against a real good/regressed HTTP collection', async (t) => {
+  for (const mode of ['good', 'regressed']) {
+    const fixture = await startShopFixture(mode);
+    t.after(() => fixture.close());
+    const inventory = manualInventory([{ method: 'GET', path: '/orders/collection' }]);
+    const environment = localEnvironment(fixture.origin);
+    const preview = { ...staticRequestPreview(inventory.operations[0], environment), pointerExpectation: { pointer: '/orders', operator: 'uniqueBy', operand: '/id' } };
+    const sessions = new ProjectSessions();
+    sessions.reconcile(['one'], true); sessions.select('one'); sessions.inventory = inventory; sessions.environment = environment;
+    sessions.preview = preview;
+    const now = Date.now();
+    const plan = sessions.buildPlan(now);
+    assert.ok(sessions.approve(plan, now));
+    sessions.preview = { ...preview, pointerExpectation: { ...preview.pointerExpectation, operand: '/sku' } };
+    assert.equal(sessions.isApproved(now), false);
+    assert.notEqual(sessions.buildPlan(now).sha256, plan.sha256);
+    const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+    assert.equal(result.pointer.verdict, mode === 'good' ? 'PASS' : 'FAIL');
+    assert.ok(!JSON.stringify(result).includes('synthetic-1'));
+    for (const locale of ['en', 'es-AR', 'pt-BR']) {
+      const labels = labelsFor(locale);
+      assert.ok(labels.pointerUniquePrompt);
+      assert.ok(renderPanel('a'.repeat(32), labels, { trusted: true, hasWorkspace: true, project: 'fixture', inventory, environment, preview, plan }).includes(labels.pointer_uniqueBy));
+    }
+  }
+});
