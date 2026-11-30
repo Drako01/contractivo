@@ -1,3 +1,4 @@
+import type { PointerExpectation } from './pointer-assertion.ts';
 import type { OperationRef } from './contracts.ts';
 import { localEnvironment } from './environment.ts';
 import type { LocalEnvironment } from './environment.ts';
@@ -17,6 +18,7 @@ export type RequestPreview = Readonly<{
   requestTimeoutMs: number;
   maxResponseBytes: number;
   bodyExpectation?: BodyExpectation;
+  pointerExpectation?: PointerExpectation;
 }>;
 
 /** A bounded literal request target, not an executable or authorized plan. */

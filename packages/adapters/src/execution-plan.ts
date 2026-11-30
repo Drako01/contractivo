@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { canonicalPlan, PLAN_TTL_MS } from '../../core/src/execution-plan.ts';
 import type { ExecutionPlan, PlanDraft } from '../../core/src/execution-plan.ts';
+import { isPointerExpectation } from '../../core/src/pointer-assertion.ts';
 import { isBodyExpectation } from '../../core/src/request-preview.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
@@ -23,14 +24,15 @@ export function createExecutionPlan(
   }
   const target = localEnvironment(environment.baseUrl);
   const request = availableRequestPreviews(inventory, target).find((item) => item.operationId === preview.operationId);
-  if (!request || !isBodyExpectation(preview.bodyExpectation) || request.contractSha256 !== preview.contractSha256 ||
+  if (!request || !isBodyExpectation(preview.bodyExpectation) || !isPointerExpectation(preview.pointerExpectation) || request.contractSha256 !== preview.contractSha256 ||
       request.method !== preview.method || request.url !== preview.url ||
       request.requestCount !== preview.requestCount || request.requestTimeoutMs !== preview.requestTimeoutMs ||
       request.maxResponseBytes !== preview.maxResponseBytes) throw new Error('STALE_REQUEST_PREVIEW');
   const draft: PlanDraft = Object.freeze({
     schemaVersion: 1, projectId, environmentId: target.id, environmentKind: target.kind,
     baseUrl: target.baseUrl,
-    request: Object.freeze({ ...request, ...(preview.bodyExpectation ? { bodyExpectation: preview.bodyExpectation } : {}) }),
+    request: Object.freeze({ ...request, ...(preview.bodyExpectation ? { bodyExpectation: preview.bodyExpectation } : {}),
+      ...(preview.pointerExpectation ? { pointerExpectation: Object.freeze({ pointer: preview.pointerExpectation.pointer, operator: preview.pointerExpectation.operator }) } : {}) }),
     runTimeoutMs: target.runTimeoutMs,
     createdAt: now, expiresAt: now + PLAN_TTL_MS,
   });

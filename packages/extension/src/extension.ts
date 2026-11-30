@@ -16,7 +16,9 @@ import { availableRequestPreviews } from '../../adapters/src/request-preview.ts'
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
-import { bodyExpectationLabel, labelsFor } from './labels.ts';
+import { pointerTokens, pointerOperators } from '../../core/src/pointer-assertion.ts';
+import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
+import { bodyExpectationLabel, pointerExpectationLabel, labelsFor } from './labels.ts';
 import { classifyImportFailure } from './import-failure.ts';
 import type { ImportFailure } from './import-failure.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
@@ -33,7 +35,7 @@ class ControlCenter implements vscode.Disposable {
   private readonly sessions = new ProjectSessions();
   private busy = false;
   private runAbort?: AbortController;
-  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion; manualBody: ManualBodyAssertion; schema: SchemaAssertion };
+  private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion; manualBody: ManualBodyAssertion; schema: SchemaAssertion; pointer: PointerAssertion };
   private operationPage = 0;
   private diagnosticPage = 0;
   private pageInventory?: Inventory;
@@ -76,6 +78,7 @@ class ControlCenter implements vscode.Disposable {
         }
         else if (action === 'preview-request') await this.previewRequest(panel);
         else if (action === 'configure-body') await this.configureBody(panel);
+        else if (action === 'configure-pointer') await this.configurePointer(panel);
         else if (action === 'configure-environment') await this.configureEnvironment(panel);
         else if (action === 'clear-environment' && this.selected && this.isCurrent(panel, this.selected)) {
           this.sessions.environment = undefined;
@@ -141,7 +144,7 @@ class ControlCenter implements vscode.Disposable {
     const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
       this.sessions.plan(Date.now()) === plan && this.sessions.isApproved(Date.now());
     const choice = await vscode.window.showWarningMessage(labels.runWarning, {
-      modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256 + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation),
+      modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256 + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation) + '\n' + labels.pointerTitle + ': ' + pointerExpectationLabel(labels, plan.request.pointerExpectation),
     }, labels.runStart);
     if (choice !== labels.runStart || !current()) return;
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: labels.runProgress, cancellable: true },
@@ -190,6 +193,7 @@ class ControlCenter implements vscode.Disposable {
         labels.planRunTimeout + ': ' + plan.runTimeoutMs + ' ms',
         labels.previewBytes + ': ' + plan.request.maxResponseBytes + ' B',
         labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation),
+        labels.pointerTitle + ': ' + pointerExpectationLabel(labels, plan.request.pointerExpectation),
       ].join('\n'),
     }, labels.approvalConfirm);
     if (choice !== labels.approvalConfirm || !current()) return;
@@ -240,6 +244,33 @@ class ControlCenter implements vscode.Disposable {
     this.sessions.preview = Object.freeze({
       ...request, ...(picked.expectation ? { bodyExpectation: picked.expectation } : {}),
     });
+  }
+
+  private async configurePointer(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    const preview = this.sessions.preview;
+    if (!root || !preview || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const current = () => this.isCurrent(panel, root) && this.sessions.preview === preview;
+    const picked = await vscode.window.showQuickPick(
+      ([undefined, ...pointerOperators] as const).map((operator) => ({
+        label: operator === undefined ? labels.manualBodyNone : labels['pointer_' + operator as keyof typeof labels],
+        operator,
+      })), { placeHolder: labels.pointerConfigure },
+    );
+    if (!picked || !current()) return;
+    const { pointerExpectation: _old, ...request } = preview;
+    if (picked.operator === undefined) {
+      this.sessions.preview = Object.freeze(request);
+      return;
+    }
+    const pointer = await vscode.window.showInputBox({
+      title: labels.pointerTitle, prompt: labels.pointerPrompt,
+      value: preview.pointerExpectation?.pointer ?? '/id', ignoreFocusOut: true,
+      validateInput: (value) => pointerTokens(value) === undefined ? labels.pointerInvalid : undefined,
+    });
+    if (pointer === undefined || !current() || pointerTokens(pointer) === undefined) return;
+    this.sessions.preview = Object.freeze({ ...request, pointerExpectation: Object.freeze({ pointer, operator: picked.operator }) });
   }
 
   private async configureEnvironment(panel: vscode.WebviewPanel): Promise<void> {

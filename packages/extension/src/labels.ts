@@ -1,3 +1,4 @@
+import type { PointerExpectation } from '../../core/src/pointer-assertion.ts';
 import type { BodyExpectation } from '../../core/src/request-preview.ts';
 
 const catalog = {
@@ -167,6 +168,22 @@ const catalog = {
     "manualBodyNotObserved": "No complete body observation.",
     "manualBodySuppressed": "HTTP parsing may suppress this body; wire absence is not verified.",
     "manualBodyScope": "Manual byte-presence assertion only; no body content retained or validated.",
+    "pointerTitle": "JSON Pointer assertion",
+    "pointerConfigure": "Configure data assertion",
+    "pointerPrompt": "RFC 6901 pointer (empty = root). Use synthetic fields only.",
+    "pointerInvalid": "Invalid or unsupported pointer.",
+    "pointerMatched": "Observed data matches the expectation.",
+    "pointerMismatch": "Observed data contradicts the expectation.",
+    "pointerScope": "Checks presence, absence or type in complete JSON; no observed values retained.",
+    "pointer_exists": "Exists",
+    "pointer_absent": "Absent",
+    "pointer_null": "Null",
+    "pointer_string": "String",
+    "pointer_number": "Number",
+    "pointer_integer": "Integer",
+    "pointer_boolean": "Boolean",
+    "pointer_object": "Object",
+    "pointer_array": "Array",
     "schemaTitle": "Response JSON schema",
     "schemaMatched": "Observed structure matches the supported schema.",
     "schemaMismatch": "Observed structure contradicts the schema.",
@@ -344,6 +361,22 @@ const catalog = {
     "manualBodyNotObserved": "No hay observación completa del cuerpo.",
     "manualBodySuppressed": "El parser HTTP puede omitir este cuerpo; no se verifica la ausencia en la red.",
     "manualBodyScope": "Aserción manual de presencia de bytes; no se conserva ni valida el contenido del cuerpo.",
+    "pointerTitle": "Aserción JSON Pointer",
+    "pointerConfigure": "Configurar aserción de datos",
+    "pointerPrompt": "Pointer RFC 6901 (vacío = raíz). Usar solo campos sintéticos.",
+    "pointerInvalid": "Pointer inválido o no soportado.",
+    "pointerMatched": "Los datos observados coinciden con la expectativa.",
+    "pointerMismatch": "Los datos observados contradicen la expectativa.",
+    "pointerScope": "Verifica presencia, ausencia o tipo en JSON completo; no conserva valores observados.",
+    "pointer_exists": "Existe",
+    "pointer_absent": "Ausente",
+    "pointer_null": "Nulo",
+    "pointer_string": "Cadena",
+    "pointer_number": "Número",
+    "pointer_integer": "Entero",
+    "pointer_boolean": "Booleano",
+    "pointer_object": "Objeto",
+    "pointer_array": "Array",
     "schemaTitle": "Esquema JSON de respuesta",
     "schemaMatched": "La estructura observada coincide con el esquema soportado.",
     "schemaMismatch": "La estructura observada contradice el esquema.",
@@ -521,6 +554,22 @@ const catalog = {
     "manualBodyNotObserved": "Não há observação completa do corpo.",
     "manualBodySuppressed": "O parser HTTP pode suprimir este corpo; a ausência na rede não é verificada.",
     "manualBodyScope": "Asserção manual de presença de bytes; o conteúdo do corpo não é mantido nem validado.",
+    "pointerTitle": "Asserção JSON Pointer",
+    "pointerConfigure": "Configurar asserção de dados",
+    "pointerPrompt": "Pointer RFC 6901 (vazio = raiz). Use apenas campos sintéticos.",
+    "pointerInvalid": "Pointer inválido ou não suportado.",
+    "pointerMatched": "Os dados observados correspondem à expectativa.",
+    "pointerMismatch": "Os dados observados contradizem a expectativa.",
+    "pointerScope": "Verifica presença, ausência ou tipo em JSON completo; não mantém valores observados.",
+    "pointer_exists": "Existe",
+    "pointer_absent": "Ausente",
+    "pointer_null": "Nulo",
+    "pointer_string": "Texto",
+    "pointer_number": "Número",
+    "pointer_integer": "Inteiro",
+    "pointer_boolean": "Booleano",
+    "pointer_object": "Objeto",
+    "pointer_array": "Array",
     "schemaTitle": "Esquema JSON da resposta",
     "schemaMatched": "A estrutura observada corresponde ao esquema suportado.",
     "schemaMismatch": "A estrutura observada contradiz o esquema.",
@@ -545,4 +594,8 @@ export function labelsFor(language: string): Labels {
 
 export function bodyExpectationLabel(labels: Labels, expectation?: BodyExpectation): string {
   return expectation === 'present' ? labels.manualBodyPresent : expectation === 'absent' ? labels.manualBodyAbsent : labels.manualBodyNone;
+}
+
+export function pointerExpectationLabel(labels: Labels, expectation?: PointerExpectation): string {
+  return expectation ? labels['pointer_' + expectation.operator as keyof Labels] + ' · ' + JSON.stringify(expectation.pointer) : labels.manualBodyNone;
 }
