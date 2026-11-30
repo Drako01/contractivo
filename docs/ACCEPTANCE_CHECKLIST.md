@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento funcional integrado: PR #15 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #16 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-23 Compare | Pendiente | Comparables y cambios de expectativa | M5 |
 | RF-24 History | Pendiente | Retención, corrupción y proyecto aislado | M5 |
 | RF-25 Reports | Pendiente | Golden JSON, MD, JUnit sin secretos | M5 |
-| RF-26 Control Center | Parcial: panel central y launcher | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
+| RF-26 Control Center | Parcial: panel central, launcher y smoke real de comandos/lifecycle | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
 | RF-27 CLI | Pendiente | Paridad, validación y exit codes | M6 |
 | RF-28 CI gates | Pendiente | Strict y regression-only con unknown bloqueante | M6 |
 | RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
@@ -138,3 +138,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #15: SHA `01ca49f99013e281f880d9b3c4657c1e40c7743c`, Ubuntu / Node 22.16.0, frozen install, typecheck, 42 PASS / 0 FAIL / 0 SKIP y build PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46492970469)); squash merge `0f8c87d1f6a21b2b387a831d7a78d0bfb10c6ff1`.
 - RF-26/RNF-04/RNF-10: harness Extension Host real con VS Code 1.99.0 y `@vscode/test-electron` 2.5.2 (dev-only, lockfile con cierre transitivo e integridades de la misma versión utilizada por Vivativo). `pnpm test:extension` o CI `xvfb-run -a node tests/extension-host/run.mjs` tras build. Dos perfiles aislados: trust deshabilitado para smoke confiable y Restricted Mode real; comandos, tab central, instancia única, cierre/reapertura y ausencia de escrituras en fixture. CI PENDING para SHA nuevo; no se afirma click físico Activity Bar, importación interactiva, gate visual o matriz cross-platform. CI conserva todos los checks y agrega host smoke en PRs, no en push redundante a main.
+
+## M1 — décimo tercer incremento
+
+- PR #16: SHA `46ad3c3c187cd3c7421b3fa62387bce906610eb4`, Ubuntu / Node 22.16.0 / VS Code 1.99.0, frozen install, typecheck, 42 PASS / 0 FAIL / 0 SKIP, build y `xvfb-run -a node tests/extension-host/run.mjs` PASS en ambos perfiles ([Quality](https://github.com/Drako01/contractivo/actions/runs/46493668836)); squash merge `1e7d87c1b855e74842c0e3aec0aa2a26eda04234`.
+- RF-26/RNF-10: smoke del comando generado del contenedor de Activity Bar, apertura central desde Explorer y retorno al launcher sin duplicados. CI PENDING para SHA nuevo. El comando ejercita la visibilidad real del contenedor, no un clic físico ni aceptación visual/manual; gates siguen abiertos.
