@@ -196,3 +196,44 @@ test('real body coverage reports undeclared bytes without retaining payload and 
     assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.bodyTitle));
   }
 });
+
+import { assertRootSchema, compileRootSchema } from '../packages/core/src/schema-assertion.ts';
+
+test('root schemas respect dialects, nullability and exact decimal integer membership', () => {
+  const check = (raw, dialect, json) => assertRootSchema(compileRootSchema(raw, dialect), json).verdict;
+  assert.equal(check({ type: 'object' }, '3.0', '{}'), 'PASS');
+  assert.equal(check({ type: 'object' }, '3.1', '[]'), 'FAIL');
+  assert.equal(check({ type: 'string', nullable: true }, '3.0', 'null'), 'PASS');
+  assert.equal(check({ type: ['string', 'null'] }, '3.1', 'null'), 'PASS');
+  assert.equal(check({ type: 'string', nullable: true }, '3.1', 'null'), 'UNSUPPORTED');
+  assert.equal(check({ type: 'object', required: ['id'] }, '3.1', '{}'), 'UNSUPPORTED');
+  assert.equal(check({ type: 'integer' }, '3.1', '1.000000000000000000001'), 'FAIL');
+  assert.equal(check({ type: 'integer' }, '3.1', '1.20e1'), 'PASS');
+  assert.equal(check({ type: 'integer' }, '3.1', '1e-1000'), 'FAIL');
+  assert.equal(check({ type: 'number' }, '3.1', '1.2'), 'PASS');
+  assert.equal(check({ type: 'boolean' }, '3.1', 'not-json'), 'FAIL');
+  assert.equal(check({ type: 'boolean' }, '3.1', undefined), 'INCONCLUSIVE');
+  assert.equal(check({ type: 'object' }, 'unsupported', '{}'), 'UNSUPPORTED');
+});
+
+test('real JSON fixture evaluates selected schema and never retains payload or schema examples', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  for (const [schema, verdict] of [[{ type: 'object', examples: ['schema-private-canary'] }, 'PASS'],
+    [{ type: 'array' }, 'FAIL'], [{ type: 'object', properties: { orders: { type: 'array' } } }, 'UNSUPPORTED']]) {
+    const context = setup(fixture.origin, { 200: { description: 'ok', content: {
+      'application/json': { schema }, '*/*': { schema: { type: 'array' } },
+    } } });
+    const result = await executeDeclaredAssertions(context.inventory, context.plan, new AbortController().signal);
+    assert.equal(result.schema.verdict, verdict);
+    assert.ok(!JSON.stringify(result).includes('fixture-only'));
+    assert.ok(!JSON.stringify(context.inventory).includes('schema-private-canary'));
+    for (const locale of ['en', 'es-AR', 'pt-BR']) {
+      const labels = labelsFor(locale);
+      const state = { trusted: true, hasWorkspace: true, project: 'fixture', ...context,
+        observation: { hash: context.plan.sha256, ...result } };
+      assert.ok(renderPanel('a'.repeat(32), labels, state).includes(labels.schemaTitle));
+      assert.ok(!renderPanel('a'.repeat(32), labels, { ...state, trusted: false }).includes(labels.schemaTitle));
+    }
+  }
+});
