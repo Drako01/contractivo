@@ -1,5 +1,5 @@
 import { isAlias, isMap, isScalar, parseDocument, visit } from 'yaml';
-import { inventoryOpenApi, MAX_BYTES } from './openapi-json.ts';
+import { canonicalIntegerSource, inventoryOpenApi, MAX_BYTES } from './openapi-json.ts';
 import type { Inventory } from './openapi-json.ts';
 
 /** Parse a single local YAML document without alias expansion or custom tags. */
@@ -9,9 +9,13 @@ export function importOpenApiYaml(input: string, sourcePath: string): Inventory 
   if (document.errors.length || document.warnings.length) throw new Error('INVALID_YAML');
 
   let nodes = 0;
+  let exactIntegerSource = true;
   visit(document, {
     Node(_key, node, path) {
       if (++nodes > 100_000 || path.length > 64) throw new Error('DOCUMENT_LIMIT');
+      if (isScalar(node) && typeof node.value === 'number' && !canonicalIntegerSource(node.value, node.source)) {
+        exactIntegerSource = false;
+      }
       if (isAlias(node)) throw new Error('YAML_ALIAS_UNSUPPORTED');
       if (isMap(node)) {
         for (const pair of node.items) {
@@ -25,5 +29,5 @@ export function importOpenApiYaml(input: string, sourcePath: string): Inventory 
       }
     },
   });
-  return inventoryOpenApi(document.toJS({ maxAliasCount: 0 }), input, sourcePath);
+  return inventoryOpenApi(document.toJS({ maxAliasCount: 0 }), input, sourcePath, exactIntegerSource);
 }

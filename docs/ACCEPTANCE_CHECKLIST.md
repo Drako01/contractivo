@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #35 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #36 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -240,3 +240,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #35: SHA `1752cfcffd9533250329388fd067aaa1303238d0`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46509739196)); squash merge `80fc714f6801d5f14de78743131d970173ee1b7b`.
 - RF-10/RF-26/RF-33/RF-39/RNF-02: min/maxLength por puntos de código Unicode, min/maxItems y min/maxProperties; validación de límites enteros no negativos, aplicación por tipo y estructura anidada, solo métricas transitorias. Pruebas core y fixture HTTP real NOT RUN/PENDING en nuevo SHA. Composición, referencias, restricciones numéricas, formatos y aceptación E2E pendientes.
+
+## M2 — decimocuarto incremento
+
+- PR #36: SHA `f602f15f4a617da9b2f10856a92970a8a1b4816d`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46512890792)); squash merge `a05a89fc14f938b81ccd2cab5c37e4c6ae4c8a5a`.
+- RF-10/RF-26/RF-33/RF-39/RNF-02: límites numéricos enteros seguros del esquema, exclusividad según dialecto y múltiplos enteros; comparación decimal exacta de observaciones acotadas, sin coerción ni persistencia. Límites fraccionarios de esquema no soportados; importación JSON/YAML comprueba literales enteros canónicos y deshabilita conservadoramente restricciones numéricas/cardinalidad si encuentra enteros no canónicos, para evitar PASS por redondeo. Tests core y fixture HTTP NOT RUN/PENDING para nuevo SHA. Composición, referencias, límites decimales de esquema, formatos y E2E pendientes.

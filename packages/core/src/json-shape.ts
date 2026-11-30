@@ -1,8 +1,10 @@
-/** Transient structure only: no string values or numeric values are retained. */
+import { parseNumericLexeme } from './numeric-schema.ts';
+
+/** Transient structure; optional exact decimals exist only during schema evaluation. */
 export type JsonShape =
   | { kind: 'object'; properties: Map<string, JsonShape> }
   | { kind: 'array'; items: JsonShape[] }
-  | { kind: 'number'; integer: boolean }
+  | { kind: 'number'; integer: boolean; decimal?: ReturnType<typeof parseNumericLexeme> }
   | { kind: 'string'; length: number }
   | { kind: 'boolean' | 'null' };
 
@@ -22,7 +24,7 @@ function isIntegerLexeme(input: string): boolean {
 }
 
 /** Syntax validation followed by a bounded token walk preserving exact number lexemes and detecting duplicate keys. */
-export function parseObservedShape(json: string): ShapeResult {
+export function parseObservedShape(json: string, numeric = false): ShapeResult {
   if (json.length > 1024 * 1024) return { ok: false, reason: 'observationLimit' };
   try { JSON.parse(json); } catch { return { ok: false, reason: 'invalidJson' }; }
   const tokens = json.matchAll(/"(?:[^"\\]|\\[\s\S])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\],:]/gu);
@@ -72,7 +74,9 @@ export function parseObservedShape(json: string): ShapeResult {
     }
     if (current === 'null') return { kind: 'null' };
     if (current === 'true' || current === 'false') return { kind: 'boolean' };
-    return { kind: 'number', integer: isIntegerLexeme(current) };
+    const decimal = numeric ? parseNumericLexeme(current) : undefined;
+    if (numeric && !decimal) throw new Error('observationLimit');
+    return { kind: 'number', integer: isIntegerLexeme(current), ...(decimal ? { decimal } : {}) };
   };
   try {
     const shape = walk(0);

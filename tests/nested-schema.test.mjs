@@ -98,3 +98,52 @@ test('real loopback fixture validates cardinality and nested string lengths with
     assert.ok(!JSON.stringify(result.schema).includes('synthetic-1'));
   }
 });
+
+test('numeric constraints distinguish dialects, exact observations and unsupported limits', () => {
+  assert.equal(check({ type: 'number', minimum: 1, maximum: 2 }, '1.0000000000000000001').verdict, 'PASS');
+  assert.equal(check({ type: 'number', minimum: 1 }, '0.9999999999999999999').verdict, 'FAIL');
+  assert.equal(check({ type: 'number', maximum: 1 }, '1.0000000000000000001').verdict, 'FAIL');
+  assert.equal(check({ type: 'number', minimum: -2, exclusiveMinimum: true }, '-2', '3.0').verdict, 'FAIL');
+  assert.equal(check({ type: 'number', maximum: 2, exclusiveMaximum: true }, '2', '3.0').verdict, 'FAIL');
+  assert.equal(check({ type: 'number', minimum: 1, exclusiveMinimum: 2 }, '2', '3.1').verdict, 'FAIL');
+  assert.equal(check({ type: 'number', exclusiveMaximum: 2 }, '1.9999999999999999999').verdict, 'PASS');
+  assert.equal(check({ type: 'number', multipleOf: 3 }, '-1.2e1').verdict, 'PASS');
+  assert.equal(check({ type: 'number', multipleOf: 3 }, '3.0000000000000000001').verdict, 'FAIL');
+  assert.equal(check({ type: 'number', multipleOf: 3 }, '0').verdict, 'PASS');
+  assert.equal(check({ type: 'number', multipleOf: 0.1 }, '0.3').verdict, 'UNSUPPORTED');
+  assert.equal(check({ type: 'number', multipleOf: 0 }, '0').verdict, 'UNSUPPORTED');
+  assert.equal(check({ type: 'number', exclusiveMinimum: true }, '2', '3.1').verdict, 'UNSUPPORTED');
+  assert.equal(check({ type: 'number', exclusiveMinimum: 2 }, '3', '3.0').verdict, 'UNSUPPORTED');
+  assert.equal(check({ type: ['number', 'null'], minimum: 1 }, 'null').verdict, 'PASS');
+  assert.equal(check({ type: 'number', minimum: 1 }, '1e10000').reason, 'observationLimit');
+});
+
+test('real fixture checks nested numeric constraints without retaining observations', async (t) => {
+  const fixture = await startShopFixture();
+  t.after(() => fixture.close());
+  for (const [minimum, verdict] of [[1, 'PASS'], [2, 'FAIL']]) {
+    const quantity = { type: 'integer', minimum, multipleOf: 1 };
+    const schema = { type: 'object', properties: { quantity } };
+    const inventory = importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: {
+      '/orders/synthetic-1': { get: { responses: { 200: { content: { 'application/json': { schema } } } } } },
+    } }), 'fixture.json');
+    const environment = localEnvironment(fixture.origin);
+    const preview = staticRequestPreview(inventory.operations[0], environment);
+    const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+    const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+    assert.equal(result.schema.verdict, verdict);
+    assert.ok(!JSON.stringify(result.schema).includes('quantity'));
+  }
+});
+
+test('source rounding cannot create a false PASS for numeric or cardinality schema limits', () => {
+  const source = (schema) => '{"openapi":"3.1.0","paths":{"/orders":{"get":{"responses":{"200":{"content":{"application/json":{"schema":' + schema + '}}}}}}}}';
+  for (const declaration of ['{"type":"number","minimum":1.000000000000000001}',
+    '{"type":"string","minLength":1.000000000000000001}']) {
+    const inventory = importOpenApiJson(source(declaration), 'fixture.json');
+    const rule = inventory.content[inventory.operations[0].id].responses[0].schemaRules[0].rule;
+    assert.equal(rule.kind, 'unsupported');
+  }
+  const canonical = importOpenApiJson(source('{"type":"number","minimum":1}'), 'fixture.json');
+  assert.equal(canonical.content[canonical.operations[0].id].responses[0].schemaRules[0].rule.kind, 'type');
+});
