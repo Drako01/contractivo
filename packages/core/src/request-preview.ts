@@ -2,6 +2,9 @@ import { isPointerExpectation } from './pointer-assertion.ts';
 import type { HeaderExpectation } from './manual-header-assertion.ts';
 import type { PointerExpectation } from './pointer-assertion.ts';
 import type { OperationRef } from './contracts.ts';
+import { isLiteralRequestPath } from './request-bindings.ts';
+import type { RequestBinding } from './request-bindings.ts';
+export { isLiteralRequestPath } from './request-bindings.ts';
 import { localEnvironment } from './environment.ts';
 import type { LocalEnvironment } from './environment.ts';
 
@@ -24,6 +27,7 @@ export type RequestPreview = Readonly<{
   headerExpectations?: readonly HeaderExpectation[];
   pointerExpectation?: PointerExpectation;
   pointerExpectations?: readonly PointerExpectation[];
+  bindings?: readonly RequestBinding[];
 }>;
 
 export const MAX_POINTER_EXPECTATIONS = 4;
@@ -66,8 +70,3 @@ export function staticRequestPreview(operation: OperationRef, environment: Local
   });
 }
 
-export function isLiteralRequestPath(path: string): boolean {
-  return path.length <= 2048 && /^\/[A-Za-z0-9._~\/-]*$/u.test(path) &&
-    !path.includes('//') && !path.split('/').some((part) => part === '.' || part === '..') &&
-    !/[\r\n]/u.test(path);
-}

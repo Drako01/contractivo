@@ -1,11 +1,14 @@
 import type { Diagnostic } from './openapi-json.ts';
 import type { MetadataResolver } from './local-reference.ts';
+import { safeBindingName } from '../../core/src/request-bindings.ts';
+import type { ScalarType } from '../../core/src/request-bindings.ts';
 
 export type ParameterLocation = 'path' | 'query' | 'header' | 'cookie';
 export type DeclaredParameter = Readonly<{
   name: string;
   in: ParameterLocation;
   required: boolean;
+  scalarType?: ScalarType;
 }>;
 
 const locations = new Set<string>(['path', 'query', 'header', 'cookie']);
@@ -13,6 +16,20 @@ const MAX_PARAMETERS = 100;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Only explicitly typed, unconstrained primitive schemas are executable in this subset. */
+function scalarType(raw: Record<string, unknown>): ScalarType | undefined {
+  if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query') ||
+      !isRecord(raw.schema) || Object.keys(raw.schema).length !== 1 ||
+      (raw.schema.type !== 'string' && raw.schema.type !== 'integer' && raw.schema.type !== 'boolean') ||
+      Object.hasOwn(raw, 'content') || (raw.allowReserved !== undefined && raw.allowReserved !== false) ||
+      (raw.allowEmptyValue !== undefined && raw.allowEmptyValue !== false) ||
+      (raw.explode !== undefined && typeof raw.explode !== 'boolean') ||
+      (raw.style !== undefined && raw.style !== (raw.in === 'path' ? 'simple' : 'form'))) return undefined;
+  // Never infer semantics from vendor extensions or unknown parameter keywords.
+  if (Object.keys(raw).some((key) => !['name','in','required','schema','description','deprecated','style','explode','allowReserved','allowEmptyValue','example','examples'].includes(key))) return undefined;
+  return raw.schema.type;
 }
 
 function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic[], resolve: MetadataResolver) {
@@ -50,16 +67,18 @@ function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic
       duplicates.add(key);
       continue;
     }
+    const scalar = scalarType(raw);
     result.set(key, Object.freeze({
       name: raw.name,
       in: raw.in as ParameterLocation,
       required: raw.required === true,
+      ...(scalar ? { scalarType: scalar } : {}),
     }));
   }
   return result;
 }
 
-/** Inventory only: no schemas, example values, credentials or serialization. */
+/** Inventory metadata; only explicitly supported scalar serialization is retained. No examples or credentials. */
 export function declaredParameters(
   pathParameters: unknown,
   operationParameters: unknown,

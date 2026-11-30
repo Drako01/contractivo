@@ -16,7 +16,9 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
-import { availableRequestPreviews } from '../../adapters/src/request-preview.ts';
+import { availableRequestPreviews, boundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
+import { validBindingValue } from '../../core/src/request-bindings.ts';
+import type { RequestBinding } from '../../core/src/request-bindings.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
@@ -223,17 +225,39 @@ class ControlCenter implements vscode.Disposable {
     if (!root || !snapshot || !environment || !this.isCurrent(panel, root)) return;
     const labels = labelsFor(vscode.env.language);
     const previews = availableRequestPreviews(snapshot, environment);
-    if (!previews.length) {
+    const choices = parameterizedChoices(snapshot);
+    if (!previews.length && !choices.length) {
       this.sessions.preview = undefined;
       await vscode.window.showInformationMessage(labels.previewUnavailable);
       return;
     }
-    const picked = await vscode.window.showQuickPick(
-      previews.map((preview) => ({ label: preview.method + ' ' + preview.url, preview })),
-      { placeHolder: labels.previewChoose },
-    );
-    if (picked && this.isCurrent(panel, root) && this.inventory === snapshot && this.sessions.environment === environment) {
-      this.sessions.preview = picked.preview;
+    const current = () => this.isCurrent(panel, root) && this.inventory === snapshot && this.sessions.environment === environment;
+    const items = [
+      ...previews.map((preview) => ({ label: preview.method + ' ' + preview.url, preview, choice: undefined })),
+      ...choices.map((choice) => ({ label: choice.operation.method + ' ' + choice.operation.path, preview: undefined, choice })),
+    ];
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: labels.previewChoose });
+    if (!picked || !current()) return;
+    if (picked.preview) { this.sessions.preview = picked.preview; return; }
+    if (!picked.choice) return;
+    const bindings: RequestBinding[] = [];
+    for (const parameter of picked.choice.parameters) {
+      const type = parameter.scalarType;
+      if (!type || (parameter.in !== 'path' && parameter.in !== 'query')) return;
+      const value = await vscode.window.showInputBox({
+        title: parameter.in + ' · ' + parameter.name + ' (' + type + ')',
+        prompt: labels.bindingPrompt + (parameter.required ? '' : ' ' + labels.bindingOptional),
+        ignoreFocusOut: true,
+        validateInput: (input) => (!parameter.required && input === '') || validBindingValue(type, input) ? undefined : labels.bindingInvalid,
+      });
+      if (value === undefined || !current()) return;
+      if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value });
+    }
+    try {
+      const preview = boundRequestPreview(snapshot, environment, picked.choice.operation.id, bindings);
+      if (current()) this.sessions.preview = preview;
+    } catch {
+      if (current()) await vscode.window.showInformationMessage(labels.previewUnavailable);
     }
   }
 

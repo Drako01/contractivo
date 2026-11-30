@@ -100,3 +100,8 @@ Schema estricto con campos desconocidos rechazados cuando impliquen conducta; ID
 - Presupuesto de evaluación compartido con composición; no retener identidades observadas, valores ni claves en resultados. Sin redes ni regex de usuario. La compilación de una regla no implica aceptación productiva; consultar checklist y CI.
 
 - dependentSchemas (3.1): cada clave presente activa un schema sobre el objeto completo; ramas inactivas también se compilan y las no soportadas invalidan la regla. Formatos json-pointer y relative-json-pointer verifican únicamente sintaxis, no resolución; manipulación de índices de drafts posteriores queda inconclusa. byte verifica base64 estándar sin decodificar, con bits de padding no canónicos inconclusos. Todos conservan los límites de observación y no realizan IO.
+
+### Subconjunto de request builder M2
+
+- GET/HEAD en loopback descartable con hasta 12 parámetros declarados, schema primitivo explícito sin restricciones adicionales: string, integer seguro o boolean. Path simple de segmento completo, query form escalar con orden canónico. Sin encoding general, cuerpos, headers, cookies, arrays, objetos ni secretos. Valores sintéticos ASCII acotados y opcionales omitibles; nombres potencialmente sensibles rechazados. Nunca se toman defaults ni examples de la fuente.
+- Selección y captura nativas, vista webview redactada, revisión exacta de URL y hash en modal de aprobación. Reconstruir desde inventario y bindings al crear/revalidar el plan y reconstruir el target en transporte. Cualquier cambio requiere nuevo consentimiento.

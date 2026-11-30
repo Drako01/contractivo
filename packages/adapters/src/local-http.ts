@@ -8,6 +8,7 @@ import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { isBodyExpectation, isLiteralRequestPath, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
+import { matchesBoundTarget } from '../../core/src/request-bindings.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
 export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[], selected: ReadonlyMap<string, readonly string[]>) => void,
@@ -22,7 +23,8 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     const r = plan.request;
     path = r.url.slice(env.baseUrl.length);
     if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
-        plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') || !isLiteralRequestPath(path) ||
+        plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') ||
+        !(r.bindings === undefined ? isLiteralRequestPath(path) : matchesBoundTarget(r.operationId, r.method, r.bindings, path)) ||
         (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !isHeaderExpectations(r.headerExpectations) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
