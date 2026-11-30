@@ -95,7 +95,7 @@ test('unsupported array metadata never silently drops constraints or permits sen
   for (const parameter of [
     arr('q','query','string',{style:'deepObject'}),arr('q','query','string',{style:'pipeDelimited',explode:true}),
     arr('q','query','string',{style:'spaceDelimited',explode:true}),arr('q','query','object'),
-    arr('q','query','string',{schema:{type:'array',items:{type:'string'},minItems:1}}),
+    arr('q','query','string',{schema:{type:'array',items:{type:'string'},minItems:-1}}),
     arr('q','query','string',{schema:{type:'array',items:{type:'string',pattern:'x'}}}),
     arr('q','query','string',{allowReserved:true}),arr('token','query','string'),arr('q','header','string'),
     arr('q','cookie','string'),arr('q','query','string',{'x-sensitive':true}),

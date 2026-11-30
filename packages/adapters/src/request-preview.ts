@@ -4,7 +4,8 @@ import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import type { OperationRef } from '../../core/src/contracts.ts';
-import { MAX_BINDINGS, arrayBindingValues, normalizeBindings, serializeBoundTarget, validBindingValue, validObjectBinding } from '../../core/src/request-bindings.ts';
+import { MAX_BINDINGS, normalizeBindings, serializeBoundTarget } from '../../core/src/request-bindings.ts';
+import { validDeclaredParameterValue } from './parameter-validation.ts';
 
 /** Only review the initial credential-free, parameter-free subset. No IO. */
 export function availableRequestPreviews(inventory: Inventory, environment: LocalEnvironment): readonly RequestPreview[] {
@@ -69,13 +70,8 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   if (!choice || !bindings) throw new Error('INVALID_REQUEST_BINDINGS');
   for (const binding of bindings) {
     const declared = choice.parameters.find((parameter) => parameter.in === binding.in && parameter.name === binding.name);
-    const valid = declared?.scalarType
-      ? binding.serialization === undefined && validBindingValue(declared.scalarType, binding.value)
-      : declared?.objectFields && declared.objectSerialization
-        ? binding.serialization === declared.objectSerialization && validObjectBinding(declared.objectFields, binding.value)
-        : declared?.arrayItemType && declared.arraySerialization !== undefined &&
-        binding.serialization === declared.arraySerialization && arrayBindingValues(declared.arrayItemType, binding.value) !== undefined;
-    if (!valid) throw new Error('INVALID_REQUEST_BINDINGS');
+    if (!declared || binding.serialization !== (declared.objectSerialization ?? declared.arraySerialization) ||
+        !validDeclaredParameterValue(declared, binding.value)) throw new Error('INVALID_REQUEST_BINDINGS');
   }
   if (choice.parameters.some((parameter) => parameter.required &&
       !bindings.some((binding) => binding.in === parameter.in && binding.name === parameter.name))) throw new Error('INVALID_REQUEST_BINDINGS');
