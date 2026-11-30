@@ -107,7 +107,8 @@ class ControlCenter implements vscode.Disposable {
     const root = this.selected;
     if (!root || !this.isCurrent(panel, root)) return;
     const labels = labelsFor(vscode.env.language);
-    const method = await vscode.window.showQuickPick([...HTTP_METHODS], { placeHolder: labels.manualMethod });
+    const pickedMethod = await vscode.window.showQuickPick([...HTTP_METHODS], { placeHolder: labels.manualMethod });
+    const method = HTTP_METHODS.find((candidate) => candidate === pickedMethod);
     if (!method || !this.isCurrent(panel, root)) return;
     const path = await vscode.window.showInputBox({
       title: labels.manualPath,
