@@ -6,7 +6,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Pendiente | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML | Importar 3.0/3.1 con dialecto y procedencia | M1 |
-| RF-03 Referencias | Parcial: diagnóstico sin resolución | Ciclo/ref externa/traversal excluidos sin red | M1 |
+| RF-03 Referencias | Parcial: fragmentos internos y Path Items | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Pendiente | Serialización style/explode y preview redacted | M2 |
@@ -81,3 +81,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - Evidencia del primer incremento: 2026-11-30 UTC, SHA `59a11a827f45694a4182e8218b46ad39c27c65f7`, Ubuntu / Node 22.16.0, frozen install y `pnpm test`: 5 PASS, 0 FAIL ([Quality](https://github.com/Drako01/contractivo/actions/runs/46488120067)). Inventario solamente.
 - Segundo incremento: YAML local y `pnpm typecheck`; NOT RUN al preparar el commit. Alias, tags y claves no string rechazados. No se afirma validación completa del esquema ni resolución de referencias.
+
+## M1 — tercer incremento
+
+- Segundo incremento: 2026-11-30 UTC, SHA `51e39c7573f3ea938286f78886a03fb7ef8b6f10`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS, `pnpm test` 8 PASS, 0 FAIL ([Quality](https://github.com/Drako01/contractivo/actions/runs/46488538130)).
+- Tercer incremento: JSON Pointer interno y resolución de cadenas puras de Path Items. NOT RUN al preparar el commit. No se expanden grafos de schemas ni se abren archivos referenciados; ciclos directos se diagnostican, ciclos recursivos de schemas quedan pendientes.

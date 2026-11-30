@@ -45,7 +45,9 @@ test('unresolved references are explicit and referenced path items are excluded'
     '/bad': { get: null },
   });
   assert.equal(report.operations.length, 1);
-  assert.equal(report.diagnostics.filter((d) => d.code === 'REFERENCE_NOT_RESOLVED').length, 3);
+  assert.ok(report.diagnostics.some((d) => d.code === 'REFERENCE_EXTERNAL_UNSUPPORTED'));
+  assert.ok(report.diagnostics.some((d) => d.code === 'REFERENCE_CYCLE'));
+  assert.ok(report.diagnostics.some((d) => d.code === 'REFERENCE_NOT_FOUND'));
   assert.ok(report.diagnostics.some((d) => d.pointer === '/paths/~1bad/get'));
 });
 
