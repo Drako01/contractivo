@@ -4,7 +4,7 @@ import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import type { OperationRef } from '../../core/src/contracts.ts';
-import { MAX_BINDINGS, arrayBindingValues, normalizeBindings, serializeBoundTarget, validBindingValue } from '../../core/src/request-bindings.ts';
+import { MAX_BINDINGS, arrayBindingValues, normalizeBindings, serializeBoundTarget, validBindingValue, validObjectBinding } from '../../core/src/request-bindings.ts';
 
 /** Only review the initial credential-free, parameter-free subset. No IO. */
 export function availableRequestPreviews(inventory: Inventory, environment: LocalEnvironment): readonly RequestPreview[] {
@@ -24,19 +24,38 @@ export function availableRequestPreviews(inventory: Inventory, environment: Loca
 
 export type ParameterizedChoice = Readonly<{ operation: OperationRef; parameters: readonly DeclaredParameter[] }>;
 
+/** Reject possible collisions even when an optional field is not currently supplied. */
+function uniqueQueryNamespaces(parameters: readonly DeclaredParameter[]): boolean {
+  const seen = new Set<string>();
+  for (const parameter of parameters) {
+    if (parameter.in !== 'query') continue;
+    const names = parameter.objectSerialization === 'object-form'
+      ? parameter.objectFields?.map((field) => field.name) ?? []
+      : parameter.objectSerialization === 'object-deep'
+        ? parameter.objectFields?.map((field) => parameter.name + '%5B' + field.name + '%5D') ?? []
+        : [parameter.name];
+    for (const name of names) {
+      if (seen.has(name)) return false;
+      seen.add(name);
+    }
+  }
+  return true;
+}
+
 export function parameterizedChoices(inventory: Inventory): readonly ParameterizedChoice[] {
   if (inventory.diagnostics.length || inventory.source.kind !== 'openapi') return Object.freeze([]);
   const choices: ParameterizedChoice[] = [];
   for (const operation of inventory.operations) {
     const parameters = inventory.parameters[operation.id] ?? [];
     if ((operation.method !== 'GET' && operation.method !== 'HEAD') || !parameters.length ||
-        parameters.length > MAX_BINDINGS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization)) ||
+        parameters.length > MAX_BINDINGS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization) &&
+          !(parameter.objectFields && parameter.objectSerialization)) || !uniqueQueryNamespaces(parameters) ||
         (inventory.content[operation.id]?.request.length ?? 0) > 0) continue;
     const security = inventory.security[operation.id];
     if (security && (!security.complete || security.alternatives.some((alternative) => alternative.length > 0))) continue;
     const dummy = parameters.filter((parameter) => parameter.in === 'path').map((parameter) =>
-      ({ in: parameter.in, name: parameter.name, value: 'synthetic',
-        ...(parameter.arraySerialization ? { serialization: parameter.arraySerialization } : {}) }));
+      ({ in: parameter.in, name: parameter.name, value: parameter.objectFields ? parameter.objectFields[0].name + ':synthetic' : 'synthetic',
+        ...(parameter.objectSerialization || parameter.arraySerialization ? { serialization: parameter.objectSerialization ?? parameter.arraySerialization } : {}) }));
     if (serializeBoundTarget(operation.path, dummy) === undefined) continue;
     choices.push(Object.freeze({ operation, parameters }));
   }
@@ -52,7 +71,9 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
     const declared = choice.parameters.find((parameter) => parameter.in === binding.in && parameter.name === binding.name);
     const valid = declared?.scalarType
       ? binding.serialization === undefined && validBindingValue(declared.scalarType, binding.value)
-      : declared?.arrayItemType && declared.arraySerialization !== undefined &&
+      : declared?.objectFields && declared.objectSerialization
+        ? binding.serialization === declared.objectSerialization && validObjectBinding(declared.objectFields, binding.value)
+        : declared?.arrayItemType && declared.arraySerialization !== undefined &&
         binding.serialization === declared.arraySerialization && arrayBindingValues(declared.arrayItemType, binding.value) !== undefined;
     if (!valid) throw new Error('INVALID_REQUEST_BINDINGS');
   }

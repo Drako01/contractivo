@@ -1,7 +1,7 @@
 import type { Diagnostic } from './openapi-json.ts';
 import type { MetadataResolver } from './local-reference.ts';
-import { safeBindingName } from '../../core/src/request-bindings.ts';
-import type { ArraySerialization, ScalarType } from '../../core/src/request-bindings.ts';
+import { MAX_OBJECT_FIELDS, safeBindingName, safeObjectField } from '../../core/src/request-bindings.ts';
+import type { ArraySerialization, ObjectField, ObjectSerialization, ScalarType } from '../../core/src/request-bindings.ts';
 
 export type ParameterLocation = 'path' | 'query' | 'header' | 'cookie';
 export type DeclaredParameter = Readonly<{
@@ -11,6 +11,8 @@ export type DeclaredParameter = Readonly<{
   scalarType?: ScalarType;
   arrayItemType?: ScalarType;
   arraySerialization?: ArraySerialization;
+  objectFields?: readonly ObjectField[];
+  objectSerialization?: ObjectSerialization;
 }>;
 
 const locations = new Set<string>(['path', 'query', 'header', 'cookie']);
@@ -20,7 +22,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization'>;
+type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization' | 'objectFields' | 'objectSerialization'>;
 
 function primitiveSchema(value: unknown): ScalarType | undefined {
   if (!isRecord(value) || Object.keys(value).length !== 1) return undefined;
@@ -28,7 +30,30 @@ function primitiveSchema(value: unknown): ScalarType | undefined {
   return type === 'string' || type === 'integer' || type === 'boolean' || type === 'number' ? type : undefined;
 }
 
-/** Only explicitly typed, unconstrained primitive or homogeneous array schemas are executable. */
+/** Closed, flat, explicitly typed objects. Reject every unimplemented constraint. */
+function objectMetadata(schema: Record<string, unknown>, location: unknown, style: unknown, explode: unknown): SerializationMetadata {
+  if (schema.additionalProperties !== false || !isRecord(schema.properties) ||
+      Object.keys(schema).some((key) => !['type','properties','required','additionalProperties'].includes(key))) return {};
+  const entries = Object.entries(schema.properties);
+  if (!entries.length || entries.length > MAX_OBJECT_FIELDS) return {};
+  const required = schema.required === undefined ? [] : schema.required;
+  if (!Array.isArray(required) || required.length > entries.length || new Set(required).size !== required.length ||
+      required.some((name) => !safeObjectField(name) || !Object.hasOwn(schema.properties as object, name))) return {};
+  const fields: ObjectField[] = [];
+  for (const [name, child] of entries) {
+    const type = primitiveSchema(child);
+    if (!safeObjectField(name) || !type) return {};
+    fields.push(Object.freeze({ name, type, required: required.includes(name) }));
+  }
+  let serialization: ObjectSerialization;
+  if (location === 'path' && style === 'simple') serialization = explode === true ? 'object-pairs' : 'object-csv';
+  else if (location === 'query' && style === 'form') serialization = explode === false ? 'object-csv' : 'object-form';
+  else if (location === 'query' && style === 'deepObject' && explode === true) serialization = 'object-deep';
+  else return {};
+  return { objectFields: Object.freeze(fields.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)), objectSerialization: serialization };
+}
+
+/** Only explicitly supported primitive, homogeneous array or closed object schemas are executable. */
 function serializationMetadata(raw: Record<string, unknown>): SerializationMetadata {
   if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query') ||
       !isRecord(raw.schema) || Object.hasOwn(raw, 'content') ||
@@ -40,6 +65,7 @@ function serializationMetadata(raw: Record<string, unknown>): SerializationMetad
   const style = raw.style ?? (raw.in === 'path' ? 'simple' : 'form');
   const scalar = primitiveSchema(raw.schema);
   if (scalar && style === (raw.in === 'path' ? 'simple' : 'form')) return { scalarType: scalar };
+  if (raw.schema.type === 'object') return objectMetadata(raw.schema, raw.in, style, raw.explode);
   if (raw.schema.type !== 'array' || Object.keys(raw.schema).length !== 2 || !Object.hasOwn(raw.schema, 'items')) return {};
   const item = primitiveSchema(raw.schema.items);
   if (!item) return {};
