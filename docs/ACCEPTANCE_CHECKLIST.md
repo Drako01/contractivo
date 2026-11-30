@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #63 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #64 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -387,4 +387,9 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 ## M3 — escenarios secuenciales y selección CLI
 
 - PR #63 Quality PASS, SHA `225dc575bc70ede8af078c588ab4f53ab6f13e96`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46539293778), squash `3695e9035ab0ffe2325e47c961f79d933630da43`.
-- RF-07/08/12/25/27/28/35/38/39; RNF-02/03/07/08: DSL JSON v1 de hasta 8 pasos GET/HEAD, dependencias anteriores, selección por tag con cierre transitivo y omitidos explícitos, mismo destino loopback, plan offline y hash ligado a inputs exactos y selección, relectura antes de cada IO, presupuesto global 120 s, cancelación, dependencia fallida bloqueada e independientes ejecutables, evidencia redactada por paso y digest agregado. CLI scenario-plan/scenario-run. Tests DSL, selección, HTTP real, seguridad y modificación de fuentes NOT RUN/PENDING para SHA nuevo. Sin variables dinámicas, mutaciones, cleanup, persistencia de escenarios, UI o importación de evidencia agregada; gates parciales.
+- RF-07/08/12/25/27/28/35/38/39; RNF-02/03/07/08: DSL JSON v1 de hasta 8 pasos GET/HEAD, dependencias anteriores, selección por tag con cierre transitivo y omitidos explícitos, mismo destino loopback, plan offline y hash ligado a inputs exactos y selección, relectura antes de cada IO, presupuesto global 120 s, cancelación, dependencia fallida bloqueada e independientes ejecutables, evidencia redactada por paso y digest agregado. CLI scenario-plan/scenario-run. PR #64 Quality PASS, SHA `eedbd46f6e1a9c22c363aca2a946f57073b1b3da`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46539890524), squash `8b3747a283600c52b40b29c656a8c6b6d7a92e65`. Sin variables dinámicas, mutaciones, cleanup, persistencia de escenarios, UI o importación de evidencia agregada; gates parciales.
+
+## M3/M5/M6 — evidencia agregada y gates de regresión
+
+- PR #64 Quality PASS, SHA `eedbd46f6e1a9c22c363aca2a946f57073b1b3da`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46539890524), squash `8b3747a283600c52b40b29c656a8c6b6d7a92e65`.
+- RF-12/22/23/25/27/28/35/38/39; RNF-02/03/07/08/09: evidencia agregada de escenario v1 con proyección canónica estricta, validación de informes anidados y partición de pasos, export JSON/Markdown/JUnit y gate strict de escenarios. Comparación CLI de solicitud y escenario con reconstrucción offline de planes exactos desde archivos actuales y timestamps originales, confianza y equivalencia de fixture explícitas, clasificación conservadora y gate regression-only; ausencia de evidencia bloquea. Export agregado atómico sin overwrite. CI NOT RUN/PENDING para nuevo SHA. Sin autenticación criptográfica de procedencia ni equivalencia automática, sin variables dinámicas, mutaciones o cleanup.

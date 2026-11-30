@@ -5,11 +5,13 @@ import { evidenceFormats, recordRun, renderEvidence } from '../../adapters/src/r
 import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
+import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { compareCommand } from './compare.ts';
 import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -17,18 +19,25 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'scenario-report --input <relative.json> --format <json|markdown|junit>',
+  'scenario-gate --input <relative.json> --trust-report',
+  'compare --baseline <relative.json> --current <relative.json> --config <relative.json> --baseline-created-at <ms> --current-created-at <ms> --trust-report --equivalent-fixture',
+  'scenario-compare accepts the same flags and optional --tag <tag>',
   'report --input <relative.json> --format <json|markdown|junit>',
   'gate --input <relative.json> --trust-report',
   'Run only against an authorized disposable loopback API. GET/HEAD only; synthetic inputs, no credentials.',
   'Plan is offline and redacted. Inspect config/contract before approving. Each invocation requires explicit approval.',
-  'Gate is strict single-request evidence only. Imported digest does not authenticate provenance.',
+  'Strict and regression-only gates require explicit trust. Imported digest does not authenticate provenance.',
 ].join('\n')+'\n';
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
+  compare:['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture'],
+  'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
   'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
 };
-const flags = new Set(['allow-network','json','trust-report']);
+const flags = new Set(['allow-network','json','trust-report','equivalent-fixture']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
   const command = args[0] as Command;
   if (!Object.hasOwn(options,command)) return undefined;
@@ -58,6 +67,19 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
   if (command === 'scenario-plan' || command === 'scenario-run') {
     if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
+  }
+  if (command === 'compare' || command === 'scenario-compare') return compareCommand(command,values,root,io,signal);
+  if (command === 'scenario-report' || command === 'scenario-gate') {
+    if(command==='scenario-gate'&&!values.has('trust-report')) return fail(4,'EXPLICIT_REPORT_TRUST_REQUIRED');
+    const input=values.get('input'),format=evidenceFormats.find(value=>value===values.get('format'));
+    if(!workspaceRelative(input)||command==='scenario-report'&&!format) return fail(2,'INVALID_EVIDENCE_PATH_OR_FORMAT');
+    try{
+      const report=await importScenarioEvidence(root,resolve(root,input));
+      if(signal.aborted)return fail(130,'CANCELLED');
+      if(command==='scenario-report'&&format){io.stdout(renderScenarioEvidence(report,format));return 0;}
+      io.stdout(JSON.stringify({gate:'strict',exitCode:report.exitCode,digest:report.digest,provenance:'user-attested; not authenticated'})+'\n');
+      return report.exitCode;
+    }catch{return fail(2,'INVALID_EVIDENCE');}
   }
   if (command === 'run' && (!values.has('allow-network') || !values.has('approve') || !values.has('created-at'))) return fail(4,'EXPLICIT_PLAN_APPROVAL_REQUIRED');
   if (command === 'gate' && !values.has('trust-report')) return fail(4,'EXPLICIT_REPORT_TRUST_REQUIRED');

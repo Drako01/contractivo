@@ -4,9 +4,19 @@ import { isAbsolute, join, resolve } from 'node:path';
 import type { RunEvidence } from '../../core/src/run-evidence.ts';
 import { evidenceFilename, renderEvidence } from './run-evidence.ts';
 import type { EvidenceFormat } from './run-evidence.ts';
+import { renderScenarioEvidence, SCENARIO_EVIDENCE_LIMIT } from './scenario-evidence.ts';
+import type { ScenarioEvidence } from './scenario-evidence.ts';
 
 /** Generated filename in the explicitly selected local root, no overwrite or non-atomic fallback. */
 export async function exportEvidenceFile(rootPath: string, report: RunEvidence, format: EvidenceFormat, current: () => boolean = () => true): Promise<string> {
+  return writeNewEvidence(rootPath,evidenceFilename(report,format),renderEvidence(report,format),32768,current);
+}
+export async function exportScenarioEvidenceFile(rootPath:string, report:ScenarioEvidence, format:EvidenceFormat, current:()=>boolean=()=>true):Promise<string>{
+  const content=renderScenarioEvidence(report,format);
+  return writeNewEvidence(rootPath,'contractivo-scenario-'+report.runId+'.'+({json:'json',markdown:'md',junit:'xml'} as const)[format],content,SCENARIO_EVIDENCE_LIMIT,current);
+}
+async function writeNewEvidence(rootPath:string,filename:string,content:string,maxBytes:number,current:()=>boolean):Promise<string>{
+  if (!/^(?:contractivo-run|contractivo-scenario)-[a-f0-9]{32}\.(?:json|md|xml)$/u.test(filename)) throw new Error('UNSAFE_EXPORT_NAME');
   if (!isAbsolute(rootPath) || !current()) throw new Error('UNSAFE_EXPORT_ROOT');
   const root = resolve(rootPath);
   const initial = await lstat(root);
@@ -17,9 +27,8 @@ export async function exportEvidenceFile(rootPath: string, report: RunEvidence, 
     return current() && now.isDirectory() && !now.isSymbolicLink() && now.dev === initial.dev &&
       now.ino === initial.ino && await realpath(root) === canonical;
   };
-  const destination = join(canonical, evidenceFilename(report, format));
-  const content = renderEvidence(report, format);
-  if (Buffer.byteLength(content, 'utf8') > 32768 || !await sameRoot()) throw new Error('UNSAFE_EXPORT_ROOT');
+  const destination = join(canonical, filename);
+  if (Buffer.byteLength(content, 'utf8') > maxBytes || !await sameRoot()) throw new Error('UNSAFE_EXPORT_ROOT');
   const temporary = join(canonical, '.contractivo-' + randomBytes(16).toString('hex') + '.tmp');
   const handle = await open(temporary, 'wx', 0o600);
   try {
