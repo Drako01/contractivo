@@ -12,7 +12,8 @@ Actuá como Software Engineer responsable de completar Contractivo de manera pro
 - Local-first, trust model, plan hash y autorización explícita, no tráfico implícito, no producción mutante, no secretos ni scripts importados. No automatizar publicación sin autorización del owner.
 - Pruebas negativas y positivas con fixtures sintéticas; no usar datos reales. Diferenciar evidencia ejecutada, inferencia, desconocido y no ejecutado.
 - Usar rama descriptiva, commits claros, PR no draft con body profesional: objetivo, RF, cambios, tests reales, seguridad, limitaciones, pasos locales pendientes. Automerge únicamente si owner lo autoriza y repositorio lo permite; no saltar protección.
-- Actualizar ROADMAP y ACCEPTANCE_CHECKLIST con evidencia verificable. Mantener README honesto y changelog factual.
+- OBLIGATORIO en cada PR de desarrollo: actualizar `docs/ROADMAP.md` y `docs/ACCEPTANCE_CHECKLIST.md` antes de abrir el PR. Registrar RF/RNF afectados, avance real, tests, limitaciones, SHA y enlace a evidencia disponible. Tras el CI, reconciliar su resultado exacto en el siguiente PR; mientras no exista evidencia, usar NOT RUN/PENDING. No cerrar gates parciales ni continuar un nuevo bloque sin revisar el checklist. Mantener README honesto y changelog factual.
+- Trabajar en PRs pequeños, coherentes, independientes y no draft; AutoMerge autorizado por el owner para esta continuidad, sujeto a protecciones y CI exitoso. Si GitHub rechaza AutoMerge porque el PR es directamente integrable, verificar CI y SHA exacto antes de realizar squash merge; no saltar protecciones.
 - Antes de entregar, inspeccionar diff, evitar archivos generados innecesarios, verificar enlaces, formateo, tests y estado exacto del PR. Si una prueba no pudo ejecutarse, declararlo.
 
 ## Siguiente bloque
