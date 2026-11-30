@@ -1,10 +1,61 @@
 import type { Verdict } from './contracts.ts';
 import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
+import { matchesNumeric, parseNumericLexeme } from './numeric-schema.ts';
 
-export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array'] as const;
+export const pointerOperators = ['exists', 'absent', 'null', 'string', 'number', 'integer', 'boolean', 'object', 'array', 'equals', 'range', 'length'] as const;
 export type PointerOperator = (typeof pointerOperators)[number];
-export type PointerExpectation = Readonly<{ pointer: string; operator: PointerOperator }>;
+// Literal operands are canonical JSON text, never parsed floating-point numbers.
+export type PointerExpectation = Readonly<{ pointer: string; operator: PointerOperator; operand?: string }>;
+type Operand = Readonly<{ kind: 'scalar'; value: JsonShape }> |
+  Readonly<{ kind: 'bounds'; min: number; max: number }>;
+type OperandOperator = 'equals' | 'range' | 'length';
+
+export function needsPointerOperand(operator: PointerOperator): operator is OperandOperator {
+  return operator === 'equals' || operator === 'range' || operator === 'length';
+}
+
+function decimalEqual(a: NonNullable<ReturnType<typeof parseNumericLexeme>>, b: NonNullable<ReturnType<typeof parseNumericLexeme>>): boolean {
+  const exponent = Math.min(a.exponent, b.exponent);
+  return a.coefficient * 10n ** BigInt(a.exponent - exponent) === b.coefficient * 10n ** BigInt(b.exponent - exponent);
+}
+
+function parseOperand(operator: OperandOperator, operand: unknown): Operand | undefined {
+  if (typeof operand !== 'string' || operand.length > 1024) return undefined;
+  if (operator === 'equals') {
+    const parsed = parseObservedShape(operand, true, true);
+    if (!parsed.ok || parsed.shape.kind === 'object' || parsed.shape.kind === 'array') return undefined;
+    return { kind: 'scalar', value: parsed.shape };
+  }
+  // Range endpoints and length bounds use canonical safe integers, not rounded JS values.
+  const match = /^\[(-?(?:0|[1-9]\d*)),(-?(?:0|[1-9]\d*))\]$/u.exec(operand);
+  if (!match || match[0] !== operand) return undefined;
+  const min = Number(match[1]), max = Number(match[2]);
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min > max ||
+      (operator === 'length' && min < 0)) return undefined;
+  return { kind: 'bounds', min, max };
+}
+
+export function validPointerOperand(operator: PointerOperator, operand: unknown): boolean {
+  return needsPointerOperand(operator) ? parseOperand(operator, operand) !== undefined : operand === undefined;
+}
+
+function matchesOperand(operator: OperandOperator, operand: Operand, found: JsonShape): boolean {
+  if (operand.kind === 'scalar') {
+    const expected = operand.value;
+    switch (expected.kind) {
+      case 'null': return found.kind === 'null';
+      case 'string': return found.kind === 'string' && found.value === expected.value;
+      case 'boolean': return found.kind === 'boolean' && found.value === expected.value;
+      case 'number': return found.kind === 'number' && !!found.decimal && !!expected.decimal && decimalEqual(found.decimal, expected.decimal);
+      default: return false;
+    }
+  }
+  if (operator === 'length') return found.kind === 'string' && found.length >= operand.min && found.length <= operand.max;
+  return found.kind === 'number' && !!found.decimal && matchesNumeric({
+    minimum: { value: operand.min, exclusive: false }, maximum: { value: operand.max, exclusive: false },
+  }, found.decimal);
+}
 export type PointerAssertion = Readonly<{
   verdict: Verdict;
   reason: 'matched' | 'mismatch' | 'notObserved' | 'noExpectation' | 'unsupported' | 'invalidJson' | 'ambiguousJson' | 'observationLimit';
@@ -26,9 +77,13 @@ export function isPointerExpectation(value: unknown): value is PointerExpectatio
   if (value === undefined) return true;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
-  return Object.keys(candidate).length === 2 && Object.hasOwn(candidate, 'pointer') && Object.hasOwn(candidate, 'operator') &&
-    pointerTokens(candidate.pointer) !== undefined && typeof candidate.operator === 'string' &&
-    (pointerOperators as readonly string[]).includes(candidate.operator);
+  if (!Object.hasOwn(candidate, 'pointer') || !Object.hasOwn(candidate, 'operator') ||
+      pointerTokens(candidate.pointer) === undefined || typeof candidate.operator !== 'string' ||
+      !(pointerOperators as readonly string[]).includes(candidate.operator)) return false;
+  const operator = candidate.operator as PointerOperator;
+  const needsOperand = needsPointerOperand(operator);
+  return Object.keys(candidate).length === (needsOperand ? 3 : 2) &&
+    Object.hasOwn(candidate, 'operand') === needsOperand && validPointerOperand(operator, candidate.operand);
 }
 
 function locate(root: JsonShape, tokens: readonly string[]): JsonShape | undefined | false {
@@ -55,11 +110,17 @@ export function assertPointer(expectation: PointerExpectation | undefined, json?
   if (!isPointerExpectation(expectation)) return result('UNSUPPORTED', 'unsupported');
   if (!expectation) return result('SKIP', 'noExpectation');
   if (json === undefined || !json.length) return result('INCONCLUSIVE', 'notObserved');
-  const parsed = parseObservedShape(json);
+  const op = expectation.operator;
+  const parsed = parseObservedShape(json, op === 'equals' || op === 'range', op === 'equals');
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
   const found = locate(parsed.shape, pointerTokens(expectation.pointer)!);
   if (found === false) return result('UNSUPPORTED', 'unsupported');
-  const op = expectation.operator;
+  if (needsPointerOperand(op)) {
+    const operand = parseOperand(op, expectation.operand);
+    if (!operand) return result('UNSUPPORTED', 'unsupported');
+    const matched = found !== undefined && matchesOperand(op, operand, found);
+    return matched ? result('PASS', 'matched') : result('FAIL', 'mismatch');
+  }
   const matched = op === 'absent' ? found === undefined : op === 'exists' ? found !== undefined :
     found !== undefined && (op === found.kind || (op === 'integer' && found.kind === 'number' && found.integer));
   return matched ? result('PASS', 'matched') : result('FAIL', 'mismatch');

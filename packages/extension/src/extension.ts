@@ -16,7 +16,7 @@ import { availableRequestPreviews } from '../../adapters/src/request-preview.ts'
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
-import { pointerTokens, pointerOperators } from '../../core/src/pointer-assertion.ts';
+import { pointerTokens, pointerOperators, needsPointerOperand, validPointerOperand } from '../../core/src/pointer-assertion.ts';
 import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
 import { bodyExpectationLabel, pointerExpectationLabel, labelsFor } from './labels.ts';
 import { classifyImportFailure } from './import-failure.ts';
@@ -270,7 +270,22 @@ class ControlCenter implements vscode.Disposable {
       validateInput: (value) => pointerTokens(value) === undefined ? labels.pointerInvalid : undefined,
     });
     if (pointer === undefined || !current() || pointerTokens(pointer) === undefined) return;
-    this.sessions.preview = Object.freeze({ ...request, pointerExpectation: Object.freeze({ pointer, operator: picked.operator }) });
+    const operator = picked.operator;
+    let operand: string | undefined;
+    if (needsPointerOperand(operator)) {
+      operand = await vscode.window.showInputBox({
+        title: labels.pointerTitle,
+        prompt: operator === 'equals' ? labels.pointerScalarPrompt : labels.pointerBoundsPrompt,
+        value: preview.pointerExpectation?.operator === operator ? preview.pointerExpectation.operand : undefined,
+        placeHolder: operator === 'equals' ? '"synthetic"' : '[0,10]',
+        ignoreFocusOut: true,
+        validateInput: (value) => validPointerOperand(operator, value) ? undefined : labels.pointerOperandInvalid,
+      });
+      if (operand === undefined || !current() || !validPointerOperand(operator, operand)) return;
+    }
+    this.sessions.preview = Object.freeze({ ...request, pointerExpectation: Object.freeze({
+      pointer, operator, ...(operand !== undefined ? { operand } : {}),
+    }) });
   }
 
   private async configureEnvironment(panel: vscode.WebviewPanel): Promise<void> {

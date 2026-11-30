@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assertPointer, isPointerExpectation } from '../packages/core/src/pointer-assertion.ts';
+import { manualInventory } from '../packages/adapters/src/manual-inventory.ts';
+import { staticRequestPreview } from '../packages/core/src/request-preview.ts';
+import { localEnvironment } from '../packages/core/src/environment.ts';
+import { createExecutionPlan, isCurrentPlan } from '../packages/adapters/src/execution-plan.ts';
+import { executeDeclaredAssertions } from '../packages/adapters/src/http-assertions.ts';
+import { ProjectSessions } from '../packages/extension/src/project-sessions.ts';
+import { renderPanel } from '../packages/extension/src/panel-html.ts';
+import { labelsFor } from '../packages/extension/src/labels.ts';
+import { startShopFixture } from '../fixtures/shop/server.mjs';
+
+const check = (operator, operand, json, pointer = '') => assertPointer({ pointer, operator, operand }, json);
+test('scalar equality preserves type, exact decimals, escaped strings and absence', () => {
+  for (const [operand, json, verdict] of [
+    ['1', '1.0', 'PASS'], ['1', '1.00000000000000001', 'FAIL'], ['1', '"1"', 'FAIL'],
+    ['9007199254740993', '9007199254740993.0', 'PASS'], ['9007199254740993', '9007199254740992', 'FAIL'],
+    ['0.1', '1e-1', 'PASS'], ['false', '0', 'FAIL'], ['false', 'false', 'PASS'],
+    ['null', 'null', 'PASS'], ['"a"', '"\u0061"', 'PASS'], ['""', '""', 'PASS'],
+  ]) assert.equal(check('equals', operand, json).verdict, verdict);
+  assert.equal(check('equals', 'null', '{}', '/missing').verdict, 'FAIL');
+  assert.equal(check('equals', '1', '{"x":1,"x":2}', '/x').reason, 'ambiguousJson');
+  assert.equal(check('equals', '1', '1e99999').verdict, 'INCONCLUSIVE');
+});
+test('inclusive range and Unicode string length reject coercion and malformed bounds', () => {
+  for (const [operator, operand, json, verdict] of [
+    ['range', '[-1,2]', '-1.0', 'PASS'], ['range', '[-1,2]', '2.000000000000001', 'FAIL'],
+    ['range', '[0,2]', '0.5', 'PASS'], ['range', '[0,2]', '"1"', 'FAIL'],
+    ['length', '[2,2]', '"a😀"', 'PASS'], ['length', '[2,2]', '"a"', 'FAIL'],
+    ['length', '[0,0]', '""', 'PASS'], ['length', '[0,2]', '[]', 'FAIL'],
+  ]) assert.equal(check(operator, operand, json).verdict, verdict);
+  for (const [operator, operand] of [['equals', '{}'], ['equals', '[]'], ['equals', 'NaN'],
+    ['equals', '"'+ 'x'.repeat(1025)+'"'], ['range', '[2,1]'], ['range', '[0,1.5]'],
+    ['range', '[0,9007199254740992]'], ['range', '[0,2]\n'], ['length', '[-1,1]']]) {
+    assert.equal(check(operator, operand, '0').verdict, 'UNSUPPORTED');
+  }
+  assert.equal(isPointerExpectation({ pointer: '', operator: 'exists', operand: '1' }), false);
+  assert.equal(isPointerExpectation({ pointer: '', operator: 'equals' }), false);
+});
+test('operand changes invalidate consent and render escaped reviewed values in all locales', () => {
+  const inventory = manualInventory([{ method: 'GET', path: '/health' }]);
+  const environment = localEnvironment('http://127.0.0.1:8080');
+  const preview = staticRequestPreview(inventory.operations[0], environment);
+  const sessions = new ProjectSessions();
+  sessions.reconcile(['one'], true); sessions.select('one'); sessions.inventory = inventory; sessions.environment = environment;
+  const first = { ...preview, pointerExpectation: { pointer: '/sku', operator: 'equals', operand: '"<synthetic>"' } };
+  sessions.preview = first;
+  const original = sessions.buildPlan(1000);
+  assert.ok(sessions.approve(original, 1000));
+  const next = { ...first, pointerExpectation: { ...first.pointerExpectation, operand: '"other"' } };
+  sessions.preview = next;
+  assert.equal(sessions.isApproved(1000), false);
+  assert.notEqual(sessions.buildPlan(1000).sha256, original.sha256);
+  assert.ok(!isCurrentPlan(original, original.projectId, inventory, environment, next, 1000));
+  assert.equal(original.request.pointerExpectation.operand, '"<synthetic>"');
+  for (const locale of ['en', 'es-AR', 'pt-BR']) {
+    const labels = labelsFor(locale);
+    const state = { trusted: true, hasWorkspace: true, project: 'fixture', inventory, environment, preview: first, plan: original };
+    const html = renderPanel('a'.repeat(32), labels, state);
+    assert.ok(html.includes(labels.pointer_equals));
+    assert.ok(html.includes('&lt;synthetic&gt;'));
+    assert.ok(!html.includes('<synthetic>'));
+  }
+});
+test('real HTTP fixture evaluates equality and range without exposing observed values', async (t) => {
+  for (const mode of ['good', 'regressed']) {
+    const fixture = await startShopFixture(mode);
+    t.after(() => fixture.close());
+    const inventory = manualInventory([{ method: 'GET', path: '/orders/synthetic-1' }]);
+    const environment = localEnvironment(fixture.origin);
+    for (const [pointer, operator, operand, verdict] of [
+      ['/quantity', 'equals', '1.0', mode === 'good' ? 'PASS' : 'FAIL'],
+      ['/quantity', 'range', '[0,2]', mode === 'good' ? 'PASS' : 'FAIL'],
+      ['/sku', 'length', '[12,12]', 'PASS'],
+    ]) {
+      const preview = { ...staticRequestPreview(inventory.operations[0], environment), pointerExpectation: { pointer, operator, operand } };
+      const plan = createExecutionPlan('c'.repeat(32), inventory, environment, preview, Date.now());
+      const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+      assert.equal(result.pointer.verdict, verdict);
+      assert.ok(!JSON.stringify(result).includes('fixture-only'));
+      assert.ok(!JSON.stringify(result.pointer).includes(pointer));
+    }
+  }
+});

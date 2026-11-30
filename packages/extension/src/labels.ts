@@ -174,7 +174,13 @@ const catalog = {
     "pointerInvalid": "Invalid or unsupported pointer.",
     "pointerMatched": "Observed data matches the expectation.",
     "pointerMismatch": "Observed data contradicts the expectation.",
-    "pointerScope": "Checks presence, absence or type in complete JSON; no observed values retained.",
+    "pointerScope": "Checks presence, absence, type, scalar equality, numeric range or string length in complete JSON; no observed values retained.",
+    "pointer_equals": "Equals (scalar)",
+    "pointer_range": "Numeric range (inclusive)",
+    "pointer_length": "String length (inclusive)",
+    "pointerScalarPrompt": "Enter a synthetic JSON scalar: string, boolean, null or decimal number. Never enter secrets.",
+    "pointerBoundsPrompt": "Enter inclusive safe integer bounds as [min,max] without spaces. Use nonnegative bounds for string length.",
+    "pointerOperandInvalid": "Invalid or unsupported operand.",
     "pointer_exists": "Exists",
     "pointer_absent": "Absent",
     "pointer_null": "Null",
@@ -367,7 +373,13 @@ const catalog = {
     "pointerInvalid": "Pointer inválido o no soportado.",
     "pointerMatched": "Los datos observados coinciden con la expectativa.",
     "pointerMismatch": "Los datos observados contradicen la expectativa.",
-    "pointerScope": "Verifica presencia, ausencia o tipo en JSON completo; no conserva valores observados.",
+    "pointerScope": "Verifica presencia, ausencia, tipo, igualdad escalar, rango numérico o longitud de cadena en JSON completo; no conserva valores observados.",
+    "pointer_equals": "Igualdad (escalar)",
+    "pointer_range": "Rango numérico (inclusivo)",
+    "pointer_length": "Longitud de cadena (inclusiva)",
+    "pointerScalarPrompt": "Ingresá un escalar JSON sintético: cadena, booleano, null o número decimal. Nunca ingreses secretos.",
+    "pointerBoundsPrompt": "Ingresá límites enteros seguros inclusivos como [min,max] sin espacios. Para longitud, usá límites no negativos.",
+    "pointerOperandInvalid": "Operando inválido o no soportado.",
     "pointer_exists": "Existe",
     "pointer_absent": "Ausente",
     "pointer_null": "Nulo",
@@ -560,7 +572,13 @@ const catalog = {
     "pointerInvalid": "Pointer inválido ou não suportado.",
     "pointerMatched": "Os dados observados correspondem à expectativa.",
     "pointerMismatch": "Os dados observados contradizem a expectativa.",
-    "pointerScope": "Verifica presença, ausência ou tipo em JSON completo; não mantém valores observados.",
+    "pointerScope": "Verifica presença, ausência, tipo, igualdade escalar, intervalo numérico ou comprimento de texto em JSON completo; não mantém valores observados.",
+    "pointer_equals": "Igualdade (escalar)",
+    "pointer_range": "Intervalo numérico (inclusivo)",
+    "pointer_length": "Comprimento de texto (inclusivo)",
+    "pointerScalarPrompt": "Insira um escalar JSON sintético: texto, booleano, null ou número decimal. Nunca insira segredos.",
+    "pointerBoundsPrompt": "Insira limites inteiros seguros inclusivos como [min,max] sem espaços. Para comprimento, use limites não negativos.",
+    "pointerOperandInvalid": "Operando inválido ou não suportado.",
     "pointer_exists": "Existe",
     "pointer_absent": "Ausente",
     "pointer_null": "Nulo",
@@ -597,5 +615,5 @@ export function bodyExpectationLabel(labels: Labels, expectation?: BodyExpectati
 }
 
 export function pointerExpectationLabel(labels: Labels, expectation?: PointerExpectation): string {
-  return expectation ? labels['pointer_' + expectation.operator as keyof Labels] + ' · ' + JSON.stringify(expectation.pointer) : labels.manualBodyNone;
+  return expectation ? labels['pointer_' + expectation.operator as keyof Labels] + ' · ' + JSON.stringify(expectation.pointer) + (expectation.operand !== undefined ? ' · ' + expectation.operand : '') : labels.manualBodyNone;
 }

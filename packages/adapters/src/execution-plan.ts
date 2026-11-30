@@ -32,7 +32,7 @@ export function createExecutionPlan(
     schemaVersion: 1, projectId, environmentId: target.id, environmentKind: target.kind,
     baseUrl: target.baseUrl,
     request: Object.freeze({ ...request, ...(preview.bodyExpectation ? { bodyExpectation: preview.bodyExpectation } : {}),
-      ...(preview.pointerExpectation ? { pointerExpectation: Object.freeze({ pointer: preview.pointerExpectation.pointer, operator: preview.pointerExpectation.operator }) } : {}) }),
+      ...(preview.pointerExpectation ? { pointerExpectation: Object.freeze({ pointer: preview.pointerExpectation.pointer, operator: preview.pointerExpectation.operator, ...(preview.pointerExpectation.operand !== undefined ? { operand: preview.pointerExpectation.operand } : {}) }) } : {}) }),
     runTimeoutMs: target.runTimeoutMs,
     createdAt: now, expiresAt: now + PLAN_TTL_MS,
   });
