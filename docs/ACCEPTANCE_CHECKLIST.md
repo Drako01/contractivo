@@ -354,5 +354,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 ## M2 — trigésimo quinto incremento
 
-- PR #57: SHA `4d24da4bcb2e23776d11afc55b3386d93277bb3f`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46532280266)); squash merge `307d32ba0f5b74fa2bcc7892d6ad3ee1caeb49f8`.
+- PR #57: SHA `4d24da4bcb2e23776d11afc55b3386d93277bb3f`, Quality PASS (193 PASS, 0 FAIL, build y Extension Host real; [Quality](https://github.com/Drako01/contractivo/actions/runs/46532280266)); squash merge `307d32ba0f5b74fa2bcc7892d6ad3ee1caeb49f8`.
 - RF-02/RF-06/RF-07/RF-08/RF-26/RF-33/RF-39/RNF-02/RNF-03: path label/matrix para primitivos, arrays homogéneos y objetos cerrados; 12 combinaciones de tipo/estilo/explode, default false, modo incluido en hash, exclusión de puntos ambiguos en label explode de colecciones, delimitadores producidos únicamente por serializer, validación de constraints, captura/edición nativa y metadata redactada. Tests unitarios, negativos, privacidad, hash y HTTP real: NOT RUN/PENDING para nuevo SHA. Se separa presentación del producto de evidencia de desarrollo y se actualiza mandato permanente; gates E2E y demás capacidades pendientes.
