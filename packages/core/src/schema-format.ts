@@ -1,6 +1,7 @@
+import { isIP } from 'node:net';
 import type { JsonShape } from './json-shape.ts';
 
-const formats = ['date', 'uuid', 'ipv4', 'int32', 'int64'] as const;
+const formats = ['date', 'date-time', 'time', 'uuid', 'ipv4', 'ipv6', 'hostname', 'int32', 'int64'] as const;
 export type SchemaFormat = (typeof formats)[number];
 
 export function isSchemaFormat(value: unknown): value is SchemaFormat {
@@ -29,8 +30,36 @@ function validIpv4(value: string): boolean {
     /^\d{1,3}$/u.test(part) && String(Number(part)) === part && Number(part) <= 255);
 }
 
+/** RFC 3339 clock syntax; leap-second validation needs external chronology.
+ * An otherwise plausible leap second is inconclusive, never an automatic PASS or FAIL.
+ */
+function validTime(value: string): boolean | undefined {
+  const match = /^(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/u.exec(value);
+  if (!match || match[0] !== value) return false;
+  const hour = Number(match[1]), minute = Number(match[2]), second = Number(match[3]);
+  const offsetHour = Number(match[5] ?? '0'), offsetMinute = Number(match[6] ?? '0');
+  if (hour > 23 || minute > 59 || second > 60 || offsetHour > 23 || offsetMinute > 59) return false;
+  if (second !== 60) return true;
+  const offset = (match[4] === '-' ? -1 : 1) * (offsetHour * 60 + offsetMinute);
+  const utcMinute = ((hour * 60 + minute - offset) % 1440 + 1440) % 1440;
+  return utcMinute === 1439 ? undefined : false;
+}
+
+function validDateTime(value: string): boolean | undefined {
+  if (value.length < 20 || !validDate(value.slice(0, 10)) || !/^[Tt]$/u.test(value[10])) return false;
+  return validTime(value.slice(11));
+}
+
+function validHostname(value: string): boolean {
+  if (value.length < 1 || value.length > 254) return false;
+  const name = value.endsWith('.') ? value.slice(0, -1) : value;
+  if (!name.length || name.length > 253) return false;
+  return name.split('.').every((label) => label.length >= 1 && label.length <= 63 &&
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/iu.test(label) && !/[\r\n]/u.test(label));
+}
+
 /** Supported formats are assertions, never remote lookups. Unknown formats are rejected at compile time. */
-export function matchesFormat(format: SchemaFormat, shape: JsonShape): boolean {
+export function matchesFormat(format: SchemaFormat, shape: JsonShape): boolean | undefined {
   if (format === 'int32' || format === 'int64') {
     // Format applies to its numeric instance type only, including nullable/union schemas.
     if (shape.kind !== 'number') return true;
@@ -47,6 +76,10 @@ export function matchesFormat(format: SchemaFormat, shape: JsonShape): boolean {
   if (value === undefined) return false;
   switch (format) {
     case 'date': return validDate(value);
+    case 'date-time': return validDateTime(value);
+    case 'time': return validTime(value);
+    case 'hostname': return validHostname(value);
+    case 'ipv6': return value.length <= 45 && !value.includes('%') && isIP(value) === 6;
     case 'uuid': return value.length === 36 &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value);
     case 'ipv4': return validIpv4(value);

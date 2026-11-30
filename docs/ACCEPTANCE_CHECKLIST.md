@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #42 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #43 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
-| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const escalares acotados y formatos date/uuid/ipv4/int32/int64, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
+| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const escalares acotados y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
@@ -275,3 +275,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #42: SHA `2adc3cbfaf4bd4ccea5175d1d4ecad9d3afaf661`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46516419401)); squash merge `4e7f3ecc3f164c754397fe6da513c198c9cc415f`.
 - RF-10/RF-26/RF-33/RF-39/RNF-02/RNF-03: formatos date (calendario gregoriano), uuid (representación textual), ipv4 (decimal canónico), int32 e int64 (rangos exactos con BigInt) en ambos dialectos. Formato requiere tipo explícito compatible y se aplica a instancias de ese tipo; formatos desconocidos invalidan la regla completa. No DNS, resolución externa ni valores observados en resultados. Pruebas unitarias e integración HTTP: NOT RUN/PENDING en nuevo SHA. date-time, email, URI, otros formatos, aceptación visual y E2E integral pendientes.
+
+## M2 — vigésimo primer incremento
+
+- PR #43: SHA `7266b302e5e198b982ed76fc979c502b32b8eb9d`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46516838017)); squash merge `85850ccca49e1962464e5a580800609f6f4d44e7`.
+- RF-10/RF-26/RF-33/RF-39/RNF-02/RNF-03: date-time y time con fecha gregoriana, reloj y offset RFC 3339; segundos intercalares potencialmente válidos quedan INCONCLUSIVE (observationLimit, cronología no verificada), incluso bajo negación/composición/condicional. IPv6 sin zone ID y hostname ASCII acotado, sin DNS. Pruebas positivas, negativas y fixture HTTP: NOT RUN/PENDING para nuevo SHA. Email, URI, IDN Unicode, otros formatos, gate visual y E2E pendientes.

@@ -44,7 +44,7 @@ test('format composition, nullability, malformed and unknown formats fail closed
   assert.equal(check({ type: ['integer', 'null'], format: 'int64' }, 'null').verdict, 'PASS');
   assert.equal(check({ not: { type: 'string', format: 'date' } }, '"2026-11-30"').verdict, 'FAIL');
   assert.equal(check({ not: { type: 'string', format: 'date' } }, '"bad"').verdict, 'PASS');
-  for (const schema of [{ type: 'string', format: 'date-time' }, { type: 'string', format: 'custom' },
+  for (const schema of [{ type: 'string', format: 'email' }, { type: 'string', format: 'custom' },
     { type: 'string', format: 1 }, { type: 'integer', format: 'uuid' }, { format: 'date' },
     { anyOf: [{ type: 'string' }, { type: 'string', format: 'unknown' }] }]) {
     assert.equal(check(schema, '"2026-11-30"').verdict, 'UNSUPPORTED');
@@ -69,5 +69,67 @@ test('real fixture validates nested int64 format with no observed values in resu
     assert.equal(result.schema.verdict, mode === 'good' ? 'PASS' : 'FAIL');
     assert.ok(!JSON.stringify(result).includes('fixture-only'));
     assert.ok(!JSON.stringify(result.schema).includes('quantity'));
+  }
+});
+
+test('temporal formats require Gregorian date, complete clock and RFC 3339 offset', () => {
+  for (const dialect of ['3.0', '3.1']) {
+    for (const [format, good, bad] of [
+      ['date-time', ['2024-02-29T23:59:59Z', '2000-02-29t00:00:00.123z', '2026-11-30T12:34:56-03:00'],
+        ['2023-02-29T00:00:00Z', '2026-11-30 12:00:00Z', '2026-11-30T24:00:00Z', '2026-11-30T12:00:00', '2026-11-30T12:00:00+24:00']],
+      ['time', ['00:00:00Z', '23:59:59.123456+05:30', '12:00:00-00:00'],
+        ['12:00Z', '12:00:00', '12:60:00Z', '12:00:61Z', '12:00:00+01:60', '12:00:00Z\n']],
+    ]) {
+      for (const value of good) assert.equal(check({ type: 'string', format }, JSON.stringify(value), dialect).verdict, 'PASS');
+      for (const value of bad) assert.equal(check({ type: 'string', format }, JSON.stringify(value), dialect).verdict, 'FAIL');
+    }
+  }
+});
+
+test('possible leap seconds are inconclusive even in negation or conditionals', () => {
+  const schema = { type: 'string', format: 'date-time' };
+  for (const value of ['2016-12-31T23:59:60Z', '2017-01-01T00:59:60+01:00']) {
+    const json = JSON.stringify(value);
+    assert.equal(check(schema, json).verdict, 'INCONCLUSIVE');
+    assert.equal(check({ not: schema }, json).verdict, 'INCONCLUSIVE');
+    assert.equal(check({ if: schema, then: false, else: true }, json).verdict, 'INCONCLUSIVE');
+    assert.equal(check({ anyOf: [schema, { type: 'string' }] }, json).verdict, 'INCONCLUSIVE');
+  }
+  assert.equal(check(schema, '"2016-12-31T12:59:60Z"').verdict, 'FAIL');
+  assert.equal(check({ type: 'string', format: 'time' }, '"23:59:60Z"').verdict, 'INCONCLUSIVE');
+});
+
+test('IPv6 and ASCII hostname formats require valid local syntax and no DNS', () => {
+  for (const dialect of ['3.0', '3.1']) {
+    for (const [format, good, bad] of [
+      ['ipv6', ['::', '::1', '2001:db8::1', '::ffff:192.0.2.1', '2001:DB8:0:0:0:0:0:1'],
+        ['127.0.0.1', '[::1]', 'fe80::1%eth0', '1::2::3', '2001:db8::g', '::1\n']],
+      ['hostname', ['localhost', 'api.example.invalid', 'API-1.example.invalid.', 'xn--bcher-kva.example'],
+        ['https://example.invalid', 'a..b', '-a.example', 'a-.example', 'a_b.example', 'a'.repeat(64) + '.example', 'a.example\n', '']],
+    ]) {
+      for (const value of good) assert.equal(check({ type: 'string', format }, JSON.stringify(value), dialect).verdict, 'PASS');
+      for (const value of bad) assert.equal(check({ type: 'string', format }, JSON.stringify(value), dialect).verdict, 'FAIL');
+    }
+  }
+});
+
+test('HTTP fixture validates hostname format without DNS or exposing body values', async (t) => {
+  for (const mode of ['good', 'regressed']) {
+    const fixture = await startShopFixture(mode);
+    t.after(() => fixture.close());
+    const inventory = importOpenApiJson(JSON.stringify({ openapi: '3.1.0', paths: {
+      '/orders/synthetic-1': { get: { responses: { 200: { content: { 'application/json': {
+        schema: { type: 'object', required: ['quantity', 'sku'], properties: {
+          sku: { type: 'string', format: 'hostname' }, quantity: { type: 'integer' },
+        } },
+      } } } } } },
+    } }), 'fixture.json');
+    const environment = localEnvironment(fixture.origin);
+    const previews = availableRequestPreviews(inventory, environment);
+    assert.equal(previews.length, 1);
+    const plan = createExecutionPlan('c'.repeat(32), inventory, environment, previews[0], Date.now());
+    const result = await executeDeclaredAssertions(inventory, plan, new AbortController().signal);
+    assert.equal(result.schema.verdict, mode === 'good' ? 'PASS' : 'FAIL');
+    assert.ok(!JSON.stringify(result).includes('fixture-only'));
   }
 });
