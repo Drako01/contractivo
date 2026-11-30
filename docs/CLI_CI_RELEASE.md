@@ -42,7 +42,7 @@ No activar publicación automática hasta que el owner autorice y configure cred
 Desde la raíz del repositorio, `pnpm cli --help`; desde una raíz de trabajo local, `node /ruta/contractivo/packages/cli/dist/contractivo.mjs --help` después de `pnpm build`. El script de desarrollo usa Node 22.16+ y el bundle comparte motor con extensión. Config JSON v1 relativa a raíz actual, máximo 32 KiB, ejemplo:
 
 ```json
-{"schemaVersion":1,"contract":"fixtures/shop/openapi.json","baseUrl":"http://127.0.0.1:8080","method":"GET","path":"/health","statusExpectation":"200"}
+{"schemaVersion":1,"contract":"fixtures/shop/openapi.json","baseUrl":"http://127.0.0.1:8080","method":"GET","path":"/orders","statusExpectation":"200"}
 ```
 
 Elegir un método/path realmente presente en el contrato y el puerto real de la fixture descartable. Opcional: bindings con el mismo formato canónico del motor, bodyExpectation de respuesta, headerExpectations y pointerExpectations; no cuerpos de solicitud, auth, secretos ni mutaciones CLI. Campos desconocidos, JSON ambiguo, paths externos, diagnósticos, destinos no loopback y métodos no permitidos se rechazan. Usar solo valores sintéticos.
