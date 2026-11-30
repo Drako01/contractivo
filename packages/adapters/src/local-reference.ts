@@ -104,5 +104,6 @@ export function resolveSchemaComponent(root: unknown, owner: RecordValue): Refer
   try { fragment = decodeURIComponent(reference.slice(1)); }
   catch { return fail('REFERENCE_INVALID_POINTER'); }
   if (!/^\/components\/schemas\/[A-Za-z0-9._-]+$/u.test(fragment)) return fail('REFERENCE_INVALID_POINTER');
+  if (!record(root) || !record(root.components) || !record(root.components.schemas)) return fail('REFERENCE_NOT_FOUND');
   return lookup(root, reference);
 }

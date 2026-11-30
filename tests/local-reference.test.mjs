@@ -47,7 +47,7 @@ test('pure reference chains are bounded and cycles or siblings are rejected', ()
   });
 });
 
-test('path-item reference uses declared alias path and records nested references as partial', () => {
+test('path-item reference preserves alias path and resolves nested response schema references', () => {
   const doc = {
     openapi: '3.1.0',
     paths: {
@@ -68,7 +68,8 @@ test('path-item reference uses declared alias path and records nested references
   };
   const result = importOpenApiJson(JSON.stringify(doc), 'fixture.json');
   assert.deepEqual(result.operations.map((o) => [o.method, o.path]), [['GET', '/alias']]);
-  assert.ok(result.diagnostics.some((d) => d.code === 'REFERENCE_NOT_EXPANDED'));
+  assert.ok(!result.diagnostics.some((d) => d.code === 'REFERENCE_NOT_EXPANDED'));
+  assert.equal(result.content[result.operations[0].id].responses[0].schemaRules[0].rule.kind, 'type');
   assert.ok(result.diagnostics.some((d) => d.code === 'REFERENCE_SIBLINGS_UNSUPPORTED'));
   assert.ok(result.diagnostics.some((d) => d.code === 'INVALID_PATH_ITEM'));
 });
