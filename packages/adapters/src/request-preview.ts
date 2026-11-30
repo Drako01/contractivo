@@ -4,7 +4,7 @@ import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import type { OperationRef } from '../../core/src/contracts.ts';
-import { MAX_BINDINGS, normalizeBindings, serializeBoundTarget } from '../../core/src/request-bindings.ts';
+import { MAX_BINDINGS, MAX_REQUEST_HEADERS, bindingName, normalizeBindings, serializeBoundTarget } from '../../core/src/request-bindings.ts';
 import { validDeclaredParameterValue } from './parameter-validation.ts';
 
 /** Only review the initial credential-free, parameter-free subset. No IO. */
@@ -49,7 +49,7 @@ export function parameterizedChoices(inventory: Inventory): readonly Parameteriz
   for (const operation of inventory.operations) {
     const parameters = inventory.parameters[operation.id] ?? [];
     if ((operation.method !== 'GET' && operation.method !== 'HEAD') || !parameters.length ||
-        parameters.length > MAX_BINDINGS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization) &&
+        parameters.length > MAX_BINDINGS || parameters.filter((parameter) => parameter.in === 'header').length > MAX_REQUEST_HEADERS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization) &&
           !(parameter.objectFields && parameter.objectSerialization)) || !uniqueQueryNamespaces(parameters) ||
         (inventory.content[operation.id]?.request.length ?? 0) > 0) continue;
     const security = inventory.security[operation.id];
@@ -70,13 +70,13 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   const bindings = normalizeBindings(raw);
   if (!choice || !bindings) throw new Error('INVALID_REQUEST_BINDINGS');
   for (const binding of bindings) {
-    const declared = choice.parameters.find((parameter) => parameter.in === binding.in && parameter.name === binding.name);
+    const declared = choice.parameters.find((parameter) => parameter.in === binding.in && bindingName(binding.in, parameter.name) === binding.name);
     if (!declared || binding.serialization !== (declared.objectSerialization ?? declared.arraySerialization) ||
         binding.pathStyle !== declared.pathStyle ||
         !validDeclaredParameterValue(declared, binding.value)) throw new Error('INVALID_REQUEST_BINDINGS');
   }
   if (choice.parameters.some((parameter) => parameter.required &&
-      !bindings.some((binding) => binding.in === parameter.in && binding.name === parameter.name))) throw new Error('INVALID_REQUEST_BINDINGS');
+      !bindings.some((binding) => binding.in === parameter.in && binding.name === bindingName(binding.in, parameter.name)))) throw new Error('INVALID_REQUEST_BINDINGS');
   const path = serializeBoundTarget(choice.operation.path, bindings);
   if (path === undefined) throw new Error('INVALID_REQUEST_BINDINGS');
   const operation = choice.operation;

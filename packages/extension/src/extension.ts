@@ -19,7 +19,7 @@ import { changeManualOperation, manualInventory } from '../../adapters/src/manua
 import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
 import type { ParameterizedChoice } from '../../adapters/src/request-preview.ts';
 import { validDeclaredParameterValue } from '../../adapters/src/parameter-validation.ts';
-import { normalizeBindings } from '../../core/src/request-bindings.ts';
+import { bindingName, normalizeBindings, serializeRequestHeaders } from '../../core/src/request-bindings.ts';
 import type { RequestBinding } from '../../core/src/request-bindings.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
@@ -198,6 +198,7 @@ class ControlCenter implements vscode.Disposable {
       modal: true,
       detail: [
         plan.request.method + ' ' + plan.request.url,
+        ...Object.entries(serializeRequestHeaders(plan.request.bindings ?? []) ?? {}).map(([name, value]) => labels.requestHeaderTitle + ': ' + name + ': ' + value),
         labels.planHash + ': ' + plan.sha256,
         labels.planExpires + ': ' + new Date(plan.expiresAt).toISOString(),
         labels.environmentBudget + ': ' + plan.request.requestCount,
@@ -257,14 +258,14 @@ class ControlCenter implements vscode.Disposable {
       const serialization = parameter.objectSerialization ?? parameter.arraySerialization;
       const fields = parameter.objectFields;
       const pathStyle = parameter.pathStyle;
-      if ((!type && !fields) || (parameter.in !== 'path' && parameter.in !== 'query')) return;
-      const old = edit ? previous?.bindings?.find((binding) => binding.in === parameter.in && binding.name === parameter.name)?.value : undefined;
-      const makeBinding = (value: string): RequestBinding => ({ in: parameter.in as 'path' | 'query', name: parameter.name, value,
+      if ((!type && !fields) || (parameter.in !== 'path' && parameter.in !== 'query' && parameter.in !== 'header')) return;
+      const old = edit ? previous?.bindings?.find((binding) => binding.in === parameter.in && binding.name === bindingName(binding.in, parameter.name))?.value : undefined;
+      const makeBinding = (value: string): RequestBinding => ({ in: parameter.in as 'path' | 'query' | 'header', name: parameter.name, value,
         ...(serialization ? { serialization } : {}), ...(pathStyle ? { pathStyle } : {}) });
       const value = await vscode.window.showInputBox({
         ...(old === undefined ? {} : { value: old }),
         title: parameter.in + ' · ' + parameter.name + ' (' + (fields ? 'object · ' + serialization : type + (serialization ? '[] · ' + serialization : '')) + (pathStyle ? ' · ' + pathStyle : '') + ')',
-        prompt: (fields ? labels.bindingObjectPrompt + ' ' + fields.map((field) => field.name + ':' + field.type + (field.required ? ' *' : '')).join(', ') : serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional) + (parameter.constrained ? ' ' + labels.bindingConstraintHint : ''),
+        prompt: (fields ? labels.bindingObjectPrompt + ' ' + fields.map((field) => field.name + ':' + field.type + (field.required ? ' *' : '')).join(', ') : serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional) + (parameter.constrained ? ' ' + labels.bindingConstraintHint : '') + (parameter.in === 'header' ? ' ' + labels.requestHeaderHint : ''),
         ignoreFocusOut: true,
         validateInput: (input) => (!parameter.required && input === '') ||
           (validDeclaredParameterValue(parameter, input) && normalizeBindings([makeBinding(input)]) !== undefined)

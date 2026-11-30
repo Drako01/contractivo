@@ -5,15 +5,28 @@ export type ObjectSerialization = 'object-csv' | 'object-pairs' | 'object-form' 
 export type BindingSerialization = ArraySerialization | ObjectSerialization;
 export type ObjectField = Readonly<{ name: string; type: ScalarType; required: boolean }>;
 export const MAX_OBJECT_FIELDS = 8;
-export type BindingLocation = 'path' | 'query';
+export type BindingLocation = 'path' | 'query' | 'header';
 export type PathStyle = 'label' | 'label-explode' | 'matrix' | 'matrix-explode';
 export type RequestBinding = Readonly<{ in: BindingLocation; name: string; value: string; serialization?: BindingSerialization; pathStyle?: PathStyle }>;
 export const MAX_BINDINGS = 12;
 export const MAX_ARRAY_ITEMS = 16;
+export const MAX_REQUEST_HEADERS = 4;
+export const MAX_REQUEST_HEADER_VALUE = 256;
+export const MAX_REQUEST_HEADER_BYTES = 1024;
 
 export function safeBindingName(name: unknown): name is string {
   return typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.~-]{0,63}$/u.test(name) &&
     !/[\r\n]/u.test(name) && !/(?:token|password|secret|credential|authorization|api[_.-]?key|session|cookie|signature)/iu.test(name);
+}
+
+/** Deliberate allowlist: never override routing, credentials, framing or transport-owned headers. */
+export function safeRequestHeaderName(name: unknown): name is string {
+  return safeBindingName(name) && (name.toLowerCase() === 'accept-language' ||
+    /^x-contractivo-test-[a-z][a-z0-9-]{0,39}$/iu.test(name));
+}
+
+export function bindingName(location: BindingLocation, name: string): string {
+  return location === 'header' ? name.toLowerCase() : name;
 }
 
 export function validBindingValue(type: ScalarType, value: unknown): value is string {
@@ -109,43 +122,65 @@ export function normalizeBindings(raw: unknown): readonly RequestBinding[] | und
   if (!Array.isArray(raw) || raw.length > MAX_BINDINGS) return undefined;
   const seen = new Set<string>();
   const result: RequestBinding[] = [];
+  let headerCount = 0, headerBytes = 0;
   for (const item of raw) {
     if (!item || typeof item !== 'object' || Array.isArray(item) ||
         !Object.hasOwn(item, 'in') || !Object.hasOwn(item, 'name') || !Object.hasOwn(item, 'value') ||
-        (item.in !== 'path' && item.in !== 'query') || !safeBindingName(item.name)) return undefined;
+        (item.in !== 'path' && item.in !== 'query' && item.in !== 'header') || !safeBindingName(item.name) ||
+        (item.in === 'header' && !safeRequestHeaderName(item.name))) return undefined;
     const structured = Object.hasOwn(item, 'serialization');
     const styled = Object.hasOwn(item, 'pathStyle');
     if (Object.keys(item).length !== 3 + Number(structured) + Number(styled) ||
         (styled && (item.in !== 'path' || !isPathStyle(item.pathStyle)))) return undefined;
     let value: string;
     if (isObjectSerialization(item.serialization)) {
-      if (!structured || (item.in === 'path' && item.serialization !== 'object-csv' && item.serialization !== 'object-pairs') ||
+      if (!structured || (item.in !== 'query' && item.serialization !== 'object-csv' && item.serialization !== 'object-pairs') ||
           (item.in === 'query' && item.serialization === 'object-pairs')) return undefined;
       const entries = objectBindingEntries(item.value);
       if (!entries) return undefined;
       value = entries.map(([key, part]) => key + ':' + part).join(',');
     } else if (structured) {
-      if (!isArraySerialization(item.serialization) || (item.in === 'path' && item.serialization !== 'csv') ||
+      if (!isArraySerialization(item.serialization) || (item.in !== 'query' && item.serialization !== 'csv') ||
           !arrayBindingValues('string', item.value)) return undefined;
       value = item.value;
     } else {
       if (!validBindingValue('string', item.value)) return undefined;
       value = item.value;
     }
-    const key = item.in + ':' + item.name;
+    const name = bindingName(item.in, item.name);
+    const key = item.in + ':' + name;
     if (seen.has(key)) return undefined;
     seen.add(key);
-    const binding: RequestBinding = Object.freeze({ in: item.in, name: item.name, value,
+    const binding: RequestBinding = Object.freeze({ in: item.in, name, value,
       ...(structured ? { serialization: item.serialization as BindingSerialization } : {}),
       ...(styled ? { pathStyle: item.pathStyle as PathStyle } : {}) });
     // The base collection encoding is canonical and cannot conflict with the declared path style.
     if (styled && (binding.serialization === 'object-pairs' || styledPathSegment(binding) === undefined)) return undefined;
+    if (binding.in === 'header') {
+      const serialized = styledPathSegment(binding);
+      if (serialized === undefined || serialized.length > MAX_REQUEST_HEADER_VALUE ||
+          ++headerCount > MAX_REQUEST_HEADERS || (headerBytes += name.length + serialized.length + 4) > MAX_REQUEST_HEADER_BYTES) return undefined;
+    }
     result.push(binding);
   }
   return Object.freeze(result.sort((a, b) => {
     const left = a.in + ':' + a.name, right = b.in + ':' + b.name;
     return left < right ? -1 : left > right ? 1 : 0;
   }));
+}
+
+/** Derive outbound headers from the exact normalized bindings, never from an arbitrary header map. */
+export function serializeRequestHeaders(raw: unknown): Readonly<Record<string, string>> | undefined {
+  const bindings = normalizeBindings(raw);
+  if (!bindings) return undefined;
+  const result: Record<string, string> = Object.create(null);
+  for (const binding of bindings) {
+    if (binding.in !== 'header') continue;
+    const value = styledPathSegment(binding);
+    if (value === undefined) return undefined;
+    result[binding.name] = value;
+  }
+  return Object.freeze(result);
 }
 
 /** Whole-segment simple path and bounded query serialization. Only the serializer creates delimiters. */

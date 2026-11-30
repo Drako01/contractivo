@@ -1,6 +1,6 @@
 import type { Diagnostic } from './openapi-json.ts';
 import type { MetadataResolver } from './local-reference.ts';
-import { MAX_OBJECT_FIELDS, safeBindingName, safeObjectField } from '../../core/src/request-bindings.ts';
+import { MAX_OBJECT_FIELDS, safeBindingName, safeObjectField, safeRequestHeaderName } from '../../core/src/request-bindings.ts';
 import type { ArraySerialization, ObjectField, ObjectSerialization, PathStyle, ScalarType } from '../../core/src/request-bindings.ts';
 import { compileRootSchema } from '../../core/src/schema-assertion.ts';
 import type { SchemaRule } from '../../core/src/schema-assertion.ts';
@@ -53,7 +53,7 @@ function objectMetadata(schema: Record<string, unknown>, location: unknown, styl
     fields.push(Object.freeze({ name, type, required: required.includes(name) }));
   }
   let serialization: ObjectSerialization;
-  if (location === 'path' && style === 'simple') serialization = explode === true ? 'object-pairs' : 'object-csv';
+  if ((location === 'path' || location === 'header') && style === 'simple') serialization = explode === true ? 'object-pairs' : 'object-csv';
   else if (location === 'path' && (style === 'label' || style === 'matrix')) serialization = 'object-csv';
   else if (location === 'query' && style === 'form') serialization = explode === false ? 'object-csv' : 'object-form';
   else if (location === 'query' && style === 'deepObject' && explode === true) serialization = 'object-deep';
@@ -63,20 +63,21 @@ function objectMetadata(schema: Record<string, unknown>, location: unknown, styl
 
 /** Only explicitly supported primitive, homogeneous array or closed object schemas are executable. */
 function wireMetadata(raw: Record<string, unknown>): SerializationMetadata {
-  if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query') ||
+  if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query' && raw.in !== 'header') ||
+      (raw.in === 'header' && !safeRequestHeaderName(raw.name)) ||
       !isRecord(raw.schema) || Object.hasOwn(raw, 'content') ||
       (raw.style !== undefined && typeof raw.style !== 'string') ||
       (raw.allowReserved !== undefined && raw.allowReserved !== false) ||
       (raw.allowEmptyValue !== undefined && raw.allowEmptyValue !== false) ||
       (raw.explode !== undefined && typeof raw.explode !== 'boolean')) return {};
   if (Object.keys(raw).some((key) => !['name','in','required','schema','description','deprecated','style','explode','allowReserved','allowEmptyValue','example','examples'].includes(key))) return {};
-  const style = raw.style ?? (raw.in === 'path' ? 'simple' : 'form');
+  const style = raw.style ?? (raw.in === 'query' ? 'form' : 'simple');
   const pathStyle: PathStyle | undefined = raw.in === 'path' && (style === 'label' || style === 'matrix')
     ? style === 'label' ? raw.explode === true ? 'label-explode' : 'label' : raw.explode === true ? 'matrix-explode' : 'matrix'
     : undefined;
   const pathMetadata = pathStyle ? { pathStyle } : {};
   const scalar = primitiveSchema(raw.schema);
-  if (scalar && (style === (raw.in === 'path' ? 'simple' : 'form') || pathStyle)) return { scalarType: scalar, ...pathMetadata };
+  if (scalar && (style === (raw.in === 'query' ? 'form' : 'simple') || pathStyle)) return { scalarType: scalar, ...pathMetadata };
   if (raw.schema.type === 'object') {
     const object = objectMetadata(raw.schema, raw.in, style, raw.explode);
     return object.objectFields ? { ...object, ...pathMetadata } : {};
@@ -85,7 +86,7 @@ function wireMetadata(raw: Record<string, unknown>): SerializationMetadata {
   const item = primitiveSchema(raw.schema.items);
   if (!item) return {};
   let serialization: ArraySerialization;
-  if (raw.in === 'path' && (style === 'simple' || pathStyle)) serialization = 'csv';
+  if ((raw.in === 'path' || raw.in === 'header') && (style === 'simple' || pathStyle)) serialization = 'csv';
   else if (raw.in === 'query' && style === 'form') serialization = raw.explode === false ? 'csv' : 'repeat';
   else if (raw.in === 'query' && raw.explode !== true && style === 'spaceDelimited') serialization = 'space';
   else if (raw.in === 'query' && raw.explode !== true && style === 'pipeDelimited') serialization = 'pipe';
@@ -138,7 +139,7 @@ function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic
       diagnostics.push({ code: 'INVALID_PARAMETER', pointer: location });
       continue;
     }
-    const key = JSON.stringify([raw.in, raw.name]);
+    const key = JSON.stringify([raw.in, raw.in === 'header' ? raw.name.toLowerCase() : raw.name]);
     if (result.has(key) || duplicates.has(key)) {
       diagnostics.push({ code: 'DUPLICATE_PARAMETER', pointer: location });
       result.delete(key);

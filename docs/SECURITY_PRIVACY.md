@@ -35,3 +35,7 @@ Persistir metadata y valores mínimos requeridos por aserciones; no body crudo p
 ## Disclosure y operación
 
 Reportar vulnerabilidades por canal privado (GitHub private vulnerability reporting cuando el owner lo active); no publicar secretos en issues. Rotar tokens expuestos. Documentar política de soporte y actualizar threat model por cada superficie. No afirmar certificación OWASP, pentest ni compliance. Workspace no confiable: mostrar documentación y bloquear lecturas sensibles, ejecución y persistencia de configuración.
+
+### Headers sintéticos de solicitud en loopback
+
+Allowlist limitada a `accept-language` y nombres `x-contractivo-test-*` acotados y no sensibles; no auth, cookie, host, framing, proxy, override ni headers arbitrarios. Solo valores ASCII sintéticos con delimitadores generados, límites 4/256/1024 y deduplicación case-insensitive. El transporte reconstruye headers desde bindings canónicos, mantiene `accept-encoding: identity` y `connection: close`, y no sigue redirecciones. El adaptador revalida planes con bindings contra el contrato actual antes de IO. Los valores solo se muestran en consentimiento nativo exacto, no en webview ni resultado de ejecución. No es un mecanismo de secretos.
