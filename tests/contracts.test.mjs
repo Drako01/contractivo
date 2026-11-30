@@ -58,3 +58,23 @@ test('rejects malformed, oversized, deeply nested and unsafe documents', () => {
   assert.throws(() => importOpenApiJson('{"openapi":"3.1.0","paths":{"__proto__":{}}}', 'api.json'), /UNSAFE_KEY/);
   assert.throws(() => importOpenApiJson('{"openapi":"3.1.0","paths":[]}', 'api.json'), /INVALID_PATHS/);
 });
+
+test('JSON rejects duplicate declarations including escaped equivalent keys', () => {
+  for (const input of [
+    '{"openapi":"3.1.0","paths":{},"paths":{}}',
+    '{"openapi":"3.1.0","paths":{"/a":{"get":{},"get":{}}}}',
+    '{"openapi":"3.1.0","paths":{},"x-list":[{"a":1,"\\u0061":2}]}',
+    '{"openapi":"3.1.0","paths":{},"x-value":{"__proto__":0,"__proto__":1}}',
+  ]) {
+    assert.throws(() => importOpenApiJson(input, 'api.json'), /DUPLICATE_JSON_KEY/);
+  }
+});
+
+test('JSON permits repeated keys in independent objects and punctuation inside strings', () => {
+  const input = JSON.stringify({
+    openapi: '3.1.0',
+    paths: { '/a': { get: {} }, '/b': { get: {} } },
+    'x-list': [{ a: '":"{[]}\\' }, { a: 'a' }],
+  });
+  assert.equal(importOpenApiJson(input, 'api.json').operations.length, 2);
+});

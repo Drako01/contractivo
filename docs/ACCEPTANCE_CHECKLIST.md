@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #19 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #20 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -158,3 +158,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #19: SHA `5e34743339784facfd8ba5817d0c03364aab4b16`, Ubuntu / Node 22.16.0 / VS Code 1.99.0, frozen install, typecheck, 48 PASS / 0 FAIL, build y launcher/host smoke trusted y Restricted Mode PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46498079293)); squash merge `60122dd19f5ad4c0effcedbe4d6d780de03fab6b`.
 - RF-02/RF-26/RF-33/RNF-02: paginación independiente de operaciones y diagnósticos (100 por página), límites y navegación sin payload arbitrario, reinicio al cambiar snapshot/root y textos EN/ES/PT-BR. Pruebas de límites y render: NOT RUN/PENDING en SHA nuevo. No se afirma aceptación manual de teclado/foco, rendimiento medido ni ejecución de contratos.
+
+## M1 — décimo séptimo incremento
+
+- PR #20: SHA `b253f6b60b32d082a85988d7fc0c6a98ae9204e2`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46498570240)); squash merge `f3d716e33819ef48d360d7182d7bc15832eabb96`.
+- RF-02/RNF-02/RNF-10: rechazo de claves JSON duplicadas antes de normalizar, incluidas claves con escapes equivalentes; conserva claves repetidas en objetos independientes y cadenas con puntuación. Sin dependencias nuevas ni cambios de UI. Tests NOT RUN/PENDING para el nuevo SHA; no se cierra validación completa de OpenAPI ni seguridad.
