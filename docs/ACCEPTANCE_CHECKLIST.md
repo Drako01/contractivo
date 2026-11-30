@@ -305,3 +305,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #48: SHA `bed6efe0b0ffc6c556092660688cad27dd35882c`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46522428403)); squash merge `4908c7246da9527b434fc999637f06a6c5d67d10`.
 - RF-07/RF-11/RF-26/RF-33/RF-39/RNF-02/RNF-03: hasta cuatro aserciones JSON Pointer ordenadas por una única solicitud; lista acotada e inmutable, duplicados rechazados, cada operando y orden incluidos en hash y consentimiento. Se preserva compatibilidad con una expectativa previa. Alta/edición/baja EN/ES/PT-BR, resultados individuales y resumen sin PASS parcial, sin retención de observaciones. Pruebas de límite, hash, consentimiento, HTTP real y render: NOT RUN/PENDING para nuevo SHA. Rangos fraccionarios, gate visual y E2E integral pendientes.
+
+- CI del primer candidato `dd4c1216f9568579bb6e099c260743a2f6de309a`: [Quality FAIL](https://github.com/Drako01/contractivo/actions/runs/46523459642), `pnpm typecheck` TS18048 en validación de lista; pruebas/build/smoke omitidos por CI. Corrección de narrowing desde `unknown` sin relajar validación; nuevo resultado PENDING.

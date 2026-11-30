@@ -32,8 +32,9 @@ export function validRequestPointerExpectations(request: RequestPreview): boolea
   if (list === undefined) return true;
   if (request.pointerExpectation !== undefined || !Array.isArray(list) || list.length < 1 || list.length > MAX_POINTER_EXPECTATIONS) return false;
   const keys = new Set<string>();
-  for (const item of list) {
-    if (item === undefined || !isPointerExpectation(item)) return false;
+  for (const entry of list) {
+    const item: unknown = entry;
+    if (!isPointerExpectation(item) || item === undefined) return false;
     const key = JSON.stringify([item.pointer, item.operator, item.operand ?? null]);
     if (keys.has(key)) return false;
     keys.add(key);
