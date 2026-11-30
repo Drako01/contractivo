@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
+import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { labelsFor } from './labels.ts';
@@ -51,6 +52,10 @@ class ControlCenter implements vscode.Disposable {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
+        else if (action === 'configure-environment') await this.configureEnvironment(panel);
+        else if (action === 'clear-environment' && this.selected && this.isCurrent(panel, this.selected)) {
+          this.sessions.environment = undefined;
+        }
         else if (action === 'import-contract') await this.importContract(panel);
         else if (this.selected && this.inventory && this.isCurrent(panel, this.selected)) {
           if (action === 'next-operations') this.operationPage++;
@@ -85,6 +90,25 @@ class ControlCenter implements vscode.Disposable {
       this.manualFailed = false;
     }
     this.sessions.select(uri);
+  }
+
+  private async configureEnvironment(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    if (!root || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const input = await vscode.window.showInputBox({
+      title: labels.environmentConfigure,
+      prompt: labels.environmentPrompt,
+      value: this.sessions.environment?.baseUrl ?? 'http://127.0.0.1:8080',
+      ignoreFocusOut: true,
+      validateInput: (value) => {
+        try { localEnvironment(value); return undefined; }
+        catch { return labels.environmentInvalid; }
+      },
+    });
+    if (input === undefined || !this.isCurrent(panel, root)) return;
+    try { this.sessions.environment = localEnvironment(input); }
+    catch { /* Preserve the previous profile on invalid input. */ }
   }
 
   private async importContract(panel: vscode.WebviewPanel): Promise<void> {
@@ -214,6 +238,7 @@ class ControlCenter implements vscode.Disposable {
       hasWorkspace: folders.length > 0,
       project: project?.name,
       inventory: this.inventory,
+      environment: this.sessions.environment,
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,
