@@ -80,3 +80,7 @@ El importador y renderer reconstruyen una proyección canónica con claves exact
 ## Evidencia agregada inicial de escenario
 
 JSON v1 `scenario-run`: índices de pasos y omitidos, hash de plan, timestamps, resultados individuales redactados o razón estable de bloqueo, exit code y digest SHA-256. Los IDs/tags/configs de usuario no se exportan. No se admite importación, comparación ni conversión de este formato agregado todavía. No constituye firma ni prueba de cobertura de negocio.
+
+## Validación y exportación de evidencia agregada
+
+Límite 128 KiB, UTF-8, claves y números canónicos, digest, informes individuales revalidados, índices únicos y partición completa entre ejecutados y omitidos, tiempos y exit codes reconciliados conservadoramente. JUnit de escenario cuenta pasos (no aserciones), omitidos como skipped y bloqueos como error; Markdown incluye aserciones anidadas. Comparación CLI exige reconstrucción exacta y atestación explícita; no se confunde un informe importado con procedencia autenticada.

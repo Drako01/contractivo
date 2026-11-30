@@ -123,3 +123,5 @@ Schema estricto con campos desconocidos rechazados cuando impliquen conducta; ID
 ### Escenario secuencial inicial M3
 
 RF-07/08/12/25/27/28/35/38/39; RNF-02/03/07/08: DSL JSON v1 de hasta 8 pasos GET/HEAD, dependencias anteriores, selección por tag con cierre transitivo y omitidos explícitos, mismo destino loopback, plan offline y hash ligado a inputs exactos y selección, relectura antes de cada IO, presupuesto global 120 s, cancelación, dependencia fallida bloqueada e independientes ejecutables, evidencia redactada por paso y digest agregado. CLI scenario-plan/scenario-run. Tests DSL, selección, HTTP real, seguridad y modificación de fuentes NOT RUN/PENDING para SHA nuevo. Sin variables dinámicas, mutaciones, cleanup, persistencia de escenarios, UI o importación de evidencia agregada; gates parciales.
+
+El gate regression-only utiliza el mismo conjunto de archivos exactos y los timestamps originales para reconstruir los hashes de ambos planes; no permite comparar cambios de configuración como si fueran regresiones de comportamiento. Las filas sin observación quedan unknown o notComparable y bloquean el gate.

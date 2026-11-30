@@ -16,7 +16,12 @@ import type { HttpObservation } from '../../core/src/http-observation.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
+import { prepareScenario, runScenarioCommand } from '../../application/src/scenario-runner.ts';
+import { importScenarioEvidence, parseScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import type { ScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { exportScenarioEvidenceFile } from '../../adapters/src/evidence-file.ts';
+import { summarizeScenario } from './scenario-panel.ts';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
 import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices, validDeclaredJsonBody } from '../../adapters/src/request-preview.ts';
@@ -46,6 +51,7 @@ class ControlCenter implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private readonly sessions = new ProjectSessions();
   private busy = false;
+  private readonly scenarioReports = new Map<string, { report: ScenarioEvidence; imported: boolean }>();
   private runAbort?: AbortController;
   private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion; manualBody: ManualBodyAssertion; manualStatus: ManualStatusAssertion; manualHeaders: readonly ManualHeaderAssertion[]; schema: SchemaAssertion; pointer: PointerAssertion; pointers: readonly PointerAssertion[] };
   private operationPage = 0;
@@ -80,6 +86,7 @@ class ControlCenter implements vscode.Disposable {
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
         else if (action === 'run-plan') await this.runPlan(panel);
+        else if (action === 'scenario-review' || action === 'scenario-import' || action === 'scenario-export' || action === 'scenario-clear') await this.manageScenario(panel, action);
         else if (action === 'evidence-baseline' || action === 'evidence-compare' || action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export' || action === 'evidence-import') await this.manageEvidence(panel, action);
         else if (action === 'approve-plan') await this.approvePlan(panel);
         else if (action === 'revoke-plan' && this.selected && this.isCurrent(panel, this.selected)) {
@@ -191,6 +198,72 @@ class ControlCenter implements vscode.Disposable {
           if (this.runAbort === controller) this.runAbort = undefined;
         }
       });
+  }
+
+  private async manageScenario(panel: vscode.WebviewPanel, action: 'scenario-review'|'scenario-import'|'scenario-export'|'scenario-clear'):Promise<void> {
+    const root=this.selected, folder=localFolders().find(item=>item.uri.toString()===root);
+    if(!root||!folder||!this.isCurrent(panel,root)) return;
+    const current=()=>this.isCurrent(panel,root);
+    const labels=labelsFor(vscode.env.language);
+    try {
+      if(action==='scenario-clear'){this.scenarioReports.delete(root);return;}
+      if(action==='scenario-export'){
+        const report=this.scenarioReports.get(root)?.report;
+        if(!report)return;
+        const picked=await vscode.window.showQuickPick([...evidenceFormats],{placeHolder:labels.evidenceFormat});
+        const format=evidenceFormats.find(item=>item===picked);
+        if(!format||!current())return;
+        const detail=renderScenarioEvidence(report,format);
+        const choice=await vscode.window.showWarningMessage(labels.evidenceExportWarning,{modal:true,detail},labels.evidenceSave,labels.evidenceCopy);
+        if(!current())return;
+        if(choice===labels.evidenceSave){await exportScenarioEvidenceFile(folder.uri.fsPath,report,format,current);if(current())await vscode.window.showInformationMessage(labels.evidenceSaved);}
+        else if(choice===labels.evidenceCopy){await vscode.env.clipboard.writeText(detail);if(current())await vscode.window.showInformationMessage(labels.evidenceCopied);}
+        return;
+      }
+      const picked=await vscode.window.showOpenDialog({defaultUri:folder.uri,canSelectFiles:true,canSelectFolders:false,canSelectMany:false,filters:{JSON:['json']},
+        openLabel:action==='scenario-import'?labels.scenarioImport:labels.scenarioReview});
+      if(!picked?.length||picked[0].scheme!=='file'||!current())return;
+      if(action==='scenario-import'){
+        const report=await importScenarioEvidence(folder.uri.fsPath,picked[0].fsPath);
+        if(!current())return;
+        const confirmed=await vscode.window.showWarningMessage(labels.scenarioImportWarning,{modal:true,detail:renderScenarioEvidence(report,'markdown')},labels.evidenceConfirm);
+        if(confirmed===labels.evidenceConfirm&&current())this.scenarioReports.set(root,{report,imported:true});
+        return;
+      }
+      const path=relative(folder.uri.fsPath,picked[0].fsPath).split(sep).join('/');
+      const tagInput=await vscode.window.showInputBox({prompt:labels.scenarioTag,ignoreFocusOut:true});
+      if(tagInput===undefined||!current())return;
+      const tag=tagInput===''?undefined:tagInput;
+      const plan=await prepareScenario(folder.uri.fsPath,path,tag,Date.now());
+      if(!current())return;
+      // Exact values remain in the native confirmation only, never in the webview.
+      const detail=[labels.planHash+': '+plan.sha256,labels.scenarioOmitted+': '+(plan.omitted.join(', ')||labels.none),
+        ...plan.steps.map(({selected,plan:request})=>[labels.scenarioStep+' '+selected.index+' · '+selected.step.id+' · '+request.request.method+' '+request.request.url,
+          ...Object.entries(serializeRequestHeaders(request.request.bindings??[])??{}).map(([name,value])=>name+': '+value),
+          labels.planHash+': '+request.sha256, 'dependsOn: '+(selected.step.dependsOn.join(', ')||labels.none),labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
+          labels.manualHeadersTitle+': '+headerExpectationsLabel(labels,request.request.headerExpectations),
+          labels.manualBodyExpected+': '+bodyExpectationLabel(labels,request.request.bodyExpectation),
+          labels.pointerTitle+': '+pointerExpectationsLabel(labels,request.request)].join('\n'))].join('\n\n');
+      const confirmed=await vscode.window.showWarningMessage(labels.scenarioRunWarning,{modal:true,detail},labels.runStart);
+      if(confirmed!==labels.runStart||!current())return;
+      await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:labels.scenarioProgress,cancellable:true},async(_progress,token)=>{
+        if(token.isCancellationRequested||!current())return;
+        const controller=new AbortController();
+        this.runAbort=controller;
+        const cancellation=token.onCancellationRequested(()=>controller.abort());
+        let output='';
+        try{
+          const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
+          if(tag!==undefined)values.set('tag',tag);
+          await runScenarioCommand('scenario-run',values,folder.uri.fsPath,{stdout:value=>{output+=value;},stderr:()=>{}},controller.signal,Date.now,current);
+          if(current()&&output)this.scenarioReports.set(root,{report:parseScenarioEvidence(output),imported:false});
+          else if(current()&&!controller.signal.aborted)await vscode.window.showWarningMessage(labels.scenarioFailed);
+        }finally{
+          cancellation.dispose();
+          if(this.runAbort===controller)this.runAbort=undefined;
+        }
+      });
+    }catch{if(current())await vscode.window.showWarningMessage(labels.scenarioFailed);}
   }
 
   private async manageEvidence(panel: vscode.WebviewPanel, action: 'evidence-baseline' | 'evidence-compare' | 'evidence-clear-baseline' | 'evidence-clear' | 'evidence-export' | 'evidence-import'): Promise<void> {
@@ -647,6 +720,7 @@ class ControlCenter implements vscode.Disposable {
   refresh(): void {
     const folders = localFolders();
     this.sessions.reconcile(folders.map((folder) => folder.uri.toString()), vscode.workspace.isTrusted);
+    for(const key of this.scenarioReports.keys())if(!vscode.workspace.isTrusted||!folders.some(folder=>folder.uri.toString()===key))this.scenarioReports.delete(key);
     const project = folders.find((folder) => folder.uri.toString() === this.selected);
     if (!project || !vscode.workspace.isTrusted) {
       this.runAbort?.abort();
@@ -675,6 +749,7 @@ class ControlCenter implements vscode.Disposable {
       approved: this.sessions.isApproved(now),
       observation: this.lastObservation,
       evidence: this.sessions.evidence?.view(now),
+      scenario: this.selected && this.scenarioReports.has(this.selected) ? summarizeScenario(this.scenarioReports.get(this.selected)!.report,this.scenarioReports.get(this.selected)!.imported) : undefined,
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,
@@ -686,6 +761,7 @@ class ControlCenter implements vscode.Disposable {
     this.runAbort?.abort();
     this.lastObservation = undefined;
     this.sessions.reconcile([], false);
+    this.scenarioReports.clear();
     this.pageInventory = undefined;
     this.pageRoot = undefined;
     this.panel?.dispose();
