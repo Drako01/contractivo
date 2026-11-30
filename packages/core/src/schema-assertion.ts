@@ -1,6 +1,8 @@
 import type { Verdict } from './contracts.ts';
 import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
+import { compileNumericRule, matchesNumeric } from './numeric-schema.ts';
+import type { NumericRule } from './numeric-schema.ts';
 
 const types = ['object', 'array', 'string', 'boolean', 'number', 'integer', 'null'] as const;
 type JsonType = (typeof types)[number];
@@ -15,6 +17,7 @@ type SupportedRule = Readonly<{
   length?: Bounds;
   itemCount?: Bounds;
   propertyCount?: Bounds;
+  numeric?: NumericRule;
 }>;
 export type SchemaRule = SupportedRule | Readonly<{ kind: 'unsupported' }>;
 export type SchemaAssertion = Readonly<{
@@ -57,6 +60,7 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
     if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
       'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
+      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
       ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
     const declared = dialect === '3.1' && Array.isArray(value.type) ? value.type : [value.type];
@@ -94,7 +98,10 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
     if (length === false || itemCount === false || propertyCount === false) return undefined;
     if ((length && !expected.includes('string')) || (itemCount && !expected.includes('array')) ||
         (propertyCount && !expected.includes('object'))) return undefined;
+    const numeric = compileNumericRule(value, dialect);
+    if (numeric === false || (numeric && !expected.includes('number') && !expected.includes('integer'))) return undefined;
     return Object.freeze({ kind: 'type', types: Object.freeze(expected),
+      ...(numeric ? { numeric } : {}),
       ...(length ? { length } : {}),
       ...(itemCount ? { itemCount } : {}),
       ...(propertyCount ? { propertyCount } : {}),
@@ -109,6 +116,7 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
 
 function matches(rule: SupportedRule, shape: JsonShape): boolean {
   if (!rule.types.some((type) => type === shape.kind || (type === 'integer' && shape.kind === 'number' && shape.integer))) return false;
+  if (shape.kind === 'number' && rule.numeric && (!shape.decimal || !matchesNumeric(rule.numeric, shape.decimal))) return false;
   if (shape.kind === 'string' && !within(shape.length, rule.length)) return false;
   if (shape.kind === 'array' && !within(shape.items.length, rule.itemCount)) return false;
   if (shape.kind === 'object') {
@@ -127,12 +135,17 @@ function matches(rule: SupportedRule, shape: JsonShape): boolean {
   return true;
 }
 
+function hasNumeric(rule: SupportedRule): boolean {
+  return Boolean(rule.numeric || rule.properties?.some(({ rule: child }) => hasNumeric(child)) ||
+    (rule.items && hasNumeric(rule.items)));
+}
+
 /** No observed names, values, paths or raw errors leave the evaluator. */
 export function assertRootSchema(rule: SchemaRule, json: string | undefined): SchemaAssertion {
   const result = (verdict: Verdict, reason: SchemaAssertion['reason']): SchemaAssertion => Object.freeze({ verdict, reason });
   if (rule.kind === 'unsupported') return result('UNSUPPORTED', 'unsupported');
   if (json === undefined || json.length === 0) return result('INCONCLUSIVE', 'notObserved');
-  const parsed = parseObservedShape(json);
+  const parsed = parseObservedShape(json, hasNumeric(rule));
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
   return matches(rule, parsed.shape) ? result('PASS', 'matched') : result('FAIL', 'typeMismatch');
 }
