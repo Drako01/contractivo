@@ -18,7 +18,7 @@ import { importWorkspaceContract } from '../../adapters/src/workspace-contract.t
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
 import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
 import type { ParameterizedChoice } from '../../adapters/src/request-preview.ts';
-import { arrayBindingValues, validBindingValue } from '../../core/src/request-bindings.ts';
+import { arrayBindingValues, validBindingValue, validObjectBinding } from '../../core/src/request-bindings.ts';
 import type { RequestBinding } from '../../core/src/request-bindings.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
@@ -253,17 +253,18 @@ class ControlCenter implements vscode.Disposable {
     const bindings: RequestBinding[] = [];
     for (const parameter of choice.parameters) {
       const type = parameter.scalarType ?? parameter.arrayItemType;
-      const serialization = parameter.arraySerialization;
-      if (!type || (parameter.in !== 'path' && parameter.in !== 'query')) return;
+      const serialization = parameter.objectSerialization ?? parameter.arraySerialization;
+      const fields = parameter.objectFields;
+      if ((!type && !fields) || (parameter.in !== 'path' && parameter.in !== 'query')) return;
       const old = edit ? previous?.bindings?.find((binding) => binding.in === parameter.in && binding.name === parameter.name)?.value : undefined;
       const value = await vscode.window.showInputBox({
         ...(old === undefined ? {} : { value: old }),
-        title: parameter.in + ' · ' + parameter.name + ' (' + type + (serialization ? '[] · ' + serialization : '') + ')',
-        prompt: (serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional),
+        title: parameter.in + ' · ' + parameter.name + ' (' + (fields ? 'object · ' + serialization : type + (serialization ? '[] · ' + serialization : '')) + ')',
+        prompt: (fields ? labels.bindingObjectPrompt + ' ' + fields.map((field) => field.name + ':' + field.type + (field.required ? ' *' : '')).join(', ') : serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional),
         ignoreFocusOut: true,
         validateInput: (input) => (!parameter.required && input === '') ||
-          (serialization ? arrayBindingValues(type, input) !== undefined : validBindingValue(type, input))
-          ? undefined : serialization ? labels.bindingArrayInvalid : labels.bindingInvalid,
+          (fields ? validObjectBinding(fields, input) : type !== undefined && (serialization ? arrayBindingValues(type, input) !== undefined : validBindingValue(type, input)))
+          ? undefined : fields ? labels.bindingObjectInvalid : serialization ? labels.bindingArrayInvalid : labels.bindingInvalid,
       });
       if (value === undefined || !current()) return;
       if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value, ...(serialization ? { serialization } : {}) });
