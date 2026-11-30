@@ -6,6 +6,7 @@ import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { labelsFor } from './labels.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
+import { ProjectSessions } from './project-sessions.ts';
 
 function localFolders(): readonly vscode.WorkspaceFolder[] {
   if (vscode.env.remoteName) return [];
@@ -14,9 +15,12 @@ function localFolders(): readonly vscode.WorkspaceFolder[] {
 
 class ControlCenter implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
-  private selected?: string;
+  private readonly sessions = new ProjectSessions();
   private busy = false;
-  private inventory?: Inventory;
+
+  private get selected(): string | undefined { return this.sessions.selected; }
+  private get inventory(): Inventory | undefined { return this.sessions.inventory; }
+  private set inventory(value: Inventory | undefined) { this.sessions.inventory = value; }
   private importFailed = false;
   private manualFailed = false;
 
@@ -64,11 +68,10 @@ class ControlCenter implements vscode.Disposable {
     const uri = picked.folder.uri.toString();
     if (!localFolders().some((folder) => folder.uri.toString() === uri)) return;
     if (this.selected !== uri) {
-      this.inventory = undefined;
       this.importFailed = false;
       this.manualFailed = false;
     }
-    this.selected = uri;
+    this.sessions.select(uri);
   }
 
   private async importContract(panel: vscode.WebviewPanel): Promise<void> {
@@ -178,10 +181,9 @@ class ControlCenter implements vscode.Disposable {
 
   refresh(): void {
     const folders = localFolders();
+    this.sessions.reconcile(folders.map((folder) => folder.uri.toString()), vscode.workspace.isTrusted);
     const project = folders.find((folder) => folder.uri.toString() === this.selected);
     if (!project || !vscode.workspace.isTrusted) {
-      this.selected = undefined;
-      this.inventory = undefined;
       this.importFailed = false;
       this.manualFailed = false;
     }
@@ -197,6 +199,7 @@ class ControlCenter implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.sessions.reconcile([], false);
     this.panel?.dispose();
   }
 }
