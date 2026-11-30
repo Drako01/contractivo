@@ -100,7 +100,7 @@ test('unsupported array metadata never silently drops constraints or permits sen
     arr('q','query','string',{allowReserved:true}),arr('token','query','string'),arr('q','header','string'),
     arr('q','cookie','string'),arr('q','query','string',{'x-sensitive':true}),
   ]) assert.deepEqual(parameterizedChoices(parse('/orders',{parameters:[parameter]})),[]);
-  for(const style of ['label','matrix']) assert.deepEqual(parameterizedChoices(parse('/orders/{q}',{parameters:[arr('q','path','string',{style})]})),[]);
+  for(const style of ['deepObject','spaceDelimited','pipeDelimited','form']) assert.deepEqual(parameterizedChoices(parse('/orders/{q}',{parameters:[arr('q','path','string',{style})]})),[]);
   assert.deepEqual(parameterizedChoices(parse('/orders',{parameters:[scalar('q','query','number'),arr('q','query','string')]})),[]);
 });
 

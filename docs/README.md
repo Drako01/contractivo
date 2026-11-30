@@ -1,6 +1,6 @@
 # Contractivo — documentación fundacional
 
-Estado: especificación propuesta, sin implementación. Fecha de referencia: 2026-11-30. Autor: Alejandro Daniel Di Stefano / ArmoTuSitio.
+Índice de especificaciones y guías. Autor: Alejandro Daniel Di Stefano / ArmoTuSitio.
 
 | Documento | Responsabilidad |
 | --- | --- |
@@ -14,9 +14,10 @@ Estado: especificación propuesta, sin implementación. Fecha de referencia: 202
 | [CLI_CI_RELEASE.md](CLI_CI_RELEASE.md) | Automatización, empaquetado y publicación |
 | [ECOSYSTEM.md](ECOSYSTEM.md) | Límites e integración opcional |
 | [ROADMAP.md](ROADMAP.md) | Hitos secuenciales y condiciones de salida |
-| [ACCEPTANCE_CHECKLIST.md](ACCEPTANCE_CHECKLIST.md) | Checklist por requisito, todo pendiente inicialmente |
+| [ACCEPTANCE_CHECKLIST.md](ACCEPTANCE_CHECKLIST.md) | Checklist por requisito y evidencia de aceptación |
 | [PROMPT_MAESTRO.md](PROMPT_MAESTRO.md) | Mandato de continuidad para agentes |
 | [README_ES.md](README_ES.md) | Presentación del producto en español |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Configuración y evaluación local |
 | [REFERENCES.md](REFERENCES.md) | Referencias técnicas y competidores a evaluar |
 
 La fuente de verdad de requisitos es PRODUCT_SCOPE; ROADMAP prioriza; ACCEPTANCE_CHECKLIST registra evidencia. La identidad vive en [branding](../branding/README.md). Las discrepancias se resuelven mediante ADR explícito y actualización de los documentos afectados. No marcar como implementado sin código integrado y pruebas reproducibles.

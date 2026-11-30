@@ -56,7 +56,8 @@ export function parameterizedChoices(inventory: Inventory): readonly Parameteriz
     if (security && (!security.complete || security.alternatives.some((alternative) => alternative.length > 0))) continue;
     const dummy = parameters.filter((parameter) => parameter.in === 'path').map((parameter) =>
       ({ in: parameter.in, name: parameter.name, value: parameter.objectFields ? parameter.objectFields[0].name + ':synthetic' : 'synthetic',
-        ...(parameter.objectSerialization || parameter.arraySerialization ? { serialization: parameter.objectSerialization ?? parameter.arraySerialization } : {}) }));
+        ...(parameter.objectSerialization || parameter.arraySerialization ? { serialization: parameter.objectSerialization ?? parameter.arraySerialization } : {}),
+        ...(parameter.pathStyle ? { pathStyle: parameter.pathStyle } : {}) }));
     if (serializeBoundTarget(operation.path, dummy) === undefined) continue;
     choices.push(Object.freeze({ operation, parameters }));
   }
@@ -71,6 +72,7 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   for (const binding of bindings) {
     const declared = choice.parameters.find((parameter) => parameter.in === binding.in && parameter.name === binding.name);
     if (!declared || binding.serialization !== (declared.objectSerialization ?? declared.arraySerialization) ||
+        binding.pathStyle !== declared.pathStyle ||
         !validDeclaredParameterValue(declared, binding.value)) throw new Error('INVALID_REQUEST_BINDINGS');
   }
   if (choice.parameters.some((parameter) => parameter.required &&

@@ -19,6 +19,7 @@ import { changeManualOperation, manualInventory } from '../../adapters/src/manua
 import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
 import type { ParameterizedChoice } from '../../adapters/src/request-preview.ts';
 import { validDeclaredParameterValue } from '../../adapters/src/parameter-validation.ts';
+import { normalizeBindings } from '../../core/src/request-bindings.ts';
 import type { RequestBinding } from '../../core/src/request-bindings.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
@@ -255,19 +256,22 @@ class ControlCenter implements vscode.Disposable {
       const type = parameter.scalarType ?? parameter.arrayItemType;
       const serialization = parameter.objectSerialization ?? parameter.arraySerialization;
       const fields = parameter.objectFields;
+      const pathStyle = parameter.pathStyle;
       if ((!type && !fields) || (parameter.in !== 'path' && parameter.in !== 'query')) return;
       const old = edit ? previous?.bindings?.find((binding) => binding.in === parameter.in && binding.name === parameter.name)?.value : undefined;
+      const makeBinding = (value: string): RequestBinding => ({ in: parameter.in as 'path' | 'query', name: parameter.name, value,
+        ...(serialization ? { serialization } : {}), ...(pathStyle ? { pathStyle } : {}) });
       const value = await vscode.window.showInputBox({
         ...(old === undefined ? {} : { value: old }),
-        title: parameter.in + ' · ' + parameter.name + ' (' + (fields ? 'object · ' + serialization : type + (serialization ? '[] · ' + serialization : '')) + ')',
+        title: parameter.in + ' · ' + parameter.name + ' (' + (fields ? 'object · ' + serialization : type + (serialization ? '[] · ' + serialization : '')) + (pathStyle ? ' · ' + pathStyle : '') + ')',
         prompt: (fields ? labels.bindingObjectPrompt + ' ' + fields.map((field) => field.name + ':' + field.type + (field.required ? ' *' : '')).join(', ') : serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional) + (parameter.constrained ? ' ' + labels.bindingConstraintHint : ''),
         ignoreFocusOut: true,
         validateInput: (input) => (!parameter.required && input === '') ||
-          validDeclaredParameterValue(parameter, input)
+          (validDeclaredParameterValue(parameter, input) && normalizeBindings([makeBinding(input)]) !== undefined)
           ? undefined : parameter.constrained ? labels.bindingConstraintInvalid : fields ? labels.bindingObjectInvalid : serialization ? labels.bindingArrayInvalid : labels.bindingInvalid,
       });
       if (value === undefined || !current()) return;
-      if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value, ...(serialization ? { serialization } : {}) });
+      if (value !== '') bindings.push(makeBinding(value));
     }
     try {
       const preview = edit && previous
