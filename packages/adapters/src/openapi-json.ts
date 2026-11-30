@@ -173,7 +173,8 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       if (diagnostics.length === beforeParameters) {
         inspectPathBindings(path, parameters[operation.id], pointer(location, key), diagnostics);
       }
-      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata);
+      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata,
+        dialect === '3.1' && root.jsonSchemaDialect !== undefined ? 'unsupported' : dialect);
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
         ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
         : inheritedSecurity;

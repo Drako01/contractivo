@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #32 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #33 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
-| RF-10 Schema | Pendiente | Dialectos y unsupported no PASS | M2 |
+| RF-10 Schema | Parcial: validación JSON de esquemas limitados al tipo raíz, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
@@ -49,7 +49,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 
 - Cada PR de desarrollo debe actualizar este checklist y ROADMAP.md antes de abrirse, identificando RF/RNF afectados, alcance implementado, limitaciones y gates restantes.
 - Registrar resultados del CI con SHA exacto y enlace al run. Si el CI del propio PR todavía no terminó, registrar NOT RUN/PENDING y reconciliar la evidencia en el siguiente PR, sin inventar aprobaciones ni generar commits que invaliden el SHA validado.
-- Estado actual: 13 RF parciales, 27 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
+- Estado actual: 14 RF parciales, 26 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
 
 ## Requisitos no funcionales y release
 
@@ -225,3 +225,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #32: SHA `f56eac5d04754be46f516f11da611b7aa99bd185`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46508094153)); squash merge `b9ddeba7830c34965487d1b102b740a8b32b11d1`.
 - RF-07/RF-09/RF-26/RF-33/RF-39/RNF-03/RNF-07: expectativa manual opcional de cuerpo presente/ausente, seleccionada nativamente, ligada al hash exacto, visible en preview/plan y consentimiento, cambio invalida autorización. Aserción independiente de cobertura declarada de PR #32 y sin retención de bytes; HEAD/204/304 y redirecciones no prueban ausencia en red. Tests unitarios, integración loopback y localización NOT RUN/PENDING para SHA nuevo. Sin validación de contenido/schema, otros operadores HTTP ni aceptación visual/manual completa.
+
+## M2 — undécimo incremento
+
+- PR #33: SHA `45575b62886d111918bb6146828666f6c60e3eaf`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46508476395)); squash merge `46c108e7d12e15b9c5614fdc933edc7b5adfa2fe`.
+- RF-10/RF-26/RF-33/RF-39/RNF-02/RNF-03: esquemas JSON limitados a tipo raíz, nullable 3.0, uniones de tipos 3.1, comprobación decimal de integer sin redondeo, selección de status/media y rechazo conservador de keywords/dialectos no soportados. Buffer transitorio dentro del presupuesto ya autorizado, no retención de payload ni ejemplos. Pruebas core, fixture real y localización NOT RUN/PENDING para SHA nuevo. Composición, referencias de schemas, propiedades, formatos, restricciones y E2E siguen pendientes.

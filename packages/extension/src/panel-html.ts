@@ -1,4 +1,5 @@
 import type { BodyAssertion } from '../../core/src/body-assertion.ts';
+import type { SchemaAssertion } from '../../core/src/schema-assertion.ts';
 import type { ManualBodyAssertion } from '../../core/src/manual-body-assertion.ts';
 import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
@@ -23,7 +24,7 @@ export type PanelState = Readonly<{
   preview?: RequestPreview;
   plan?: ExecutionPlan;
   approved?: boolean;
-  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion }>;
+  observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; schema?: SchemaAssertion }>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
   operationPage?: number;
@@ -174,6 +175,15 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<p role="status"><strong>' + e(manualBody.verdict) + '</strong> · ' + e(manualBodyReasons[manualBody.reason]) + '</p><dl>' +
     '<div><dt>' + e(labels.manualBodyExpected) + '</dt><dd>' + e(bodyExpectationLabel(labels, manualBody.expected)) + '</dd></div></dl><p>' +
     e(labels.manualBodyScope) + '</p></section>';
+  const schema = observed?.schema;
+  const schemaReasons = {
+    matched: labels.schemaMatched, typeMismatch: labels.schemaMismatch, invalidJson: labels.schemaInvalidJson,
+    unsupported: labels.schemaUnsupported, notObserved: labels.mediaNotObserved, noExpectation: labels.schemaNone,
+  };
+  const schemaSection = !schema ? '' :
+    '<section class="panel" aria-labelledby="schema-assertion"><h2 id="schema-assertion">' + e(labels.schemaTitle) + '</h2>' +
+    '<p role="status"><strong>' + e(schema.verdict) + '</strong> · ' + e(schemaReasons[schema.reason]) + '</p><p>' +
+    e(labels.schemaScope) + '</p></section>';
   const details = !inventory ? '' :
     '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(manual ? labels.manualSource : inventory.source.path) +
     '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(manual ? labels.manual : inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
@@ -219,6 +229,6 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '</style></head><body><main><header><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#14212D"/><path d="M37 23L20 50L37 77M63 23L80 50L63 77" fill="none" stroke="#36D4C4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 50L46 60L66 40" fill="none" stroke="#A594FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Contractivo</h1><span class="tag">' + e(selected ?? labels.none) + '</span></header>' +
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
-    environmentSection + previewSection + planSection + observationSection + assertionSection + mediaSection + headerSection + bodySection + manualBodySection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
+    environmentSection + previewSection + planSection + observationSection + assertionSection + mediaSection + headerSection + bodySection + manualBodySection + schemaSection + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
     '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }

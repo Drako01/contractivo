@@ -167,6 +167,13 @@ const catalog = {
     "manualBodyNotObserved": "No complete body observation.",
     "manualBodySuppressed": "HTTP parsing may suppress this body; wire absence is not verified.",
     "manualBodyScope": "Manual byte-presence assertion only; no body content retained or validated.",
+    "schemaTitle": "Response JSON schema",
+    "schemaMatched": "Root type matches the supported schema.",
+    "schemaMismatch": "Root type contradicts the schema.",
+    "schemaInvalidJson": "Response is not valid UTF-8 JSON.",
+    "schemaUnsupported": "Schema or media representation is outside the supported subset.",
+    "schemaNone": "No response schema declared.",
+    "schemaScope": "Type-only schemas; unsupported keywords cannot pass. No raw payload retained.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -335,6 +342,13 @@ const catalog = {
     "manualBodyNotObserved": "No hay observación completa del cuerpo.",
     "manualBodySuppressed": "El parser HTTP puede omitir este cuerpo; no se verifica la ausencia en la red.",
     "manualBodyScope": "Aserción manual de presencia de bytes; no se conserva ni valida el contenido del cuerpo.",
+    "schemaTitle": "Esquema JSON de respuesta",
+    "schemaMatched": "El tipo raíz coincide con el esquema soportado.",
+    "schemaMismatch": "El tipo raíz contradice el esquema.",
+    "schemaInvalidJson": "La respuesta no es JSON UTF-8 válido.",
+    "schemaUnsupported": "Esquema o representación fuera del subconjunto soportado.",
+    "schemaNone": "No se declaró un esquema de respuesta.",
+    "schemaScope": "Solo esquemas de tipo raíz; las palabras clave no soportadas no aprueban. No se conserva el cuerpo.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -503,6 +517,13 @@ const catalog = {
     "manualBodyNotObserved": "Não há observação completa do corpo.",
     "manualBodySuppressed": "O parser HTTP pode suprimir este corpo; a ausência na rede não é verificada.",
     "manualBodyScope": "Asserção manual de presença de bytes; o conteúdo do corpo não é mantido nem validado.",
+    "schemaTitle": "Esquema JSON da resposta",
+    "schemaMatched": "O tipo raiz corresponde ao esquema suportado.",
+    "schemaMismatch": "O tipo raiz contradiz o esquema.",
+    "schemaInvalidJson": "A resposta não é JSON UTF-8 válido.",
+    "schemaUnsupported": "Esquema ou representação fora do subconjunto suportado.",
+    "schemaNone": "Nenhum esquema de resposta declarado.",
+    "schemaScope": "Apenas esquemas de tipo raiz; palavras-chave não suportadas não passam. O corpo não é mantido.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;

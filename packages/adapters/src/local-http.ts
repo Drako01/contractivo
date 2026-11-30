@@ -8,7 +8,8 @@ import { isBodyExpectation, isLiteralRequestPath } from '../../core/src/request-
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
-export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[]) => void): Promise<HttpObservation> {
+export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[]) => void,
+  inspectBody?: (observation: HttpObservation, contentTypes: readonly string[], body: Uint8Array) => void): Promise<HttpObservation> {
   const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
   let target: URL;
@@ -79,16 +80,23 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
           return;
         }
         let bytes = 0;
+        const chunks: Buffer[] = [];
         res.on('data', (chunk: Buffer) => {
+          if (settled) return;
           bytes += chunk.length;
-          if (bytes > max) finish(result('responseLimit'));
+          if (bytes > max) { chunks.length = 0; finish(result('responseLimit')); return; }
+          if (inspectBody) chunks.push(chunk);
         });
         res.on('end', () => {
           if (settled) return;
           if (!res.complete) { finish(result('connection')); return; }
           const observation = Object.freeze({ outcome: 'observed' as const, status, bytes });
           // Only the trusted assertion adapter sees transient media values and header names.
-          try { inspectHeaders?.(observation, res.headersDistinct['content-type'] ?? [], Object.keys(res.headersDistinct)); }
+          try {
+            const contentTypes = res.headersDistinct['content-type'] ?? [];
+            inspectHeaders?.(observation, contentTypes, Object.keys(res.headersDistinct));
+            if (inspectBody) inspectBody(observation, contentTypes, Buffer.concat(chunks, bytes));
+          }
           catch { finish(result('connection')); return; }
           finish(observation);
         });

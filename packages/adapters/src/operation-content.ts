@@ -1,9 +1,11 @@
 import type { Diagnostic } from './openapi-json.ts';
+import { compileRootSchema } from '../../core/src/schema-assertion.ts';
+import type { SchemaRule } from '../../core/src/schema-assertion.ts';
 import type { MetadataResolver } from './local-reference.ts';
 
 export type DeclaredContent = Readonly<{
   request: readonly string[];
-  responses: readonly Readonly<{ status: string; mediaTypes: readonly string[]; requiredHeaders?: readonly string[] }>[];
+  responses: readonly Readonly<{ status: string; mediaTypes: readonly string[]; requiredHeaders?: readonly string[]; schemaRules?: readonly Readonly<{ media: string; rule: SchemaRule }>[] }>[];
 }>;
 
 const MAX_RESPONSES = 32;
@@ -77,6 +79,7 @@ export function declaredContent(
   location: string,
   diagnostics: Diagnostic[],
   resolve: MetadataResolver,
+  schemaDialect: '3.0' | '3.1' | 'unsupported' = 'unsupported',
 ): DeclaredContent {
   let request = EMPTY;
   if (operation.requestBody !== undefined) {
@@ -108,8 +111,16 @@ export function declaredContent(
           continue;
         }
         const headers = requiredHeaders(definition.value.headers, at + '/headers', diagnostics, resolve);
+        const mediaTypes = contentTypes(definition.value.content, at + '/content', diagnostics);
+        const schemaRules = record(definition.value.content) ? mediaTypes.flatMap((media) => {
+          const entry = (definition.value as Record<string, unknown>).content as Record<string, unknown>;
+          const representation = entry[media];
+          return record(representation) && Object.hasOwn(representation, 'schema')
+            ? [Object.freeze({ media, rule: compileRootSchema(representation.schema, schemaDialect) })] : [];
+        }) : [];
         responses.push(Object.freeze({
-          status, mediaTypes: contentTypes(definition.value.content, at + '/content', diagnostics),
+          status, mediaTypes,
+          ...(schemaRules.length ? { schemaRules: Object.freeze(schemaRules) } : {}),
           ...(headers.length ? { requiredHeaders: headers } : {}),
         }));
       }
