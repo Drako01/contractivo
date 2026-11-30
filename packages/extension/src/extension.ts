@@ -307,6 +307,7 @@ class ControlCenter implements vscode.Disposable {
     this.operationPage = inventoryPage(this.inventory?.operations ?? [], this.operationPage).page;
     this.diagnosticPage = inventoryPage(this.inventory?.diagnostics ?? [], this.diagnosticPage).page;
     if (!this.panel) return;
+    const now = Date.now();
     this.panel.webview.html = renderPanel(randomBytes(16).toString('hex'), labelsFor(vscode.env.language), {
       trusted: vscode.workspace.isTrusted,
       hasWorkspace: folders.length > 0,
@@ -314,8 +315,8 @@ class ControlCenter implements vscode.Disposable {
       inventory: this.inventory,
       environment: this.sessions.environment,
       preview: this.sessions.preview,
-      plan: this.sessions.plan(Date.now()),
-      approved: this.sessions.isApproved(Date.now()),
+      plan: this.sessions.plan(now),
+      approved: this.sessions.isApproved(now),
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,

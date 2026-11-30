@@ -103,7 +103,7 @@ export class ProjectSessions {
     if (this.root !== root) {
       this.requestPreview = undefined;
       this.executionPlan = undefined;
-    this.approvedPlan = undefined;
+      this.approvedPlan = undefined;
       this.projectId = randomBytes(16).toString('hex');
     }
     this.root = root;
@@ -122,7 +122,7 @@ export class ProjectSessions {
       this.projectId = undefined;
       this.requestPreview = undefined;
       this.executionPlan = undefined;
-    this.approvedPlan = undefined;
+      this.approvedPlan = undefined;
     }
   }
 }
