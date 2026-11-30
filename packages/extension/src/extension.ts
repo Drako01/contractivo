@@ -7,6 +7,7 @@ import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { labelsFor } from './labels.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
 import { ProjectSessions } from './project-sessions.ts';
+import { inventoryPage } from './inventory-page.ts';
 
 function localFolders(): readonly vscode.WorkspaceFolder[] {
   if (vscode.env.remoteName) return [];
@@ -17,6 +18,10 @@ class ControlCenter implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private readonly sessions = new ProjectSessions();
   private busy = false;
+  private operationPage = 0;
+  private diagnosticPage = 0;
+  private pageInventory?: Inventory;
+  private pageRoot?: string;
 
   private get selected(): string | undefined { return this.sessions.selected; }
   private get inventory(): Inventory | undefined { return this.sessions.inventory; }
@@ -44,7 +49,13 @@ class ControlCenter implements vscode.Disposable {
         if (action === 'select-project') await this.selectProject(panel);
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
-        else await this.importContract(panel);
+        else if (action === 'import-contract') await this.importContract(panel);
+        else if (this.selected && this.inventory && this.isCurrent(panel, this.selected)) {
+          if (action === 'next-operations') this.operationPage++;
+          else if (action === 'previous-operations') this.operationPage--;
+          else if (action === 'next-diagnostics') this.diagnosticPage++;
+          else if (action === 'previous-diagnostics') this.diagnosticPage--;
+        }
       } finally {
         this.busy = false;
         this.refresh();
@@ -187,6 +198,14 @@ class ControlCenter implements vscode.Disposable {
       this.importFailed = false;
       this.manualFailed = false;
     }
+    if (this.pageInventory !== this.inventory || this.pageRoot !== this.selected) {
+      this.operationPage = 0;
+      this.diagnosticPage = 0;
+      this.pageInventory = this.inventory;
+      this.pageRoot = this.selected;
+    }
+    this.operationPage = inventoryPage(this.inventory?.operations ?? [], this.operationPage).page;
+    this.diagnosticPage = inventoryPage(this.inventory?.diagnostics ?? [], this.diagnosticPage).page;
     if (!this.panel) return;
     this.panel.webview.html = renderPanel(randomBytes(16).toString('hex'), labelsFor(vscode.env.language), {
       trusted: vscode.workspace.isTrusted,
@@ -195,11 +214,15 @@ class ControlCenter implements vscode.Disposable {
       inventory: this.inventory,
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
+      operationPage: this.operationPage,
+      diagnosticPage: this.diagnosticPage,
     });
   }
 
   dispose(): void {
     this.sessions.reconcile([], false);
+    this.pageInventory = undefined;
+    this.pageRoot = undefined;
     this.panel?.dispose();
   }
 }
