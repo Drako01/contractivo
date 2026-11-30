@@ -1,3 +1,4 @@
+import { scalarIdentity } from './json-identity.ts';
 import type { Verdict } from './contracts.ts';
 import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
@@ -84,33 +85,13 @@ function equalShape(found: JsonShape, expected: JsonShape): boolean {
   }
 }
 
-/** A type-tagged scalar identity. Canonical decimal normalization avoids rounding
- * and quadratic pairwise comparisons. Objects and arrays are not supported keys.
- */
-function scalarKey(shape: JsonShape): string | undefined {
-  switch (shape.kind) {
-    case 'null': return 'null';
-    case 'boolean': return shape.value === undefined ? undefined : 'boolean:' + shape.value;
-    case 'string': return shape.value === undefined ? undefined : 'string:' + shape.value;
-    case 'number': {
-      if (!shape.decimal) return undefined;
-      const { coefficient, exponent } = shape.decimal;
-      if (coefficient === 0n) return 'number:0';
-      const digits = coefficient.toString();
-      const normalized = digits.replace(/0+$/u, '');
-      return 'number:' + normalized + 'e' + (exponent + digits.length - normalized.length);
-    }
-    default: return undefined;
-  }
-}
-
 function uniqueBy(found: JsonShape, tokens: readonly string[]): boolean {
   if (found.kind !== 'array') return false;
   const seen = new Set<string>();
   for (const item of found.items) {
     const value = locate(item, tokens);
     if (!value) return false;
-    const key = scalarKey(value);
+    const key = scalarIdentity(value);
     if (key === undefined || seen.has(key)) return false;
     seen.add(key);
   }

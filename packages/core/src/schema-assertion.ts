@@ -1,3 +1,4 @@
+import { compileLiteralIdentity, shapeIdentity } from './json-identity.ts';
 import type { Verdict } from './contracts.ts';
 import { parseObservedShape } from './json-shape.ts';
 import type { JsonShape } from './json-shape.ts';
@@ -9,7 +10,6 @@ import type { SchemaFormat } from './schema-format.ts';
 const types = ['object', 'array', 'string', 'boolean', 'number', 'integer', 'null'] as const;
 type JsonType = (typeof types)[number];
 type Bounds = Readonly<{ min?: number; max?: number }>;
-type Scalar = string | number | boolean | null;
 const compositionKeys = ['allOf', 'anyOf', 'oneOf'] as const;
 type Composition = Readonly<{ kind: (typeof compositionKeys)[number]; rules: readonly SupportedRule[] }>;
 type SupportedRule = Readonly<{
@@ -24,8 +24,13 @@ type SupportedRule = Readonly<{
   propertyCount?: Bounds;
   numeric?: NumericRule;
   format?: SchemaFormat;
-  enum?: readonly Scalar[];
-  const?: Scalar;
+  enum?: readonly string[];
+  const?: string;
+  uniqueItems?: boolean;
+  prefixItems?: readonly SupportedRule[];
+  contains?: Readonly<{ rule: SupportedRule; bounds: Bounds }>;
+  dependentRequired?: readonly Readonly<{ name: string; required: readonly string[] }>[];
+  propertyNames?: SupportedRule;
   composition?: readonly Composition[];
   not?: SupportedRule;
   conditional?: Readonly<{ condition: SupportedRule; then?: SupportedRule; otherwise?: SupportedRule }>;
@@ -44,20 +49,6 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 function safeName(name: unknown): name is string {
   return typeof name === 'string' && name.length <= 256;
-}
-
-function isScalar(value: unknown, exactIntegerSource: boolean): value is Scalar {
-  return value === null || typeof value === 'boolean' ||
-    (typeof value === 'string' && value.length <= 1024) ||
-    (typeof value === 'number' && exactIntegerSource && Number.isSafeInteger(value));
-}
-
-function matchesScalar(value: Scalar, shape: JsonShape): boolean {
-  if (value === null) return shape.kind === 'null';
-  if (typeof value === 'number') return shape.kind === 'number' && !!shape.decimal &&
-    matchesNumeric({ minimum: { value, exclusive: false }, maximum: { value, exclusive: false } }, shape.decimal);
-  if (typeof value === 'string') return shape.kind === 'string' && shape.value === value;
-  return shape.kind === 'boolean' && shape.value === value;
 }
 
 /** Bounds are nonnegative integers; reject values that cannot be represented exactly. */
@@ -99,22 +90,27 @@ export function compileRootSchema(
       return resolved;
     }
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
-      'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
+      'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties', 'uniqueItems',
       'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys, 'not', 'enum', 'format',
-      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples', 'if', 'then', 'else', 'const'])];
+      ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples', 'if', 'then', 'else', 'const', 'prefixItems', 'contains', 'minContains', 'maxContains', 'dependentRequired', 'propertyNames'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
     const explicitType = Object.hasOwn(value, 'type');
-    let enumeration: readonly Scalar[] | undefined;
+    let enumeration: readonly string[] | undefined;
     if (Object.hasOwn(value, 'enum')) {
-      if (!Array.isArray(value.enum) || !value.enum.length || value.enum.length > 64 ||
-          !value.enum.every((entry): entry is Scalar => isScalar(entry, exactIntegerSource)) ||
-          new Set(value.enum).size !== value.enum.length) return undefined;
-      enumeration = Object.freeze([...value.enum]);
+      if (!Array.isArray(value.enum) || !value.enum.length || value.enum.length > 64) return undefined;
+      const keys = new Set<string>();
+      let total = 0;
+      for (const entry of value.enum) {
+        const key = compileLiteralIdentity(entry, exactIntegerSource);
+        if (key === undefined || keys.has(key) || (total += key.length) > 32768) return undefined;
+        keys.add(key);
+      }
+      enumeration = Object.freeze([...keys]);
     }
-    let constant: Scalar | undefined;
+    let constant: string | undefined;
     if (Object.hasOwn(value, 'const')) {
-      if (!isScalar(value.const, exactIntegerSource)) return undefined;
-      constant = value.const;
+      constant = compileLiteralIdentity(value.const, exactIntegerSource);
+      if (constant === undefined) return undefined;
     }
     const compositions: Composition[] = [];
     for (const kind of compositionKeys) {
@@ -188,6 +184,48 @@ export function compileRootSchema(
       items = compile(value.items, depth + 1);
       if (!items) return undefined;
     }
+    let uniqueItems: boolean | undefined;
+    if (Object.hasOwn(value, 'uniqueItems')) {
+      if (!expected.includes('array') || typeof value.uniqueItems !== 'boolean') return undefined;
+      uniqueItems = value.uniqueItems;
+    }
+    let prefixItems: readonly SupportedRule[] | undefined;
+    if (Object.hasOwn(value, 'prefixItems')) {
+      if (!expected.includes('array') || !Array.isArray(value.prefixItems) ||
+          !value.prefixItems.length || value.prefixItems.length > 16) return undefined;
+      const prefix: SupportedRule[] = [];
+      for (const child of value.prefixItems) {
+        const compiled = compile(child, depth + 1);
+        if (!compiled) return undefined;
+        prefix.push(compiled);
+      }
+      prefixItems = Object.freeze(prefix);
+    }
+    let contains: SupportedRule['contains'];
+    if (Object.hasOwn(value, 'contains')) {
+      if (!expected.includes('array')) return undefined;
+      const child = compile(value.contains, depth + 1);
+      const limits = bounds(value, 'minContains', 'maxContains');
+      if (!child || limits === false || (limits && !exactIntegerSource)) return undefined;
+      contains = Object.freeze({ rule: child, bounds: Object.freeze({ min: 1, ...limits }) });
+    } else if (Object.hasOwn(value, 'minContains') || Object.hasOwn(value, 'maxContains')) return undefined;
+    let dependentRequired: SupportedRule['dependentRequired'];
+    if (Object.hasOwn(value, 'dependentRequired')) {
+      if (!expected.includes('object') || !record(value.dependentRequired) || Object.keys(value.dependentRequired).length > 64) return undefined;
+      const dependencies: { name: string; required: readonly string[] }[] = [];
+      for (const [name, names] of Object.entries(value.dependentRequired)) {
+        if (!safeName(name) || !Array.isArray(names) || names.length > 64 ||
+            !names.every(safeName) || new Set(names).size !== names.length) return undefined;
+        dependencies.push(Object.freeze({ name, required: Object.freeze([...names]) }));
+      }
+      dependentRequired = Object.freeze(dependencies);
+    }
+    let propertyNames: SupportedRule | undefined;
+    if (Object.hasOwn(value, 'propertyNames')) {
+      if (!expected.includes('object')) return undefined;
+      propertyNames = compile(value.propertyNames, depth + 1);
+      if (!propertyNames) return undefined;
+    }
     const length = bounds(value, 'minLength', 'maxLength');
     const itemCount = bounds(value, 'minItems', 'maxItems');
     const propertyCount = bounds(value, 'minProperties', 'maxProperties');
@@ -212,6 +250,11 @@ export function compileRootSchema(
       ...(required.length ? { required: Object.freeze(required) } : {}),
       ...(additionalProperties !== undefined ? { additionalProperties } : {}),
       ...(items ? { items } : {}),
+      ...(uniqueItems !== undefined ? { uniqueItems } : {}),
+      ...(prefixItems ? { prefixItems } : {}),
+      ...(contains ? { contains } : {}),
+      ...(dependentRequired ? { dependentRequired } : {}),
+      ...(propertyNames ? { propertyNames } : {}),
     });
   };
   return compile(raw, 0) ?? Object.freeze({ kind: 'unsupported' });
@@ -227,8 +270,12 @@ function spend(budget: MatchBudget): boolean {
 function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): boolean {
   if (!spend(budget)) return false;
   if (!rule.types.some((type) => type === shape.kind || (type === 'integer' && shape.kind === 'number' && shape.integer))) return false;
-  if (rule.const !== undefined && (!spend(budget) || !matchesScalar(rule.const, shape))) return false;
-  if (rule.enum && !rule.enum.some((value) => spend(budget) && matchesScalar(value, shape))) return false;
+  if (rule.const !== undefined || rule.enum) {
+    const key = shapeIdentity(shape, () => spend(budget));
+    if (key === undefined) return false;
+    if (rule.const !== undefined && rule.const !== key) return false;
+    if (rule.enum && !rule.enum.includes(key)) return false;
+  }
   if (budget.exhausted) return false;
   if (rule.format) {
     const matched = matchesFormat(rule.format, shape);
@@ -244,9 +291,14 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
   if (shape.kind === 'object') {
     if (!within(shape.properties.size, rule.propertyCount)) return false;
     if (rule.required?.some((name) => !shape.properties.has(name))) return false;
+    for (const dependency of rule.dependentRequired ?? []) {
+      if (!spend(budget)) return false;
+      if (shape.properties.has(dependency.name) && dependency.required.some((name) => !shape.properties.has(name))) return false;
+    }
     const declared = new Map(rule.properties?.map(({ name, rule }) => [name, rule]));
     for (const [name, child] of shape.properties) {
       if (!spend(budget)) return false;
+      if (rule.propertyNames && !matches(rule.propertyNames, { kind: 'string', value: name, length: [...name].length }, budget)) return false;
       const property = declared.get(name);
       if (property) {
         if (!matches(property, child, budget)) return false;
@@ -256,9 +308,32 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
       }
     }
   }
-  if (shape.kind === 'array' && rule.items) {
-    const items = rule.items;
-    if (shape.items.some((child) => !matches(items, child, budget))) return false;
+  if (shape.kind === 'array') {
+    if (rule.uniqueItems) {
+      const seen = new Set<string>();
+      for (const child of shape.items) {
+        const key = shapeIdentity(child, () => spend(budget));
+        if (key === undefined || seen.has(key)) return false;
+        seen.add(key);
+      }
+    }
+    const prefix = rule.prefixItems ?? [];
+    for (let index = 0; index < Math.min(prefix.length, shape.items.length); index++) {
+      if (!matches(prefix[index], shape.items[index], budget)) return false;
+    }
+    if (rule.items) {
+      for (let index = prefix.length; index < shape.items.length; index++) {
+        if (!matches(rule.items, shape.items[index], budget)) return false;
+      }
+    }
+    if (rule.contains) {
+      let count = 0;
+      for (const child of shape.items) {
+        if (matches(rule.contains.rule, child, budget)) count++;
+        if (budget.exhausted || budget.uncertain) return false;
+      }
+      if (!within(count, rule.contains.bounds)) return false;
+    }
   }
   for (const group of rule.composition ?? []) {
     const accepts = (child: SupportedRule) => matches(child, shape, budget);
@@ -289,7 +364,8 @@ function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): bo
 function requires(rule: SupportedRule, predicate: (rule: SupportedRule) => boolean): boolean {
   const visit = (child: SupportedRule) => requires(child, predicate);
   return Boolean(predicate(rule) || rule.properties?.some(({ rule: child }) => visit(child)) ||
-    (rule.items && visit(rule.items)) ||
+    (rule.items && visit(rule.items)) || rule.prefixItems?.some(visit) ||
+    (rule.contains && visit(rule.contains.rule)) || (rule.propertyNames && visit(rule.propertyNames)) ||
     (typeof rule.additionalProperties === 'object' && visit(rule.additionalProperties)) ||
     rule.composition?.some(({ rules }) => rules.some(visit)) ||
     (rule.not && visit(rule.not)) ||
@@ -303,9 +379,9 @@ export function assertRootSchema(rule: SchemaRule, json: string | undefined): Sc
   const result = (verdict: Verdict, reason: SchemaAssertion['reason']): SchemaAssertion => Object.freeze({ verdict, reason });
   if (rule.kind === 'unsupported') return result('UNSUPPORTED', 'unsupported');
   if (json === undefined || json.length === 0) return result('INCONCLUSIVE', 'notObserved');
-  const numeric = requires(rule, (child) => Boolean(child.numeric || (child.format && formatType(child.format) === 'integer') || typeof child.const === 'number' ||
-    child.enum?.some((value) => typeof value === 'number')));
-  const literals = requires(rule, (child) => child.const !== undefined || child.enum !== undefined ||
+  const identity = requires(rule, (child) => child.const !== undefined || child.enum !== undefined || child.uniqueItems === true);
+  const numeric = identity || requires(rule, (child) => Boolean(child.numeric || (child.format && formatType(child.format) === 'integer')));
+  const literals = identity || requires(rule, (child) =>
     Boolean(child.format && formatType(child.format) === 'string'));
   const parsed = parseObservedShape(json, numeric, literals);
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);

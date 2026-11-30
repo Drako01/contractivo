@@ -44,8 +44,8 @@ test('const preserves falsy values, conjunctions and nested logical semantics', 
 
 test('unsupported literals, malformed enums, numeric source rounding and observation limits fail closed', () => {
   for (const schema of [
-    { enum: [] }, { enum: [1, 1] }, { enum: [1.5] }, { enum: [{}] }, { enum: 'a' },
-    { enum: Array.from({ length: 65 }, (_, i) => i) }, { const: [] }, { const: 0.1 },
+    { enum: [] }, { enum: [1, 1] }, { enum: [1.5] }, { enum: [{ x: 1.5 }] }, { enum: 'a' },
+    { enum: Array.from({ length: 65 }, (_, i) => i) }, { const: [0.1] }, { const: 0.1 },
     { const: 'x'.repeat(1025) }, { const: Number.MAX_SAFE_INTEGER + 1 },
   ]) assert.equal(check(schema, '1').verdict, 'UNSUPPORTED');
   assert.equal(check({ enum: [1] }, '1e10000').reason, 'observationLimit');
