@@ -65,6 +65,32 @@ function inspect(root: unknown, referenceOwners: Map<string, object>): Diagnosti
   return diagnostics;
 }
 
+/** JSON.parse accepts duplicate keys; reject ambiguous declarations before normalization.
+ * Run only on syntactically valid JSON so strings followed by a colon are object keys.
+ */
+function rejectDuplicateJsonKeys(input: string): void {
+  const scopes: (Set<string> | null)[] = [];
+  const tokens = /"(?:[^"\\]|\\[\s\S])*"|[{}\[\]]/gu;
+  for (const match of input.matchAll(tokens)) {
+    const token = match[0];
+    if (token === '{' || token === '[') {
+      if (scopes.length > MAX_DEPTH) throw new Error('DOCUMENT_LIMIT');
+      scopes.push(token === '{' ? new Set<string>() : null);
+    } else if (token === '}' || token === ']') {
+      scopes.pop();
+    } else {
+      const keys = scopes.at(-1);
+      if (!keys) continue;
+      let end = match.index + token.length;
+      while (/[ \t\r\n]/u.test(input.charAt(end)) && end < input.length) end++;
+      if (input.charAt(end) !== ':') continue;
+      const key = JSON.parse(token) as string;
+      if (keys.has(key)) throw new Error('DUPLICATE_JSON_KEY');
+      keys.add(key);
+    }
+  }
+}
+
 /** Local JSON inventory only. No schema validation, schema expansion or network. */
 export function importOpenApiJson(input: string, sourcePath: string): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
@@ -74,6 +100,7 @@ export function importOpenApiJson(input: string, sourcePath: string): Inventory 
   } catch {
     throw new Error('INVALID_JSON');
   }
+  rejectDuplicateJsonKeys(input);
   return inventoryOpenApi(root, input, sourcePath);
 }
 
