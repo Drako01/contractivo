@@ -27,7 +27,7 @@ Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventari
 - [ ] OpenAPI normalization y dialectos, $ref local, diagnóstico.
 - [ ] Workspace trust y selector multi-root/monorepo.
 - [ ] Activity Bar con un clic que abre/revela WebviewPanel central; nunca sidebar; spike de API pública y prueba real, instancia única; view models y catálogo EN/ES/PT-BR.
-- [ ] Fixture server local y pruebas de parser/host.
+- [ ] Fixture server local y pruebas de parser/host. Sexto incremento: servidor HTTP sintético read-only, loopback y puerto efímero, variantes good/regressed y pruebas HTTP reales; CI PENDING. CRUD, identidades y Extension Host real permanecen pendientes.
 
 ### M2: ejecución segura
 - [ ] Configuración de entorno y referencias de secretos.

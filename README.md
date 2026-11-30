@@ -76,7 +76,7 @@ pnpm build
 
 For local extension-host evaluation only, open `packages/extension` as a development extension after building. Select a trusted local workspace, choose Import contract, and select a JSON or YAML file inside the selected project. The inventory displays declared operations, source SHA-256 and diagnostics without executing requests. The Activity Bar single-click behavior and visual accessibility still require real host validation.
 
-These tests cover the initial inventory only; no extension installation or network execution is available yet. Follow the roadmap and open an [issue](https://github.com/Drako01/contractivo/issues) to discuss a use case or contribute a proposal. Target distribution: Visual Studio Marketplace and Open VSX, subject to release qualification.
+The development suite also includes a read-only synthetic HTTP fixture with deterministic good/regressed responses. Start it explicitly with `node fixtures/shop/server.mjs good` (or `regressed`); it binds only to 127.0.0.1 on an ephemeral port and prints its origin. Stop it with Ctrl+C. The fixture rejects mutations; the extension does not yet execute contracts. No released extension installation is available yet. Follow the roadmap and open an [issue](https://github.com/Drako01/contractivo/issues) to discuss a use case or contribute a proposal. Target distribution: Visual Studio Marketplace and Open VSX, subject to release qualification.
 
 ## License and credits
 
