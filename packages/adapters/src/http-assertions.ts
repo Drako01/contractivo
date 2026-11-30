@@ -14,3 +14,26 @@ export function evaluateDeclaredStatus(inventory: Inventory, plan: ExecutionPlan
   const declared = complete ? inventory.content[plan.request.operationId]?.responses.map((item) => item.status) ?? [] : [];
   return assertDeclaredStatus(observation, declared, complete);
 }
+
+import { assertDeclaredMedia } from '../../core/src/media-assertion.ts';
+import type { MediaAssertion } from '../../core/src/media-assertion.ts';
+import { executeLocalPlan } from './local-http.ts';
+
+export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal) {
+  let media: MediaAssertion | undefined;
+  const evaluateMedia = (observation: HttpObservation, values?: readonly string[]) => {
+    const status = evaluateDeclaredStatus(inventory, plan, observation);
+    const declared = inventory.content[plan.request.operationId]?.responses.find(
+      (response) => response.status === status.matched,
+    )?.mediaTypes ?? [];
+    return assertDeclaredMedia(status, observation, declared, values);
+  };
+  const observation = await executeLocalPlan(plan, signal, (observed, values) => {
+    media = evaluateMedia(observed, values);
+  });
+  return Object.freeze({
+    observation,
+    assertion: evaluateDeclaredStatus(inventory, plan, observation),
+    media: media ?? evaluateMedia(observation),
+  });
+}
