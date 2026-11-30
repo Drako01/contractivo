@@ -1,4 +1,4 @@
-import { staticRequestPreview } from '../../core/src/request-preview.ts';
+import { isDisposableMutation, staticRequestPreview } from '../../core/src/request-preview.ts';
 import type { RequestPreview } from '../../core/src/request-preview.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
@@ -51,8 +51,12 @@ export function parameterizedChoices(inventory: Inventory): readonly Parameteriz
   const choices: ParameterizedChoice[] = [];
   for (const operation of inventory.operations) {
     const parameters = inventory.parameters[operation.id] ?? [];
-    const jsonBodyRule = operation.method === 'POST' ? inventory.content[operation.id]?.syntheticJsonBody : undefined;
-    if ((operation.method !== 'GET' && operation.method !== 'HEAD' && !jsonBodyRule) || (!parameters.length && !jsonBodyRule) ||
+    const mutation = isDisposableMutation(operation.method);
+    const jsonBodyRule = mutation && operation.method !== 'DELETE' ? inventory.content[operation.id]?.syntheticJsonBody : undefined;
+    // Bodyless DELETE is restricted to a declared required path binding for a reviewed synthetic resource.
+    const deleteEligible = operation.method === 'DELETE' && inventory.content[operation.id]?.syntheticDelete === true &&
+      parameters.some((parameter) => parameter.in === 'path' && parameter.required);
+    if ((operation.method !== 'GET' && operation.method !== 'HEAD' && !jsonBodyRule && !deleteEligible) || (!parameters.length && !jsonBodyRule) ||
         parameters.length > MAX_BINDINGS || parameters.filter((parameter) => parameter.in === 'header').length > MAX_REQUEST_HEADERS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization) &&
           !(parameter.objectFields && parameter.objectSerialization)) || !uniqueQueryNamespaces(parameters) ||
         (!jsonBodyRule && (inventory.content[operation.id]?.request.length ?? 0) > 0)) continue;
@@ -90,8 +94,10 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   if (path === undefined) throw new Error('INVALID_REQUEST_BINDINGS');
   const operation = choice.operation;
   // Reuse literal preview's target, method and budget checks with a harmless path.
-  const base = staticRequestPreview({ ...operation, method: operation.method === 'POST' ? 'GET' : operation.method, path: '/' }, environment);
-  return Object.freeze({ ...base, method: operation.method === 'POST' ? 'POST' : base.method, url: base.url.slice(0, -1) + path, bindings,
+  const method = operation.method;
+  if (method !== 'GET' && method !== 'HEAD' && !isDisposableMutation(method)) throw new Error('UNSUPPORTED_PREVIEW_METHOD');
+  const base = staticRequestPreview({ ...operation, method: 'GET', path: '/' }, environment);
+  return Object.freeze({ ...base, method, url: base.url.slice(0, -1) + path, bindings,
     ...(typeof jsonBody === 'string' ? { jsonBody } : {}) });
 }
 

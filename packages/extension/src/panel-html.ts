@@ -88,7 +88,7 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     selected && state.manualFailed ? '<p role="alert">' + e(labels.manualFailed) + '</p>' : '';
   const environmentSection = !selected ? '' :
     '<section class="panel" aria-labelledby="environment"><h2 id="environment">' + e(labels.environmentTitle) + '</h2><p>' + e(labels.environmentHint) + '</p>' +
-    (environment ? '<dl><div><dt>' + e(labels.environmentTarget) + '</dt><dd>' + e(environment.baseUrl) + '</dd></div><div><dt>' + e(labels.environmentMethods) + '</dt><dd>GET, HEAD</dd></div><div><dt>' + e(labels.environmentBudget) + '</dt><dd>' + environment.maxRequests + '</dd></div></dl>' : '<p>' + e(labels.environmentEmpty) + '</p>') +
+    (environment ? '<dl><div><dt>' + e(labels.environmentTarget) + '</dt><dd>' + e(environment.baseUrl) + '</dd></div><div><dt>' + e(labels.environmentMethods) + '</dt><dd>GET, HEAD · ' + e(labels.environmentMutationMethods) + '</dd></div><div><dt>' + e(labels.environmentBudget) + '</dt><dd>' + environment.maxRequests + '</dd></div></dl>' : '<p>' + e(labels.environmentEmpty) + '</p>') +
     '<button type="button" class="secondary" id="configure-environment">' + e(labels.environmentConfigure) + '</button> ' +
     (environment ? '<button type="button" class="secondary" id="clear-environment">' + e(labels.environmentClear) + '</button>' : '') + '</section>';
   const preview = selected && inventory && environment ? state.preview : undefined;
