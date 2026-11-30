@@ -12,7 +12,7 @@ import { labelsFor } from '../packages/extension/src/labels.ts';
 const inventory = manualInventory([{ method: 'GET', path: '/health' }]);
 const environment = localEnvironment('http://127.0.0.1:8080');
 const preview = staticRequestPreview(inventory.operations[0], environment);
-const id = 'a'.repeat(32);
+const id = 'c'.repeat(32);
 const now = 1000000;
 const build = () => createExecutionPlan(id, inventory, environment, preview, now);
 
@@ -25,6 +25,7 @@ test('plan is deterministic, immutable and bound to scope, target, operation and
   assert.notEqual(createExecutionPlan('b'.repeat(32), inventory, environment, preview, now).sha256, plan.sha256);
   assert.notEqual(createExecutionPlan(id, inventory, environment, preview, now + 1).sha256, plan.sha256);
   assert.ok(!canonicalPlan(plan).includes('file:///'));
+  assert.throws(() => createExecutionPlan(id, inventory, environment, preview, Number.MAX_SAFE_INTEGER), /INVALID_PLAN_CONTEXT/);
 });
 
 test('plan revalidation rejects expiry, future creation, altered fields and stale previews', () => {

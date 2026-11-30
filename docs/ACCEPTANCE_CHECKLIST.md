@@ -188,3 +188,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #25: SHA `c6f2d9e0aa6df422b8e7b68cb007242d79c1c2be`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46502536550)); squash merge `de26d2ec8056e7a3c212567f70a67876ce99758c`.
 - RF-01/RF-07/RF-26/RF-35/RNF-03/RNF-07: borrador inmutable local de una solicitud, hash canónico SHA-256, scope de sesión opaco, expiración de cinco minutos, reconstrucción desde inventario y revalidación de contexto, panel EN/ES/PT-BR sin autorización ni red. Pruebas NOT RUN/PENDING en SHA nuevo. La expiración se revalida al consultar el estado; no hay ejecución, consentimiento, persistencia ni gate E2E cerrado.
+
+- Primer CI PR #26: SHA `52e4a8022da443339e412c1fd5fd06fd4236e922`, typecheck PASS, tests FAIL por coincidencia del identificador sintético del proyecto con el nonce CSP de la prueba ([Quality](https://github.com/Drako01/contractivo/actions/runs/46503000937)). Se separan los valores de prueba y se mantiene la comprobación de privacidad. Reejecución pendiente.

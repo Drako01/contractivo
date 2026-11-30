@@ -17,7 +17,7 @@ export function createExecutionPlan(
   preview: RequestPreview, now: number,
 ): ExecutionPlan {
   if (!/^[a-f0-9]{32}$/u.test(projectId) || projectId.length !== 32 ||
-      !Number.isSafeInteger(now) || now < 0 || now > Number.MAX_SAFE_INTEGER - PLAN_TTL_MS) {
+      !Number.isSafeInteger(now) || now < 0 || now > 8_640_000_000_000_000 - PLAN_TTL_MS) {
     throw new Error('INVALID_PLAN_CONTEXT');
   }
   const target = localEnvironment(environment.baseUrl);
