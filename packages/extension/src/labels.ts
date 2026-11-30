@@ -46,7 +46,15 @@ const catalog = {
     "parameterLimit": "First 10 declared parameters.",
     "declaredContent": "Declared content",
     "requestMediaTypes": "Request media types",
-    "declaredResponses": "Declared responses"
+    "declaredResponses": "Declared responses",
+    "declaredSecurity": "Declared security",
+    "securityInherited": "Inherited from contract",
+    "securityOwn": "Declared by operation",
+    "securityNone": "No security requirement declared",
+    "securityAnonymous": "Anonymous alternative",
+    "securityIncomplete": "Incomplete security inventory; review diagnostics.",
+    "securityAlternative": "Alternative",
+    "securityScopes": "Scopes or roles"
   },
   "es": {
     "lang": "es",
@@ -95,7 +103,15 @@ const catalog = {
     "parameterLimit": "Primeros 10 parámetros declarados.",
     "declaredContent": "Contenido declarado",
     "requestMediaTypes": "Tipos de contenido de solicitud",
-    "declaredResponses": "Respuestas declaradas"
+    "declaredResponses": "Respuestas declaradas",
+    "declaredSecurity": "Seguridad declarada",
+    "securityInherited": "Heredada del contrato",
+    "securityOwn": "Declarada por operación",
+    "securityNone": "Sin requisito de seguridad declarado",
+    "securityAnonymous": "Alternativa anónima",
+    "securityIncomplete": "Inventario de seguridad incompleto; revisá los diagnósticos.",
+    "securityAlternative": "Alternativa",
+    "securityScopes": "Permisos o roles"
   },
   "pt": {
     "lang": "pt-BR",
@@ -144,7 +160,15 @@ const catalog = {
     "parameterLimit": "Primeiros 10 parâmetros declarados.",
     "declaredContent": "Conteúdo declarado",
     "requestMediaTypes": "Tipos de conteúdo da solicitação",
-    "declaredResponses": "Respostas declaradas"
+    "declaredResponses": "Respostas declaradas",
+    "declaredSecurity": "Segurança declarada",
+    "securityInherited": "Herdada do contrato",
+    "securityOwn": "Declarada pela operação",
+    "securityNone": "Nenhum requisito de segurança declarado",
+    "securityAnonymous": "Alternativa anônima",
+    "securityIncomplete": "Inventário de segurança incompleto; revise os diagnósticos.",
+    "securityAlternative": "Alternativa",
+    "securityScopes": "Escopos ou funções"
   }
 } as const;
 
