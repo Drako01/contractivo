@@ -38,7 +38,7 @@ function escape(value: string): string {
 }
 
 function pageNavigation<T>(page: InventoryPage<T>, section: 'operations' | 'diagnostics', labels: Labels): string {
-  if (page.total <= 100) return '';
+  if (!page.hasPrevious && !page.hasNext) return '';
   const range = labels.pageRange.replace('{start}', String(page.start)).replace('{end}', String(page.end)).replace('{total}', String(page.total));
   const title = section === 'operations' ? labels.operations : labels.diagnostics;
   return '<nav aria-label="' + escape(title) + '"><p>' + escape(range) + '</p>' +
