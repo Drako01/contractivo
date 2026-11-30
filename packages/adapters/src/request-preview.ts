@@ -4,7 +4,7 @@ import type { LocalEnvironment } from '../../core/src/environment.ts';
 import type { Inventory } from './openapi-json.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import type { OperationRef } from '../../core/src/contracts.ts';
-import { MAX_BINDINGS, normalizeBindings, serializeBoundTarget, validBindingValue } from '../../core/src/request-bindings.ts';
+import { MAX_BINDINGS, arrayBindingValues, normalizeBindings, serializeBoundTarget, validBindingValue } from '../../core/src/request-bindings.ts';
 
 /** Only review the initial credential-free, parameter-free subset. No IO. */
 export function availableRequestPreviews(inventory: Inventory, environment: LocalEnvironment): readonly RequestPreview[] {
@@ -30,12 +30,13 @@ export function parameterizedChoices(inventory: Inventory): readonly Parameteriz
   for (const operation of inventory.operations) {
     const parameters = inventory.parameters[operation.id] ?? [];
     if ((operation.method !== 'GET' && operation.method !== 'HEAD') || !parameters.length ||
-        parameters.length > MAX_BINDINGS || parameters.some((parameter) => !parameter.scalarType) ||
+        parameters.length > MAX_BINDINGS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization)) ||
         (inventory.content[operation.id]?.request.length ?? 0) > 0) continue;
     const security = inventory.security[operation.id];
     if (security && (!security.complete || security.alternatives.some((alternative) => alternative.length > 0))) continue;
     const dummy = parameters.filter((parameter) => parameter.in === 'path').map((parameter) =>
-      ({ in: parameter.in, name: parameter.name, value: 'synthetic' }));
+      ({ in: parameter.in, name: parameter.name, value: 'synthetic',
+        ...(parameter.arraySerialization ? { serialization: parameter.arraySerialization } : {}) }));
     if (serializeBoundTarget(operation.path, dummy) === undefined) continue;
     choices.push(Object.freeze({ operation, parameters }));
   }
@@ -49,7 +50,11 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   if (!choice || !bindings) throw new Error('INVALID_REQUEST_BINDINGS');
   for (const binding of bindings) {
     const declared = choice.parameters.find((parameter) => parameter.in === binding.in && parameter.name === binding.name);
-    if (!declared?.scalarType || !validBindingValue(declared.scalarType, binding.value)) throw new Error('INVALID_REQUEST_BINDINGS');
+    const valid = declared?.scalarType
+      ? binding.serialization === undefined && validBindingValue(declared.scalarType, binding.value)
+      : declared?.arrayItemType && declared.arraySerialization !== undefined &&
+        binding.serialization === declared.arraySerialization && arrayBindingValues(declared.arrayItemType, binding.value) !== undefined;
+    if (!valid) throw new Error('INVALID_REQUEST_BINDINGS');
   }
   if (choice.parameters.some((parameter) => parameter.required &&
       !bindings.some((binding) => binding.in === parameter.in && binding.name === parameter.name))) throw new Error('INVALID_REQUEST_BINDINGS');
@@ -59,4 +64,13 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   // Reuse literal preview's target, method and budget checks with a harmless path.
   const base = staticRequestPreview({ ...operation, path: '/' }, environment);
   return Object.freeze({ ...base, url: base.url.slice(0, -1) + path, bindings });
+}
+
+/** Change only the reviewed bindings of the same current request; assertions remain explicit. */
+export function editBoundRequestPreview(inventory: Inventory, environment: LocalEnvironment, previous: RequestPreview, raw: unknown): RequestPreview {
+  if (previous.bindings === undefined || previous.contractSha256 !== inventory.source.sha256) throw new Error('INVALID_REQUEST_BINDINGS');
+  const original = boundRequestPreview(inventory, environment, previous.operationId, previous.bindings);
+  if (original.url !== previous.url || original.method !== previous.method) throw new Error('INVALID_REQUEST_BINDINGS');
+  const next = boundRequestPreview(inventory, environment, previous.operationId, raw);
+  return Object.freeze({ ...previous, ...next });
 }

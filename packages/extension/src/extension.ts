@@ -16,8 +16,9 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
-import { availableRequestPreviews, boundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
-import { validBindingValue } from '../../core/src/request-bindings.ts';
+import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
+import type { ParameterizedChoice } from '../../adapters/src/request-preview.ts';
+import { arrayBindingValues, validBindingValue } from '../../core/src/request-bindings.ts';
 import type { RequestBinding } from '../../core/src/request-bindings.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { HTTP_METHODS } from '../../core/src/contracts.ts';
@@ -84,6 +85,7 @@ class ControlCenter implements vscode.Disposable {
           catch { await vscode.window.showInformationMessage(labels.planUnavailable); }
         }
         else if (action === 'preview-request') await this.previewRequest(panel);
+        else if (action === 'edit-bindings') await this.previewRequest(panel, true);
         else if (action === 'configure-body') await this.configureBody(panel);
         else if (action === 'configure-status') await this.configureStatus(panel);
         else if (action === 'configure-headers') await this.configureHeaders(panel);
@@ -218,12 +220,13 @@ class ControlCenter implements vscode.Disposable {
     if (current()) this.sessions.approve(plan, Date.now());
   }
 
-  private async previewRequest(panel: vscode.WebviewPanel): Promise<void> {
+  private async previewRequest(panel: vscode.WebviewPanel, edit = false): Promise<void> {
     const root = this.selected;
     const snapshot = this.inventory;
     const environment = this.sessions.environment;
     if (!root || !snapshot || !environment || !this.isCurrent(panel, root)) return;
     const labels = labelsFor(vscode.env.language);
+    const previous = this.sessions.preview;
     const previews = availableRequestPreviews(snapshot, environment);
     const choices = parameterizedChoices(snapshot);
     if (!previews.length && !choices.length) {
@@ -231,30 +234,44 @@ class ControlCenter implements vscode.Disposable {
       await vscode.window.showInformationMessage(labels.previewUnavailable);
       return;
     }
-    const current = () => this.isCurrent(panel, root) && this.inventory === snapshot && this.sessions.environment === environment;
-    const items = [
+    const current = () => this.isCurrent(panel, root) && this.inventory === snapshot && this.sessions.environment === environment && this.sessions.preview === previous;
+    let choice: ParameterizedChoice | undefined;
+    if (edit) {
+      if (previous?.bindings === undefined) return;
+      choice = choices.find((candidate) => candidate.operation.id === previous.operationId);
+    } else {
+      const items = [
       ...previews.map((preview) => ({ label: preview.method + ' ' + preview.url, preview, choice: undefined })),
       ...choices.map((choice) => ({ label: choice.operation.method + ' ' + choice.operation.path, preview: undefined, choice })),
     ];
-    const picked = await vscode.window.showQuickPick(items, { placeHolder: labels.previewChoose });
-    if (!picked || !current()) return;
-    if (picked.preview) { this.sessions.preview = picked.preview; return; }
-    if (!picked.choice) return;
+      const picked = await vscode.window.showQuickPick(items, { placeHolder: labels.previewChoose });
+      if (!picked || !current()) return;
+      if (picked.preview) { this.sessions.preview = picked.preview; return; }
+      choice = picked.choice;
+    }
+    if (!choice || !current()) return;
     const bindings: RequestBinding[] = [];
-    for (const parameter of picked.choice.parameters) {
-      const type = parameter.scalarType;
+    for (const parameter of choice.parameters) {
+      const type = parameter.scalarType ?? parameter.arrayItemType;
+      const serialization = parameter.arraySerialization;
       if (!type || (parameter.in !== 'path' && parameter.in !== 'query')) return;
+      const old = edit ? previous?.bindings?.find((binding) => binding.in === parameter.in && binding.name === parameter.name)?.value : undefined;
       const value = await vscode.window.showInputBox({
-        title: parameter.in + ' · ' + parameter.name + ' (' + type + ')',
-        prompt: labels.bindingPrompt + (parameter.required ? '' : ' ' + labels.bindingOptional),
+        ...(old === undefined ? {} : { value: old }),
+        title: parameter.in + ' · ' + parameter.name + ' (' + type + (serialization ? '[] · ' + serialization : '') + ')',
+        prompt: (serialization ? labels.bindingArrayPrompt : labels.bindingPrompt) + (parameter.required ? '' : ' ' + labels.bindingOptional),
         ignoreFocusOut: true,
-        validateInput: (input) => (!parameter.required && input === '') || validBindingValue(type, input) ? undefined : labels.bindingInvalid,
+        validateInput: (input) => (!parameter.required && input === '') ||
+          (serialization ? arrayBindingValues(type, input) !== undefined : validBindingValue(type, input))
+          ? undefined : serialization ? labels.bindingArrayInvalid : labels.bindingInvalid,
       });
       if (value === undefined || !current()) return;
-      if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value });
+      if (value !== '') bindings.push({ in: parameter.in, name: parameter.name, value, ...(serialization ? { serialization } : {}) });
     }
     try {
-      const preview = boundRequestPreview(snapshot, environment, picked.choice.operation.id, bindings);
+      const preview = edit && previous
+        ? editBoundRequestPreview(snapshot, environment, previous, bindings)
+        : boundRequestPreview(snapshot, environment, choice.operation.id, bindings);
       if (current()) this.sessions.preview = preview;
     } catch {
       if (current()) await vscode.window.showInformationMessage(labels.previewUnavailable);
