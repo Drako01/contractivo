@@ -53,7 +53,11 @@ function lookup(root: unknown, reference: string): ReferenceResolution {
 }
 
 /** Follow pure reference chains, not recursive schema graphs or external files. */
-export function resolveLocalReference(root: unknown, reference: unknown): ReferenceResolution {
+export function resolveLocalReference(
+  root: unknown,
+  reference: unknown,
+  onResolved?: (owner: object) => void,
+): ReferenceResolution {
   const visited = new Set<object>();
   let next = reference;
   for (let hop = 0; hop < 64; hop++) {
@@ -61,11 +65,29 @@ export function resolveLocalReference(root: unknown, reference: unknown): Refere
     const result = lookup(root, next);
     if (!result.ok) return result;
     const target = result.value;
-    if (!record(target) || !Object.hasOwn(target, '$ref')) return result;
+    if (!record(target) || !Object.hasOwn(target, '$ref')) {
+      for (const owner of visited) onResolved?.(owner);
+      return result;
+    }
     if (visited.has(target)) return fail('REFERENCE_CYCLE');
     visited.add(target);
     if (Object.keys(target).length !== 1) return fail('REFERENCE_SIBLINGS_UNSUPPORTED');
     next = target.$ref;
   }
   return fail('REFERENCE_LIMIT');
+}
+
+export type MetadataResolver = (value: unknown) => ReferenceResolution;
+
+/** Resolve a pure Reference Object, tracking consumed references only after a successful chain. */
+export function resolveInventoryReference(
+  root: unknown,
+  value: unknown,
+  onResolved: (owner: object) => void,
+): ReferenceResolution {
+  if (!record(value) || !Object.hasOwn(value, '$ref')) return { ok: true, value };
+  if (Object.keys(value).length !== 1) return fail('REFERENCE_SIBLINGS_UNSUPPORTED');
+  const result = resolveLocalReference(root, value.$ref, onResolved);
+  if (result.ok) onResolved(value);
+  return result;
 }

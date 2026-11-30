@@ -61,7 +61,8 @@ test('path-item reference uses declared alias path and records nested references
           get: { responses: { 200: { $ref: '#/components/responses/Success' } } },
         },
       },
-      responses: { Success: { description: 'Synthetic response' } },
+      responses: { Success: { description: 'Synthetic response', content: { 'application/json': { schema: { $ref: '#/components/schemas/Order' } } } } },
+      schemas: { Order: { type: 'object' } },
     },
     'x-value': 5,
   };

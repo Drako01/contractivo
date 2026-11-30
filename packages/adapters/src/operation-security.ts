@@ -1,4 +1,5 @@
 import type { Diagnostic } from './openapi-json.ts';
+import type { MetadataResolver } from './local-reference.ts';
 
 export type SecurityScheme = Readonly<{
   name: string;
@@ -31,6 +32,7 @@ export function declaredSecurity(
   source: DeclaredSecurity['source'],
   location: string,
   diagnostics: Diagnostic[],
+  resolve: MetadataResolver,
 ): DeclaredSecurity {
   const incomplete = (code: string, pointer: string): DeclaredSecurity => {
     diagnostics.push({ code, pointer });
@@ -53,10 +55,10 @@ export function declaredSecurity(
           new Set(scopes).size !== scopes.length) {
         return incomplete('INVALID_SECURITY_SCHEME_REQUIREMENT', pointer);
       }
-      const definition = definitions && Object.hasOwn(definitions, name) ? definitions[name] : undefined;
-      if (!record(definition)) return incomplete('SECURITY_SCHEME_NOT_FOUND', pointer);
-      if (Object.hasOwn(definition, '$ref')) return incomplete('SECURITY_REFERENCE_UNSUPPORTED', pointer);
-      const type = definition.type;
+      const definition = resolve(definitions && Object.hasOwn(definitions, name) ? definitions[name] : undefined);
+      if (!definition.ok) return incomplete('SECURITY_REFERENCE_UNSUPPORTED', pointer);
+      if (!record(definition.value)) return incomplete('SECURITY_SCHEME_NOT_FOUND', pointer);
+      const type = definition.value.type;
       if (typeof type !== 'string' || !schemeTypes.has(type) || (dialect === '3.0' && type === 'mutualTLS')) {
         return incomplete('UNSUPPORTED_SECURITY_SCHEME', pointer);
       }

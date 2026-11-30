@@ -1,4 +1,5 @@
 import type { Diagnostic } from './openapi-json.ts';
+import type { MetadataResolver } from './local-reference.ts';
 
 export type DeclaredContent = Readonly<{
   request: readonly string[];
@@ -45,13 +46,14 @@ export function declaredContent(
   operation: Record<string, unknown>,
   location: string,
   diagnostics: Diagnostic[],
+  resolve: MetadataResolver,
 ): DeclaredContent {
   let request = EMPTY;
-  const body = operation.requestBody;
-  if (body !== undefined) {
-    if (!record(body)) diagnostics.push({ code: 'INVALID_REQUEST_BODY', pointer: location + '/requestBody' });
-    else if (Object.hasOwn(body, '$ref')) diagnostics.push({ code: 'CONTENT_REFERENCE_UNSUPPORTED', pointer: location + '/requestBody' });
-    else request = contentTypes(body.content, location + '/requestBody/content', diagnostics);
+  if (operation.requestBody !== undefined) {
+    const body = resolve(operation.requestBody);
+    if (!body.ok) diagnostics.push({ code: 'CONTENT_REFERENCE_UNSUPPORTED', pointer: location + '/requestBody' });
+    else if (!record(body.value)) diagnostics.push({ code: 'INVALID_REQUEST_BODY', pointer: location + '/requestBody' });
+    else request = contentTypes(body.value.content, location + '/requestBody/content', diagnostics);
   }
   const responses: { status: string; mediaTypes: readonly string[] }[] = [];
   const raw = operation.responses;
@@ -60,17 +62,22 @@ export function declaredContent(
     else {
       const entries = Object.entries(raw).filter(([key]) => !key.startsWith('x-'));
       if (entries.length > MAX_RESPONSES) diagnostics.push({ code: 'RESPONSE_LIMIT', pointer: location + '/responses' });
-      else for (const [status, definition] of entries) {
+      else for (const [status, rawDefinition] of entries) {
         if (!/^(?:[1-5][0-9]{2}|[1-5]XX|default)$/u.test(status) || !record(definition)) {
           diagnostics.push({ code: 'INVALID_RESPONSE', pointer: location + '/responses' });
           continue;
         }
         const at = pointer(location + '/responses', status);
-        if (Object.hasOwn(definition, '$ref')) {
+        const definition = resolve(rawDefinition);
+        if (!definition.ok) {
           diagnostics.push({ code: 'CONTENT_REFERENCE_UNSUPPORTED', pointer: at });
           continue;
         }
-        responses.push(Object.freeze({ status, mediaTypes: contentTypes(definition.content, at + '/content', diagnostics) }));
+        if (!record(definition.value)) {
+          diagnostics.push({ code: 'INVALID_RESPONSE', pointer: at });
+          continue;
+        }
+        responses.push(Object.freeze({ status, mediaTypes: contentTypes(definition.value.content, at + '/content', diagnostics) }));
       }
     }
   }
