@@ -22,9 +22,3 @@ The symbol combines code brackets (the contract boundary) and a check (verified 
 ![Conceptual UI, synthetic data](assets/control-center-concept.svg)
 
 This is a conceptual layout, not an extension screenshot. For Marketplace release, export additional promotional assets to PNG as required and capture the actual Extension Host with a synthetic fixture. All assets are original vector constructions; no external image or font files are bundled.
-
-## Animated concept
-
-![Animated central editor concept](assets/control-center-demo.gif)
-
-960 × 540, five frames, 12.2-second continuous loop. OpenAPI discovery, scenario review, explicit approval, bounded execution and assertion evidence. Programmatically rendered from the proposed identity and UI layout; entirely synthetic, not a real Extension Host recording. The original SVG remains the editable static concept.
