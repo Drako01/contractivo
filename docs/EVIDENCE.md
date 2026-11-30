@@ -76,3 +76,7 @@ Exportación explícita JSON, Markdown y JUnit (IDs técnicos, veredictos y moti
 ## Validación e importación de evidencia v1
 
 El importador y renderer reconstruyen una proyección canónica con claves exactas, versión, hashes, timestamps enteros exactos, status/bytes, orden e IDs de aserción únicos y acotados, motivos permitidos, recuentos, veredicto y limitaciones reconciliadas. Se rechaza JSON duplicado, números no canónicos, campos inesperados y digest inválido; máximo 32 KiB, UTF-8 y archivo regular dentro de la raíz explícita. Digest no autentica origen. Importación nativa con revisión del reporte antes de registrar en historial volátil; deduplicación por ID/digest, conflicto no destructivo, retención 100/30 días, fechas futuras rechazadas. El historial identifica local/importado y nunca compara reportes importados como equivalentes, aunque sus hashes sean válidos. Export JSON/Markdown/JUnit de reportes canónicos; no se guarda procedencia autenticada ni configuración privada en archivos. Gate CLI strict de evidencia individual requiere confianza explícita para reportes importados y no implica certificación de negocio.
+
+## Evidencia agregada inicial de escenario
+
+JSON v1 `scenario-run`: índices de pasos y omitidos, hash de plan, timestamps, resultados individuales redactados o razón estable de bloqueo, exit code y digest SHA-256. Los IDs/tags/configs de usuario no se exportan. No se admite importación, comparación ni conversión de este formato agregado todavía. No constituye firma ni prueba de cobertura de negocio.

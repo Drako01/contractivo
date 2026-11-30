@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #59 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #63 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status, hasta cuatro expectativas de cabeceras seguras, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames, dependentSchemas y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
-| RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
+| RF-12 Scenarios | Parcial: DSL secuencial GET/HEAD con dependencias y selección, CI pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
 | RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
 | RF-15 RBAC | Pendiente | Controles positivo/negativo y 500 no denegación | M4 |
@@ -25,13 +25,13 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
 | RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
 | RF-21 Invariantes | Pendiente | Transición válida/inválida + lectura posterior | M3 |
-| RF-22 Baseline | Pendiente | Digest y selección explícita | M5 |
-| RF-23 Compare | Pendiente | Comparables y cambios de expectativa | M5 |
-| RF-24 History | Pendiente | Retención, corrupción y proyecto aislado | M5 |
-| RF-25 Reports | Pendiente | Golden JSON, MD, JUnit sin secretos | M5 |
+| RF-22 Baseline | Parcial: selección de baseline local volátil | Digest y selección explícita | M5 |
+| RF-23 Compare | Parcial: comparación local GET/HEAD con configuración exacta | Comparables y cambios de expectativa | M5 |
+| RF-24 History | Parcial: historial volátil e importación revisada | Retención, corrupción y proyecto aislado | M5 |
+| RF-25 Reports | Parcial: JSON/Markdown/JUnit y validación individual; agregado JSON candidato | Golden JSON, MD, JUnit sin secretos | M5 |
 | RF-26 Control Center | Parcial: panel central, launcher y smoke real de comandos/lifecycle | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
-| RF-27 CLI | Pendiente | Paridad, validación y exit codes | M6 |
-| RF-28 CI gates | Pendiente | Strict y regression-only con unknown bloqueante | M6 |
+| RF-27 CLI | Parcial: validate/plan/run/report/gate; escenarios candidatos | Paridad, validación y exit codes | M6 |
+| RF-28 CI gates | Parcial: strict individual, agregado candidato | Strict y regression-only con unknown bloqueante | M6 |
 | RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
 | RF-30 Formatos | Pendiente | Import parcial sin scripts y pérdidas visibles | M6 |
 | RF-31 Generación | Pendiente | Seed, máximos y revisión | M4 |
@@ -41,7 +41,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
-| RF-38 Selectiva | Pendiente | Filtros y omitidos explícitos | M3 |
+| RF-38 Selectiva | Parcial: tag, cierre de dependencias y omitidos explícitos en CLI | Filtros y omitidos explícitos | M3 |
 | RF-39 Privacidad | Pendiente | Canary, redaction y export preview | M2/M5 |
 | RF-40 Onboarding | Pendiente | Guía, demo local, install real | M7 |
 
@@ -49,7 +49,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 
 - Cada PR de desarrollo debe actualizar este checklist y ROADMAP.md antes de abrirse, identificando RF/RNF afectados, alcance implementado, limitaciones y gates restantes.
 - Registrar resultados del CI con SHA exacto y enlace al run. Si el CI del propio PR todavía no terminó, registrar NOT RUN/PENDING y reconciliar la evidencia en el siguiente PR, sin inventar aprobaciones ni generar commits que invaliden el SHA validado.
-- Estado actual: 14 RF parciales, 26 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
+- Estado actual: RF parciales y pendientes; 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
 
 ## Requisitos no funcionales y release
 
@@ -383,3 +383,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-02/RF-05/RF-06/RF-07/RF-08/RF-09/RF-10/RF-11/RF-22/RF-23/RF-24/RF-25/RF-26/RF-27/RF-28/RF-33/RF-35/RF-39/RNF-02/RNF-03/RNF-07/RNF-08/RNF-09: parser estricto de evidencia v1 y control JSON, digest/semántica/recuentos y proyección canónica, lectura acotada compartida, import JSON explícito con procedencia no autenticada y no comparable; aislamiento, deduplicación, conflicto y retención. CLI validate/plan/run/report/gate de solicitud individual GET/HEAD con config/contrato exactos, aprobación hash/fecha/opt-in y revalidación antes de IO, cancelación, reportes y gate strict. No dependencias nuevas; bundle Node 22. Tests unitarios, integración HTTP real, negativos, UI/i18n y subprocess CLI: NOT RUN/PENDING para nuevo SHA. No se acredita comparación externa, persistencia entre reinicios, escenarios, mutaciones CLI, instalación multiplataforma, gates visuales/E2E. README intacto.
 
 - Corrección CI #63: SHA inicial `73e1571d86129e5239a3f706c705579f4030c9d7`, [Quality FAIL](https://github.com/Drako01/contractivo/actions/runs/46539097017), typecheck PASS; 246 PASS/1 FAIL. El test de privacidad de importación usaba `a` × 32 tanto como runId como nonce CSP, produciendo un falso positivo en búsqueda de HTML. Se separan ambos identificadores y se refuerzan controles de presencia en workspace confiable y ausencia de ambos IDs/sección/acción en workspace no confiable o sin proyecto. No se altera lógica productiva ni se relajan gates. Nuevo CI PENDING; build y Extension Host del intento inicial SKIP.
+
+## M3 — escenarios secuenciales y selección CLI
+
+- PR #63 Quality PASS, SHA `225dc575bc70ede8af078c588ab4f53ab6f13e96`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46539293778), squash `3695e9035ab0ffe2325e47c961f79d933630da43`.
+- RF-07/08/12/25/27/28/35/38/39; RNF-02/03/07/08: DSL JSON v1 de hasta 8 pasos GET/HEAD, dependencias anteriores, selección por tag con cierre transitivo y omitidos explícitos, mismo destino loopback, plan offline y hash ligado a inputs exactos y selección, relectura antes de cada IO, presupuesto global 120 s, cancelación, dependencia fallida bloqueada e independientes ejecutables, evidencia redactada por paso y digest agregado. CLI scenario-plan/scenario-run. Tests DSL, selección, HTTP real, seguridad y modificación de fuentes NOT RUN/PENDING para SHA nuevo. Sin variables dinámicas, mutaciones, cleanup, persistencia de escenarios, UI o importación de evidencia agregada; gates parciales.

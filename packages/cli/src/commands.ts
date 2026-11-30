@@ -5,15 +5,18 @@ import { evidenceFormats, recordRun, renderEvidence } from '../../adapters/src/r
 import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
+import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
   'plan --config <relative.json>',
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'scenario-plan --config <relative.json> [--tag <tag>]',
+  'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'report --input <relative.json> --format <json|markdown|junit>',
   'gate --input <relative.json> --trust-report',
   'Run only against an authorized disposable loopback API. GET/HEAD only; synthetic inputs, no credentials.',
@@ -23,6 +26,7 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
 };
 const flags = new Set(['allow-network','json','trust-report']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
@@ -51,6 +55,10 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
   if (!parsed) return fail(2,'INVALID_ARGUMENTS; use --help');
   const {command,values} = parsed;
   if (signal.aborted) return fail(130,'CANCELLED');
+  if (command === 'scenario-plan' || command === 'scenario-run') {
+    if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
+    return runScenarioCommand(command,values,root,io,signal,now);
+  }
   if (command === 'run' && (!values.has('allow-network') || !values.has('approve') || !values.has('created-at'))) return fail(4,'EXPLICIT_PLAN_APPROVAL_REQUIRED');
   if (command === 'gate' && !values.has('trust-report')) return fail(4,'EXPLICIT_REPORT_TRUST_REQUIRED');
   if (options[command].some((name) => !values.has(name))) return fail(2,'MISSING_ARGUMENT');
