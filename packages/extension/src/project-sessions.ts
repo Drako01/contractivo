@@ -1,3 +1,4 @@
+import { EvidenceHistory } from './evidence-history.ts';
 import { randomBytes } from 'node:crypto';
 import { createExecutionPlan, isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
@@ -12,12 +13,20 @@ export class ProjectSessions {
   private executionPlan?: ExecutionPlan;
   private approvedPlan?: ExecutionPlan;
   private requestPreview?: RequestPreview;
+  private readonly histories = new Map<string, EvidenceHistory>();
   private readonly snapshots = new Map<string, Inventory>();
   private readonly environments = new Map<string, LocalEnvironment>();
   private allowed = new Set<string>();
 
   get selected(): string | undefined {
     return this.root;
+  }
+
+  get evidence(): EvidenceHistory | undefined {
+    if (!this.root || !this.allowed.has(this.root)) return undefined;
+    let history = this.histories.get(this.root);
+    if (!history) { history = new EvidenceHistory(); this.histories.set(this.root, history); }
+    return history;
   }
 
   get inventory(): Inventory | undefined {
@@ -111,6 +120,9 @@ export class ProjectSessions {
 
   reconcile(roots: readonly string[], trusted: boolean): void {
     this.allowed = new Set(trusted ? roots : []);
+    for (const root of this.histories.keys()) {
+      if (!this.allowed.has(root)) { this.histories.get(root)?.clear(); this.histories.delete(root); }
+    }
     for (const root of this.snapshots.keys()) {
       if (!this.allowed.has(root)) this.snapshots.delete(root);
     }

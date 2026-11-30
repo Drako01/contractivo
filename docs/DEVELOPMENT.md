@@ -16,3 +16,5 @@ The development suite also includes a read-only synthetic HTTP fixture with dete
 
 
 For milestone status, test evidence and unresolved gates, see [Roadmap](ROADMAP.md) and [Acceptance checklist](ACCEPTANCE_CHECKLIST.md). Do not use this guide as a release certification.
+
+After an authorized run, the central Evidence section records redacted assertion outcomes in memory. Choose a baseline from retained runs, then compare the latest read-only run with an equivalent fixture confirmed explicitly; mismatched configurations and mutations are not comparable. Export a selected report as JSON, Markdown or JUnit after reviewing its content and destination, either to the clipboard or a new generated file in the selected workspace root. Existing files are never overwritten. The history is isolated by root, capped at 100 runs/30 days, and lost when the Extension Host restarts. This does not replace the release gates or prove complete business coverage.

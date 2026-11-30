@@ -1,3 +1,5 @@
+import { evidenceFilename, evidenceFormats, renderEvidence } from '../../adapters/src/run-evidence.ts';
+import { exportEvidenceFile } from '../../adapters/src/evidence-file.ts';
 import { assertionHeaders, headerOperators, MAX_HEADER_EXPECTATIONS, validHeaderExpectation } from '../../core/src/manual-header-assertion.ts';
 import type { HeaderExpectation, ManualHeaderAssertion } from '../../core/src/manual-header-assertion.ts';
 import { isStatusExpectation } from '../../core/src/manual-status-assertion.ts';
@@ -77,6 +79,7 @@ class ControlCenter implements vscode.Disposable {
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
         else if (action === 'run-plan') await this.runPlan(panel);
+        else if (action === 'evidence-baseline' || action === 'evidence-compare' || action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export') await this.manageEvidence(panel, action);
         else if (action === 'approve-plan') await this.approvePlan(panel);
         else if (action === 'revoke-plan' && this.selected && this.isCurrent(panel, this.selected)) {
           this.sessions.revokeApproval();
@@ -170,6 +173,7 @@ class ControlCenter implements vscode.Disposable {
           return;
         }
         if (!this.sessions.consumeApproval(plan, Date.now())) return;
+        const startedAt = Date.now();
         const controller = new AbortController();
         this.runAbort = controller;
         this.lastObservation = undefined;
@@ -178,12 +182,63 @@ class ControlCenter implements vscode.Disposable {
           const result = await executeDeclaredAssertions(snapshot, plan, controller.signal);
           if (this.isCurrent(panel, root) && this.sessions.preview === preview) {
             this.lastObservation = { preview, hash: plan.sha256, ...result };
+            try { this.sessions.evidence?.append(plan, result, startedAt, Math.max(startedAt, Date.now())); }
+            catch { await vscode.window.showWarningMessage(labels.evidenceFailed); }
           }
         } finally {
           cancellation.dispose();
           if (this.runAbort === controller) this.runAbort = undefined;
         }
       });
+  }
+
+  private async manageEvidence(panel: vscode.WebviewPanel, action: 'evidence-baseline' | 'evidence-compare' | 'evidence-clear-baseline' | 'evidence-clear' | 'evidence-export'): Promise<void> {
+    const root = this.selected, history = this.sessions.evidence;
+    if (!root || !history || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const current = () => this.isCurrent(panel, root) && this.sessions.evidence === history;
+    const reports = history.reports(Date.now());
+    if (!reports.length) return;
+    if (action === 'evidence-clear-baseline') { history.clearBaseline(); return; }
+    if (action === 'evidence-clear') {
+      const confirmed = await vscode.window.showWarningMessage(labels.evidenceClearWarning, { modal: true }, labels.evidenceConfirm);
+      if (confirmed === labels.evidenceConfirm && current()) history.clear();
+      return;
+    }
+    if (action === 'evidence-compare') {
+      const baseline = history.view(Date.now()).baselineId;
+      if (!baseline || reports[0].runId === baseline) return;
+      const confirmed = await vscode.window.showWarningMessage(labels.evidenceCompareWarning, { modal: true,
+        detail: labels.evidenceBaseline + ': ' + baseline + '\n' + labels.evidenceLatest + ': ' + reports[0].runId }, labels.evidenceConfirm, labels.evidenceNotEquivalent);
+      if (!current() || (confirmed !== labels.evidenceConfirm && confirmed !== labels.evidenceNotEquivalent)) return;
+      history.compareLatest(confirmed === labels.evidenceConfirm, Date.now());
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(reports.map((report) => ({
+      label: report.method + ' · ' + report.verdict + ' · ' + new Date(report.finishedAt).toISOString(),
+      description: report.runId, report,
+    })), { placeHolder: action === 'evidence-baseline' ? labels.evidenceBaseline : labels.evidenceExport });
+    if (!picked || !current() || !history.reports(Date.now()).includes(picked.report)) return;
+    if (action === 'evidence-baseline') { history.chooseBaseline(picked.report.runId, Date.now()); return; }
+    const selectedFormat = await vscode.window.showQuickPick([...evidenceFormats], { placeHolder: labels.evidenceFormat });
+    const format = evidenceFormats.find((item) => item === selectedFormat);
+    if (!format || !current() || !history.reports(Date.now()).includes(picked.report)) return;
+    const folder = localFolders().find((item) => item.uri.toString() === root);
+    if (!folder) return;
+    try {
+      const detail = renderEvidence(picked.report, format);
+      const destination = join(folder.uri.fsPath, evidenceFilename(picked.report, format));
+      const choice = await vscode.window.showWarningMessage(labels.evidenceExportWarning, { modal: true,
+        detail: labels.evidenceDestination + ': ' + destination + '\n\n' + detail }, labels.evidenceSave, labels.evidenceCopy);
+      if (!current() || !history.reports(Date.now()).includes(picked.report)) return;
+      if (choice === labels.evidenceCopy) {
+        await vscode.env.clipboard.writeText(detail);
+        await vscode.window.showInformationMessage(labels.evidenceCopied);
+      } else if (choice === labels.evidenceSave) {
+        await exportEvidenceFile(folder.uri.fsPath, picked.report, format, current);
+        await vscode.window.showInformationMessage(labels.evidenceSaved);
+      }
+    } catch { if (current()) await vscode.window.showWarningMessage(labels.evidenceFailed); }
   }
 
   private async approvePlan(panel: vscode.WebviewPanel): Promise<void> {
@@ -598,6 +653,7 @@ class ControlCenter implements vscode.Disposable {
       plan: this.sessions.plan(now),
       approved: this.sessions.isApproved(now),
       observation: this.lastObservation,
+      evidence: this.sessions.evidence?.view(now),
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,
