@@ -7,6 +7,8 @@ import type { NumericRule } from './numeric-schema.ts';
 const types = ['object', 'array', 'string', 'boolean', 'number', 'integer', 'null'] as const;
 type JsonType = (typeof types)[number];
 type Bounds = Readonly<{ min?: number; max?: number }>;
+const compositionKeys = ['allOf', 'anyOf', 'oneOf'] as const;
+type Composition = Readonly<{ kind: (typeof compositionKeys)[number]; rules: readonly SupportedRule[] }>;
 type SupportedRule = Readonly<{
   kind: 'type';
   types: readonly JsonType[];
@@ -18,6 +20,7 @@ type SupportedRule = Readonly<{
   itemCount?: Bounds;
   propertyCount?: Bounds;
   numeric?: NumericRule;
+  composition?: readonly Composition[];
 }>;
 export type SchemaRule = SupportedRule | Readonly<{ kind: 'unsupported' }>;
 export type SchemaAssertion = Readonly<{
@@ -60,12 +63,30 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
     if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
       'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
-      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf',
+      'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys,
       ...(dialect === '3.0' ? ['nullable', 'example'] : ['examples'])];
     if (Object.keys(value).some((key) => !allowed.includes(key))) return undefined;
-    const declared = dialect === '3.1' && Array.isArray(value.type) ? value.type : [value.type];
+    const explicitType = Object.hasOwn(value, 'type');
+    const compositions: Composition[] = [];
+    for (const kind of compositionKeys) {
+      if (!Object.hasOwn(value, kind)) continue;
+      const children = value[kind];
+      if (!Array.isArray(children) || !children.length || children.length > 16) return undefined;
+      const rules: SupportedRule[] = [];
+      for (const child of children) {
+        const rule = compile(child, depth + 1);
+        if (!rule) return undefined;
+        rules.push(rule);
+      }
+      compositions.push(Object.freeze({ kind, rules: Object.freeze(rules) }));
+    }
+    // Without type, support composition-only schemas, not implicit structural or nullable siblings.
+    const annotations = ['title', 'description', dialect === '3.0' ? 'example' : 'examples'];
+    if (!explicitType && (!compositions.length ||
+        Object.keys(value).some((key) => !annotations.includes(key) && !(compositionKeys as readonly string[]).includes(key)))) return undefined;
+    const declared = !explicitType ? [...types] : dialect === '3.1' && Array.isArray(value.type) ? value.type : [value.type];
     if (!declared.length || declared.length > types.length || !declared.every(isType) || new Set(declared).size !== declared.length) return undefined;
-    if (dialect === '3.0' && (declared.includes('null') || (value.nullable !== undefined && typeof value.nullable !== 'boolean'))) return undefined;
+    if (dialect === '3.0' && ((explicitType && declared.includes('null')) || (value.nullable !== undefined && typeof value.nullable !== 'boolean'))) return undefined;
     const expected: JsonType[] = [...declared];
     if (dialect === '3.0' && value.nullable === true) expected.push('null');
     const properties: { name: string; rule: SupportedRule }[] = [];
@@ -109,6 +130,7 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
     if (!exactIntegerSource && (length || itemCount || propertyCount)) return undefined;
     return Object.freeze({ kind: 'type', types: Object.freeze(expected),
       ...(numeric ? { numeric } : {}),
+      ...(compositions.length ? { composition: Object.freeze(compositions) } : {}),
       ...(length ? { length } : {}),
       ...(itemCount ? { itemCount } : {}),
       ...(propertyCount ? { propertyCount } : {}),
@@ -121,7 +143,15 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
   return compile(raw, 0) ?? Object.freeze({ kind: 'unsupported' });
 }
 
-function matches(rule: SupportedRule, shape: JsonShape): boolean {
+type MatchBudget = { remaining: number; exhausted: boolean };
+function spend(budget: MatchBudget): boolean {
+  if (budget.remaining-- > 0) return true;
+  budget.exhausted = true;
+  return false;
+}
+
+function matches(rule: SupportedRule, shape: JsonShape, budget: MatchBudget): boolean {
+  if (!spend(budget)) return false;
   if (!rule.types.some((type) => type === shape.kind || (type === 'integer' && shape.kind === 'number' && shape.integer))) return false;
   if (shape.kind === 'number' && rule.numeric && (!shape.decimal || !matchesNumeric(rule.numeric, shape.decimal))) return false;
   if (shape.kind === 'string' && !within(shape.length, rule.length)) return false;
@@ -131,18 +161,33 @@ function matches(rule: SupportedRule, shape: JsonShape): boolean {
     if (rule.required?.some((name) => !shape.properties.has(name))) return false;
     const declared = new Map(rule.properties?.map(({ name, rule }) => [name, rule]));
     for (const [name, child] of shape.properties) {
+      if (!spend(budget)) return false;
       const property = declared.get(name);
       if (property) {
-        if (!matches(property, child)) return false;
+        if (!matches(property, child, budget)) return false;
       } else if (rule.additionalProperties === false ||
-          (typeof rule.additionalProperties === 'object' && !matches(rule.additionalProperties, child))) {
+          (typeof rule.additionalProperties === 'object' && !matches(rule.additionalProperties, child, budget))) {
         return false;
       }
     }
   }
   if (shape.kind === 'array' && rule.items) {
     const items = rule.items;
-    if (shape.items.some((child) => !matches(items, child))) return false;
+    if (shape.items.some((child) => !matches(items, child, budget))) return false;
+  }
+  for (const group of rule.composition ?? []) {
+    const accepts = (child: SupportedRule) => matches(child, shape, budget);
+    if (group.kind === 'allOf' && !group.rules.every(accepts)) return false;
+    if (group.kind === 'anyOf' && !group.rules.some(accepts)) return false;
+    if (group.kind === 'oneOf') {
+      let count = 0;
+      for (const child of group.rules) {
+        if (accepts(child) && ++count > 1) return false;
+        if (budget.exhausted) return false;
+      }
+      if (count !== 1) return false;
+    }
+    if (budget.exhausted) return false;
   }
   return true;
 }
@@ -150,7 +195,8 @@ function matches(rule: SupportedRule, shape: JsonShape): boolean {
 function hasNumeric(rule: SupportedRule): boolean {
   return Boolean(rule.numeric || rule.properties?.some(({ rule: child }) => hasNumeric(child)) ||
     (rule.items && hasNumeric(rule.items)) ||
-    (typeof rule.additionalProperties === 'object' && hasNumeric(rule.additionalProperties)));
+    (typeof rule.additionalProperties === 'object' && hasNumeric(rule.additionalProperties)) ||
+    rule.composition?.some(({ rules }) => rules.some(hasNumeric)));
 }
 
 /** No observed names, values, paths or raw errors leave the evaluator. */
@@ -160,5 +206,8 @@ export function assertRootSchema(rule: SchemaRule, json: string | undefined): Sc
   if (json === undefined || json.length === 0) return result('INCONCLUSIVE', 'notObserved');
   const parsed = parseObservedShape(json, hasNumeric(rule));
   if (!parsed.ok) return result(parsed.reason === 'invalidJson' ? 'FAIL' : 'INCONCLUSIVE', parsed.reason);
-  return matches(rule, parsed.shape) ? result('PASS', 'matched') : result('FAIL', 'typeMismatch');
+  const budget: MatchBudget = { remaining: 1_000_000, exhausted: false };
+  const matched = matches(rule, parsed.shape, budget);
+  if (budget.exhausted) return result('INCONCLUSIVE', 'observationLimit');
+  return matched ? result('PASS', 'matched') : result('FAIL', 'typeMismatch');
 }
