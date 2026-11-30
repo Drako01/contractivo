@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { HTTP_METHODS, operationRef } from '../../core/src/contracts.ts';
 import type { ContractSource, OperationRef } from '../../core/src/contracts.ts';
+import { resolveLocalReference } from './local-reference.ts';
 
 type RecordValue = Record<string, unknown>;
 export type Diagnostic = Readonly<{ code: string; pointer: string }>;
@@ -28,6 +29,7 @@ function inspect(root: unknown): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const stack = [{ value: root, path: '', depth: 0 }];
   let count = 0;
+  let references = 0;
   while (stack.length) {
     const { value, path, depth } = stack.pop()!;
     if (++count > MAX_NODES || depth > MAX_DEPTH) throw new Error('DOCUMENT_LIMIT');
@@ -39,7 +41,13 @@ function inspect(root: unknown): Diagnostic[] {
         throw new Error('UNSAFE_KEY');
       }
       if (key === '$ref') {
-        diagnostics.push({ code: 'REFERENCE_NOT_RESOLVED', pointer: location });
+        if (++references > 1000) throw new Error('REFERENCE_LIMIT');
+        const resolution = resolveLocalReference(root, child);
+        if (!resolution.ok) {
+          diagnostics.push({ code: resolution.code, pointer: location });
+        } else if (!/^\/paths\/[^/]+$/u.test(path)) {
+          diagnostics.push({ code: 'REFERENCE_NOT_EXPANDED', pointer: location });
+        }
       }
       stack.push({ value: child, path: location, depth: depth + 1 });
     }
@@ -74,14 +82,28 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
   });
   operationRef('GET', '/', source);
   const operations: OperationRef[] = [];
-  for (const [path, item] of Object.entries(root.paths)) {
+  for (const [path, rawItem] of Object.entries(root.paths)) {
+    let item: unknown = rawItem;
     if (path.startsWith('x-')) continue;
     const location = pointer('/paths', path);
     if (!record(item)) {
       diagnostics.push({ code: 'INVALID_PATH_ITEM', pointer: location });
       continue;
     }
-    if (Object.hasOwn(item, '$ref')) continue;
+    if (Object.hasOwn(item, '$ref')) {
+      if (Object.keys(item).length !== 1) {
+        diagnostics.push({ code: 'REFERENCE_SIBLINGS_UNSUPPORTED', pointer: location });
+        continue;
+      }
+      const resolution = resolveLocalReference(root, item.$ref);
+      if (!resolution.ok) continue;
+      if (!record(resolution.value)) {
+        diagnostics.push({ code: 'INVALID_PATH_ITEM', pointer: location });
+        continue;
+      }
+      item = resolution.value;
+    }
+    if (!record(item)) continue;
     for (const method of HTTP_METHODS) {
       const key = method.toLowerCase();
       if (!Object.hasOwn(item, key)) continue;
