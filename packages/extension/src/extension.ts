@@ -137,16 +137,17 @@ class ControlCenter implements vscode.Disposable {
       modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256,
     }, labels.runStart);
     if (choice !== labels.runStart || !current()) return;
-    const fresh = await this.verifySource(root, snapshot);
-    if (!current()) return;
-    if (!fresh) {
-      this.sessions.preview = undefined;
-      await vscode.window.showInformationMessage(labels.approvalSourceChanged);
-      return;
-    }
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: labels.runProgress, cancellable: true },
       async (_progress, token) => {
-        if (token.isCancellationRequested || !current() || !this.sessions.consumeApproval(plan, Date.now())) return;
+        if (token.isCancellationRequested || !current()) return;
+        const fresh = await this.verifySource(root, snapshot);
+        if (token.isCancellationRequested || !current()) return;
+        if (!fresh) {
+          this.sessions.preview = undefined;
+          await vscode.window.showInformationMessage(labels.approvalSourceChanged);
+          return;
+        }
+        if (!this.sessions.consumeApproval(plan, Date.now())) return;
         const controller = new AbortController();
         this.runAbort = controller;
         this.lastObservation = undefined;

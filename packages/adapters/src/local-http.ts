@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import type { ClientRequest } from 'node:http';
 import { createHash } from 'node:crypto';
-import { canonicalPlan } from '../../core/src/execution-plan.ts';
+import { canonicalPlan, PLAN_TTL_MS } from '../../core/src/execution-plan.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
 import { isLiteralRequestPath } from '../../core/src/request-preview.ts';
@@ -9,7 +9,7 @@ import type { HttpObservation } from '../../core/src/http-observation.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
 export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal): Promise<HttpObservation> {
-  const result = (outcome: HttpObservation['outcome']): HttpObservation => Object.freeze({ outcome }) as HttpObservation;
+  const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
   let target: URL;
   let path: string;
@@ -23,7 +23,9 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal)
         (r.method !== 'GET' && r.method !== 'HEAD') || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
-        !Number.isSafeInteger(plan.expiresAt) || now < plan.createdAt || now >= plan.expiresAt ||
+        !Number.isSafeInteger(plan.expiresAt) || plan.createdAt < 0 || plan.expiresAt - plan.createdAt !== PLAN_TTL_MS ||
+        !/^[a-f0-9]{32}$/u.test(plan.projectId) || !/^[a-f0-9]{64}$/u.test(r.contractSha256) ||
+        now < plan.createdAt || now >= plan.expiresAt ||
         createHash('sha256').update(canonicalPlan(plan), 'utf8').digest('hex') !== plan.sha256) return result('blocked');
     target = new URL(env.baseUrl);
     // The canonical profile includes an explicit port even for HTTP's default port.

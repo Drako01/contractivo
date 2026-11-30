@@ -56,7 +56,7 @@ test('redirects are not followed, streaming bodies are bounded, encoded bodies a
   const pending = execute(setup(origin, '/slow').plan, controller.signal);
   controller.abort();
   assert.deepEqual(await pending, { outcome: 'cancelled' });
-  const expiring = setup(origin, '/slow', 'GET', Date.now() - PLAN_TTL_MS + 100).plan;
+  const expiring = setup(origin, '/slow', 'GET', Date.now() - PLAN_TTL_MS + 500).plan;
   assert.deepEqual(await execute(expiring), { outcome: 'timeout' });
 });
 
@@ -64,6 +64,7 @@ test('tampered, expired, external and ambiguous targets cannot reach transport',
   const { plan } = setup('http://127.0.0.1:8080');
   for (const candidate of [
     { ...plan, sha256: '0'.repeat(64) },
+    rehash({ ...plan, expiresAt: plan.expiresAt + 1 }),
     rehash({ ...plan, baseUrl: 'http://example.invalid:80', request: { ...plan.request, url: 'http://example.invalid:80/orders' } }),
     rehash({ ...plan, request: { ...plan.request, url: plan.baseUrl + '/a/../orders' } }),
     rehash({ ...plan, request: { ...plan.request, method: 'POST' } }),
