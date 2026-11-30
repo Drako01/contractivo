@@ -23,6 +23,6 @@ export function canonicalPlan(draft: PlanDraft): string {
     draft.schemaVersion, draft.projectId, draft.environmentId, draft.environmentKind,
     draft.baseUrl, r.operationId, r.contractSha256, r.method, r.url, r.requestCount,
     r.requestTimeoutMs, r.maxResponseBytes, draft.runTimeoutMs, draft.createdAt, draft.expiresAt, r.bodyExpectation ?? null,
-    r.pointerExpectation ? [r.pointerExpectation.pointer, r.pointerExpectation.operator] : null,
+    r.pointerExpectation ? [r.pointerExpectation.pointer, r.pointerExpectation.operator, r.pointerExpectation.operand ?? null] : null,
   ]);
 }
