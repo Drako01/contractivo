@@ -1,6 +1,6 @@
 # Roadmap — de fundación a producto estable
 
-Fuente de alcance: [PRODUCT_SCOPE](PRODUCT_SCOPE.md). Estado inicial: todos los hitos de código pendientes. La versión es objetivo, no publicada. Hitos ordenados por dependencia y con salidas verificables; no fechas ficticias.
+Fuente de alcance: [PRODUCT_SCOPE](PRODUCT_SCOPE.md). Estado: M1 en implementación; los hitos posteriores siguen pendientes. La versión es objetivo, no publicada. Hitos ordenados por dependencia y con salidas verificables; no fechas ficticias.
 
 | Hito | Objetivo | Dependencia | RF | Gate |
 | --- | --- | --- | --- | --- |
@@ -19,6 +19,8 @@ Fuente de alcance: [PRODUCT_SCOPE](PRODUCT_SCOPE.md). Estado inicial: todos los 
 ## Backlog ordenado
 
 ### M1: cimientos
+
+Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventario JSON 3.0/3.1 con procedencia, límites y referencias no resueltas explícitas. YAML, resolución, toolchain completo y host quedan pendientes; no cerrar gates hasta validar.
 - [ ] Bootstrap pnpm workspace, lockfile, tsconfig, build y lint/format/test.
 - [ ] Modelo de dominio, ID estable, veredictos, interfaces de puertos.
 - [ ] Importación local JSON/YAML con bounded parser y fuente.

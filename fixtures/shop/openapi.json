@@ -1,0 +1,16 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Synthetic shop", "version": "1.0.0"},
+  "paths": {
+    "/orders": {
+      "get": {"responses": {"200": {"description": "Synthetic orders"}}},
+      "post": {"responses": {"201": {"description": "Synthetic order created"}}}
+    },
+    "/orders/{id}": {
+      "get": {
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses": {"200": {"description": "Synthetic order"}, "403": {"description": "Denied"}}
+      }
+    }
+  }
+}
