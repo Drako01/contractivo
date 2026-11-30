@@ -1,13 +1,13 @@
 # Checklist de aceptación
 
-Todos los requisitos de código están pendientes. Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Pendiente | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
-| RF-02 OpenAPI | Pendiente | Importar 3.0/3.1 con dialecto y procedencia | M1 |
-| RF-03 Referencias | Pendiente | Ciclo/ref externa/traversal excluidos sin red | M1 |
-| RF-04 Manual | Pendiente | Operación manual identificada por origen | M1 |
+| RF-02 OpenAPI | Parcial: inventario JSON | Importar 3.0/3.1 con dialecto y procedencia | M1 |
+| RF-03 Referencias | Parcial: diagnóstico sin resolución | Ciclo/ref externa/traversal excluidos sin red | M1 |
+| RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Pendiente | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Pendiente | Cambio de plan invalida autorización | M2 |
@@ -38,7 +38,7 @@ Todos los requisitos de código están pendientes. Registrar SHA, comando, entor
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
 | RF-33 UX/i18n | Pendiente | EN ES PT-BR, teclado/zoom/contraste | M7 |
 | RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
-| RF-35 Trazabilidad | Pendiente | Fuente, scope y versiones | M1/M5 |
+| RF-35 Trazabilidad | Parcial: origen e ID | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Pendiente | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Pendiente | Filtros y omitidos explícitos | M3 |
@@ -72,3 +72,7 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - [ ] Un clic Activity Bar abre/enfoca WebviewPanel central; nunca Side Bar ni Secondary Side Bar.
 - [ ] Instancia única y navegación, cierre/reapertura y Command Palette probados en Extension Host real.
 - [ ] Diseño premium comparado con Vivativo: capturas reales, jerarquía, siguiente acción, estados claros, sin overflow, accesibilidad, temas e i18n.
+
+## M1 — primer incremento
+
+- Inventario JSON y modelo de operación: `node --experimental-strip-types --test tests/*.test.mjs`. Estado al crear el commit: NOT RUN; verificar evidencia del SHA en el PR. No se declara validación completa de OpenAPI, YAML, referencias ni ejecución.

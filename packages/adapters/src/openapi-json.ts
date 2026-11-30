@@ -1,0 +1,102 @@
+import { createHash } from 'node:crypto';
+import { HTTP_METHODS, operationRef } from '../../core/src/contracts.ts';
+import type { ContractSource, OperationRef } from '../../core/src/contracts.ts';
+
+type RecordValue = Record<string, unknown>;
+export type Diagnostic = Readonly<{ code: string; pointer: string }>;
+export type Inventory = Readonly<{
+  source: ContractSource;
+  dialect: '3.0' | '3.1';
+  operations: readonly OperationRef[];
+  diagnostics: readonly Diagnostic[];
+}>;
+
+const MAX_BYTES = 1024 * 1024;
+const MAX_NODES = 100_000;
+const MAX_DEPTH = 64;
+const MAX_OPERATIONS = 5000;
+
+function record(value: unknown): value is RecordValue {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function pointer(parent: string, key: string): string {
+  return parent + '/' + key.replace(/~/gu, '~0').replace(/\//gu, '~1');
+}
+
+function inspect(root: unknown): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const stack = [{ value: root, path: '', depth: 0 }];
+  let count = 0;
+  while (stack.length) {
+    const { value, path, depth } = stack.pop()!;
+    if (++count > MAX_NODES || depth > MAX_DEPTH) throw new Error('DOCUMENT_LIMIT');
+    if (value === null || typeof value !== 'object') continue;
+    for (const [key, child] of Object.entries(value)) {
+      const location = pointer(path, key);
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        throw new Error('UNSAFE_KEY');
+      }
+      if (key === '$ref') {
+        diagnostics.push({ code: 'REFERENCE_NOT_RESOLVED', pointer: location });
+      }
+      stack.push({ value: child, path: location, depth: depth + 1 });
+    }
+  }
+  return diagnostics;
+}
+
+/** Local JSON inventory only. No schema validation, dereferencing or network. */
+export function importOpenApiJson(input: string, sourcePath: string): Inventory {
+  if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
+  let root: unknown;
+  try {
+    root = JSON.parse(input);
+  } catch {
+    throw new Error('INVALID_JSON');
+  }
+  const diagnostics = inspect(root);
+  if (!record(root) || typeof root.openapi !== 'string') throw new Error('INVALID_OPENAPI');
+  const match = /^3\.(0|1)\.\d+$/u.exec(root.openapi);
+  if (!match) throw new Error('UNSUPPORTED_DIALECT');
+  if (!record(root.paths)) throw new Error('INVALID_PATHS');
+  const source: ContractSource = Object.freeze({
+    kind: 'openapi',
+    path: sourcePath,
+    sha256: createHash('sha256').update(input, 'utf8').digest('hex'),
+  });
+  operationRef('GET', '/', source);
+  const operations: OperationRef[] = [];
+  for (const [path, item] of Object.entries(root.paths)) {
+    if (path.startsWith('x-')) continue;
+    const location = pointer('/paths', path);
+    if (!record(item)) {
+      diagnostics.push({ code: 'INVALID_PATH_ITEM', pointer: location });
+      continue;
+    }
+    if (Object.hasOwn(item, '$ref')) continue;
+    for (const method of HTTP_METHODS) {
+      const key = method.toLowerCase();
+      if (!Object.hasOwn(item, key)) continue;
+      if (!record(item[key])) {
+        diagnostics.push({ code: 'INVALID_OPERATION', pointer: pointer(location, key) });
+        continue;
+      }
+      let operation: OperationRef;
+      try {
+        operation = operationRef(method, path, source);
+      } catch {
+        diagnostics.push({ code: 'INVALID_OPERATION_PATH', pointer: location });
+        continue;
+      }
+      if (operations.length >= MAX_OPERATIONS) throw new Error('OPERATION_LIMIT');
+      operations.push(operation);
+    }
+  }
+  return Object.freeze({
+    source,
+    dialect: match[1] === '0' ? '3.0' : '3.1',
+    operations: Object.freeze(operations),
+    diagnostics: Object.freeze(diagnostics.map((item) => Object.freeze(item))),
+  });
+}
