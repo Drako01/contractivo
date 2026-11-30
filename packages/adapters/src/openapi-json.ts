@@ -142,7 +142,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       if (operations.length >= MAX_OPERATIONS) throw new Error('OPERATION_LIMIT');
       operations.push(operation);
       parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics, resolveMetadata);
-      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics);
+      content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata);
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
         ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
         : inheritedSecurity;
