@@ -1,13 +1,13 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #16 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #17 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Parcial: selector local con trust y descarte de inventario al cambiar root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML, parámetros, contenido y seguridad declarados en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: fragmentos internos, Path Items y referencias de metadata | Ciclo/ref externa/traversal excluidos sin red | M1 |
-| RF-04 Manual | Parcial: modelo e inventario manual en sesión del Control Center | Operación manual identificada por origen | M1 |
+| RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Pendiente | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Pendiente | Cambio de plan invalida autorización | M2 |
@@ -143,3 +143,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #16: SHA `46ad3c3c187cd3c7421b3fa62387bce906610eb4`, Ubuntu / Node 22.16.0 / VS Code 1.99.0, frozen install, typecheck, 42 PASS / 0 FAIL / 0 SKIP, build y `xvfb-run -a node tests/extension-host/run.mjs` PASS en ambos perfiles ([Quality](https://github.com/Drako01/contractivo/actions/runs/46493668836)); squash merge `1e7d87c1b855e74842c0e3aec0aa2a26eda04234`.
 - RF-26/RNF-10: smoke del comando generado del contenedor de Activity Bar, apertura central desde Explorer y retorno al launcher sin duplicados. CI PENDING para SHA nuevo. El comando ejercita la visibilidad real del contenedor, no un clic físico ni aceptación visual/manual; gates siguen abiertos.
+
+## M1 — décimo cuarto incremento
+
+- PR #17: SHA `cd37e1a31893b4c67e5ec4e5f247273497f43561`, Quality PASS: frozen install, typecheck, tests, build y smoke Extension Host real ([Quality](https://github.com/Drako01/contractivo/actions/runs/46494549591)); squash merge `76de551cf11450c68d3a7dc287285e5d44100586`.
+- RF-04/RF-26/RF-33/RF-35: edición y eliminación de declaraciones manuales, selección nativa, confirmación de eliminación, actualización de SHA-256, rechazo de IDs obsoletos/duplicados y conservación del snapshot previo ante errores. Tres pruebas de modelo, bridge y render localizado. CI NOT RUN/PENDING para el SHA nuevo. Persistencia, interacción nativa automatizada y aceptación visual siguen pendientes. No tráfico ni cambios en inventarios importados.
