@@ -41,7 +41,7 @@ Primer incremento: workspace pnpm sin dependencias, tipos de dominio e inventari
 - [ ] Fixtures sintéticas, precondiciones, cleanup y reporte de residuos.
 - [ ] Identidades y matrices RBAC, ownership y tenant.
 - [ ] Idempotencia con observación de efectos.
-- [ ] Paginación, filtros, casos generados con seed y límites.
+- [ ] Paginación, filtros, casos generados con seed y límites. RF-02/06/27/31/35/39: generación offline reproducible por seed uint32 y máximo 8 candidatos GET/HEAD literales con un único status 2xx exacto declarado, sin elegir resultados ambiguos, sin parámetros, sin ejemplos, sin tráfico ni autorización, reporte de elegibles/excluidos y configuraciones revisables. Solo positivos, negativos y fixture generation avanzados pendientes.
 - [ ] Transiciones e invariantes de negocio; controles positivos.
 - [ ] Pruebas E2E locales con fixture good/regressed.
 

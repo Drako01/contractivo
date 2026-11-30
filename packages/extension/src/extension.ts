@@ -51,7 +51,7 @@ class ControlCenter implements vscode.Disposable {
   private panel?: vscode.WebviewPanel;
   private readonly sessions = new ProjectSessions();
   private busy = false;
-  private readonly scenarioReports = new Map<string, ScenarioEvidence>();
+  private readonly scenarioReports = new Map<string, { report: ScenarioEvidence; imported: boolean }>();
   private runAbort?: AbortController;
   private lastObservation?: { preview: RequestPreview; hash: string; observation: HttpObservation; assertion: StatusAssertion; media: MediaAssertion; headers: HeaderAssertion; body: BodyAssertion; manualBody: ManualBodyAssertion; manualStatus: ManualStatusAssertion; manualHeaders: readonly ManualHeaderAssertion[]; schema: SchemaAssertion; pointer: PointerAssertion; pointers: readonly PointerAssertion[] };
   private operationPage = 0;
@@ -208,7 +208,7 @@ class ControlCenter implements vscode.Disposable {
     try {
       if(action==='scenario-clear'){this.scenarioReports.delete(root);return;}
       if(action==='scenario-export'){
-        const report=this.scenarioReports.get(root);
+        const report=this.scenarioReports.get(root)?.report;
         if(!report)return;
         const picked=await vscode.window.showQuickPick([...evidenceFormats],{placeHolder:labels.evidenceFormat});
         const format=evidenceFormats.find(item=>item===picked);
@@ -227,7 +227,7 @@ class ControlCenter implements vscode.Disposable {
         const report=await importScenarioEvidence(folder.uri.fsPath,picked[0].fsPath);
         if(!current())return;
         const confirmed=await vscode.window.showWarningMessage(labels.scenarioImportWarning,{modal:true,detail:renderScenarioEvidence(report,'markdown')},labels.evidenceConfirm);
-        if(confirmed===labels.evidenceConfirm&&current())this.scenarioReports.set(root,report);
+        if(confirmed===labels.evidenceConfirm&&current())this.scenarioReports.set(root,{report,imported:true});
         return;
       }
       const path=relative(folder.uri.fsPath,picked[0].fsPath).split(sep).join('/');
@@ -238,9 +238,9 @@ class ControlCenter implements vscode.Disposable {
       if(!current())return;
       // Exact values remain in the native confirmation only, never in the webview.
       const detail=[labels.planHash+': '+plan.sha256,labels.scenarioOmitted+': '+(plan.omitted.join(', ')||labels.none),
-        ...plan.steps.map(({selected,plan:request})=>[labels.scenarioStep+' '+selected.index+' · '+request.request.method+' '+request.request.url,
+        ...plan.steps.map(({selected,plan:request})=>[labels.scenarioStep+' '+selected.index+' · '+selected.step.id+' · '+request.request.method+' '+request.request.url,
           ...Object.entries(serializeRequestHeaders(request.request.bindings??[])??{}).map(([name,value])=>name+': '+value),
-          labels.planHash+': '+request.sha256,labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
+          labels.planHash+': '+request.sha256, 'dependsOn: '+(selected.step.dependsOn.join(', ')||labels.none),labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
           labels.manualHeadersTitle+': '+headerExpectationsLabel(labels,request.request.headerExpectations),
           labels.manualBodyExpected+': '+bodyExpectationLabel(labels,request.request.bodyExpectation),
           labels.pointerTitle+': '+pointerExpectationsLabel(labels,request.request)].join('\n'))].join('\n\n');
@@ -256,7 +256,7 @@ class ControlCenter implements vscode.Disposable {
           const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
           if(tag!==undefined)values.set('tag',tag);
           await runScenarioCommand('scenario-run',values,folder.uri.fsPath,{stdout:value=>{output+=value;},stderr:()=>{}},controller.signal,Date.now,current);
-          if(current()&&output)this.scenarioReports.set(root,parseScenarioEvidence(output));
+          if(current()&&output)this.scenarioReports.set(root,{report:parseScenarioEvidence(output),imported:false});
           else if(current()&&!controller.signal.aborted)await vscode.window.showWarningMessage(labels.scenarioFailed);
         }finally{
           cancellation.dispose();
@@ -749,7 +749,7 @@ class ControlCenter implements vscode.Disposable {
       approved: this.sessions.isApproved(now),
       observation: this.lastObservation,
       evidence: this.sessions.evidence?.view(now),
-      scenario: this.selected && this.scenarioReports.has(this.selected) ? summarizeScenario(this.scenarioReports.get(this.selected)!) : undefined,
+      scenario: this.selected && this.scenarioReports.has(this.selected) ? summarizeScenario(this.scenarioReports.get(this.selected)!.report,this.scenarioReports.get(this.selected)!.imported) : undefined,
       importFailed: this.importFailed,
       manualFailed: this.manualFailed,
       operationPage: this.operationPage,

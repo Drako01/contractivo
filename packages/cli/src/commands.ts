@@ -6,12 +6,13 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { generateCases } from '../../application/src/generate-cases.ts';
 import { compareCommand } from './compare.ts';
 import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -19,6 +20,7 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'generate --contract <relative.json|yaml> --base-url <loopback> --seed <integer> --limit <1-8>',
   'scenario-report --input <relative.json> --format <json|markdown|junit>',
   'scenario-gate --input <relative.json> --trust-report',
   'compare --baseline <relative.json> --current <relative.json> --config <relative.json> --baseline-created-at <ms> --current-created-at <ms> --trust-report --equivalent-fixture',
@@ -32,6 +34,7 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  generate:['contract','base-url','seed','limit'],
   'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
   compare:['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture'],
   'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
@@ -67,6 +70,15 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
   if (command === 'scenario-plan' || command === 'scenario-run') {
     if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
+  }
+  if(command==='generate'){
+    const contract=values.get('contract'),baseUrl=values.get('base-url'),seed=values.get('seed'),limit=values.get('limit');
+    if(!workspaceRelative(contract)||!baseUrl||!seed||!limit||!/^(?:0|[1-9]\d*)$/u.test(seed)||!/^[1-8]$/u.test(limit))return fail(2,'INVALID_GENERATION_ARGUMENTS');
+    try{
+      const output=await generateCases(root,contract,baseUrl,Number(seed),Number(limit));
+      if(signal.aborted)return fail(130,'CANCELLED');
+      io.stdout(JSON.stringify(output,null,2)+'\n');return 0;
+    }catch{return fail(2,'INVALID_GENERATION_INPUT');}
   }
   if (command === 'compare' || command === 'scenario-compare') return compareCommand(command,values,root,io,signal);
   if (command === 'scenario-report' || command === 'scenario-gate') {

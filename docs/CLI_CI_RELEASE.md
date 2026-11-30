@@ -65,3 +65,7 @@ Config JSON v1: `{"schemaVersion":1,"steps":[{"id":"read","config":"read.json"},
 ## Reportes y comparación de escenarios
 
 `scenario-report --input scenario-run.json --format json|markdown|junit` convierte evidencia agregada validada offline. `scenario-gate --input scenario-run.json --trust-report` aplica el exit code reconciliado. `compare` y `scenario-compare` requieren `--baseline before.json --current after.json --config reviewed.json --baseline-created-at <ms> --current-created-at <ms> --trust-report --equivalent-fixture`. Usar los timestamps de los recibos originales, mismos archivos exactos, misma raíz/destino, misma selección (`--tag` opcional en escenarios), fixture equivalente confirmada por operador. Sin red. Si los hashes no coinciden o falta evidencia obligatoria, exit 3; si aparece un fallo nuevo comparable, exit 1; fallos existentes comparables no son regresiones. Un digest no autentica el origen. No se comparan mutaciones.
+
+## Generación de candidatos
+
+`generate --contract api.json --base-url http://127.0.0.1:8080 --seed 42 --limit 8` genera configuraciones individuales de solo lectura, sin escribir archivos ni realizar tráfico. Se excluyen operaciones no elegibles, con parámetros no resueltos o estados de éxito ambiguos; el resultado no es plan autorizado. Revisar y guardar explícitamente los candidatos seleccionados antes de validate/plan/run. No se generan pruebas negativas o reglas de negocio inferidas.
