@@ -69,3 +69,7 @@ Configuración pública del proyecto en .contractivo/ (opt-in, versionable, sin 
 ## Requisitos de evolución
 
 No introducir plugins dinámicos ni ejecución de código remoto por anticipado. Adaptadores externos solo con necesidad demostrada, interfaces versionadas, allowlist y tests de compatibilidad. No romper formatos sin migración explícita. Registrar decisiones sobre autenticación OAuth interactiva, GraphQL y gRPC en ADR separados cuando corresponda.
+
+## Motor compartido de escenarios
+
+`packages/application/src/local-request-config.ts` y `scenario-runner.ts` son compartidos por CLI y Extension Host. La UI solo autoriza tras revisión nativa; el runner verifica hash, límites y contexto antes de cada IO. La webview recibe únicamente resumen redactado. No se incorpora dependencia de VS Code al motor.

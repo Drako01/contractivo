@@ -56,3 +56,7 @@ EN, es-AR (fallback es), pt-BR: externalizar strings desde primera PR; placehold
 ## Contrato visual
 
 Ver [branding](../branding/README.md). Icono Activity Bar monocromo; assets de producto no cambian por PR de ingeniería. Toda captura comercial debe proceder de Extension Host real y datos sintéticos, con versión y procedencia. El moodboard y prototipos deben etiquetarse como conceptos.
+
+## Escenarios locales implementados parcialmente
+
+RF-12/24/25/26/33/35/38/39: Control Center central con selección nativa de escenario JSON, tag opcional, revisión exacta de requests y aserciones en modal, consentimiento por hash, cancelación nativa y revalidación de contexto antes de IO. Importación de agregado con revisión de procedencia no autenticada, último reporte por root en memoria, purga por trust/root, resumen sin valores en webview, exportación revisada JSON/Markdown/JUnit o clipboard, textos EN/ES/PT-BR. Motor compartido en application, wrappers CLI compatibles. Gate de UI real interactiva y persistencia siguen pendientes.

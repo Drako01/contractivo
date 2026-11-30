@@ -29,7 +29,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-23 Compare | Parcial: comparación local GET/HEAD con configuración exacta | Comparables y cambios de expectativa | M5 |
 | RF-24 History | Parcial: historial volátil e importación revisada | Retención, corrupción y proyecto aislado | M5 |
 | RF-25 Reports | Parcial: JSON/Markdown/JUnit y validación individual; agregado JSON candidato | Golden JSON, MD, JUnit sin secretos | M5 |
-| RF-26 Control Center | Parcial: panel central, launcher y smoke real de comandos/lifecycle | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
+| RF-26 Control Center | Parcial: panel central, launcher, smoke de comandos/lifecycle y escenario nativo candidato | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
 | RF-27 CLI | Parcial: validate/plan/run/report/gate; escenarios candidatos | Paridad, validación y exit codes | M6 |
 | RF-28 CI gates | Parcial: strict individual, agregado candidato | Strict y regression-only con unknown bloqueante | M6 |
 | RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
@@ -393,3 +393,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #64 Quality PASS, SHA `eedbd46f6e1a9c22c363aca2a946f57073b1b3da`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46539890524), squash `8b3747a283600c52b40b29c656a8c6b6d7a92e65`.
 - RF-12/22/23/25/27/28/35/38/39; RNF-02/03/07/08/09: evidencia agregada de escenario v1 con proyección canónica estricta, validación de informes anidados y partición de pasos, export JSON/Markdown/JUnit y gate strict de escenarios. Comparación CLI de solicitud y escenario con reconstrucción offline de planes exactos desde archivos actuales y timestamps originales, confianza y equivalencia de fixture explícitas, clasificación conservadora y gate regression-only; ausencia de evidencia bloquea. Export agregado atómico sin overwrite. CI NOT RUN/PENDING para nuevo SHA. Sin autenticación criptográfica de procedencia ni equivalencia automática, sin variables dinámicas, mutaciones o cleanup.
+
+- RF-12/24/25/26/33/35/38/39: Control Center central con selección nativa de escenario JSON, tag opcional, revisión exacta de requests y aserciones en modal, consentimiento por hash, cancelación nativa y revalidación de contexto antes de IO. Importación de agregado con revisión de procedencia no autenticada, último reporte por root en memoria, purga por trust/root, resumen sin valores en webview, exportación revisada JSON/Markdown/JUnit o clipboard, textos EN/ES/PT-BR. Motor compartido en application, wrappers CLI compatibles. Gate de UI real interactiva y persistencia siguen pendientes.

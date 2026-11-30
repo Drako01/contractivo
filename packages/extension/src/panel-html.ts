@@ -1,3 +1,5 @@
+import { renderScenarioSection } from './scenario-panel.ts';
+import type { ScenarioSummary } from './scenario-panel.ts';
 import { renderEvidenceSection } from './evidence-panel.ts';
 import type { EvidenceHistory } from './evidence-history.ts';
 import type { ManualHeaderAssertion } from '../../core/src/manual-header-assertion.ts';
@@ -31,6 +33,7 @@ export type PanelState = Readonly<{
   plan?: ExecutionPlan;
   approved?: boolean;
   observation?: Readonly<{ hash: string; observation: HttpObservation; assertion?: StatusAssertion; media?: MediaAssertion; headers?: HeaderAssertion; body?: BodyAssertion; manualBody?: ManualBodyAssertion; manualStatus?: ManualStatusAssertion; manualHeaders?: readonly ManualHeaderAssertion[]; schema?: SchemaAssertion; pointer?: PointerAssertion; pointers?: readonly PointerAssertion[] }>;
+  scenario?: ScenarioSummary;
   evidence?: ReturnType<EvidenceHistory['view']>;
   importFailed?: ImportFailure;
   manualFailed?: boolean;
@@ -40,7 +43,7 @@ export type PanelState = Readonly<{
 
 type PanelAction = 'edit-bindings' | 'configure-headers' | 'configure-status' | 'configure-pointer' | 'configure-body' | 'run-plan' | 'approve-plan' | 'revoke-plan' | 'build-plan' | 'preview-request' | 'configure-environment' | 'clear-environment' | 'select-project' | 'import-contract' | 'add-manual' | 'edit-manual' | 'remove-manual' |
   'previous-operations' | 'next-operations' | 'previous-diagnostics' | 'next-diagnostics' |
-  'evidence-baseline' | 'evidence-compare' | 'evidence-clear-baseline' | 'evidence-clear' | 'evidence-export' | 'evidence-import';
+  'evidence-baseline' | 'evidence-compare' | 'evidence-clear-baseline' | 'evidence-clear' | 'evidence-export' | 'evidence-import' | 'scenario-review' | 'scenario-import' | 'scenario-export' | 'scenario-clear';
 
 export function panelAction(value: unknown): PanelAction | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
@@ -50,7 +53,7 @@ export function panelAction(value: unknown): PanelAction | undefined {
   return action === 'edit-bindings' || action === 'configure-headers' || action === 'configure-status' || action === 'configure-pointer' || action === 'configure-body' || action === 'run-plan' || action === 'approve-plan' || action === 'revoke-plan' || action === 'build-plan' || action === 'preview-request' || action === 'configure-environment' || action === 'clear-environment' || action === 'select-project' || action === 'import-contract' || action === 'add-manual' || action === 'edit-manual' || action === 'remove-manual' ||
     action === 'previous-operations' || action === 'next-operations' ||
     action === 'previous-diagnostics' || action === 'next-diagnostics' || action === 'evidence-baseline' || action === 'evidence-compare' ||
-    action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export' || action === 'evidence-import' ? action : undefined;
+    action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export' || action === 'evidence-import' || action === 'scenario-review' || action === 'scenario-import' || action === 'scenario-export' || action === 'scenario-clear' ? action : undefined;
 }
 
 export function isProjectSelection(value: unknown): boolean {
@@ -275,6 +278,6 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '</style></head><body><main><header><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="22" fill="#14212D"/><path d="M37 23L20 50L37 77M63 23L80 50L63 77" fill="none" stroke="#36D4C4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 50L46 60L66 40" fill="none" stroke="#A594FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Contractivo</h1><span class="tag">' + e(selected ?? labels.none) + '</span></header>' +
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
-    environmentSection + previewSection + planSection + observationSection + assertionSection + manualStatusSection + mediaSection + headerSection + manualHeadersSection + bodySection + manualBodySection + schemaSection + pointerSection + (selected ? renderEvidenceSection(labels, state.evidence, e) : '') + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["edit-bindings","configure-headers","configure-status","configure-pointer","configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics","evidence-baseline","evidence-compare","evidence-clear-baseline","evidence-clear","evidence-export","evidence-import"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
+    environmentSection + previewSection + planSection + observationSection + assertionSection + manualStatusSection + mediaSection + headerSection + manualHeadersSection + bodySection + manualBodySection + schemaSection + pointerSection + (selected ? renderScenarioSection(labels,state.scenario,e) + renderEvidenceSection(labels, state.evidence, e) : '') + details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));document.getElementById("edit-manual")?.addEventListener("click",()=>api.postMessage({action:"edit-manual"}));document.getElementById("remove-manual")?.addEventListener("click",()=>api.postMessage({action:"remove-manual"}));for(const action of ["edit-bindings","configure-headers","configure-status","configure-pointer","configure-body","run-plan","approve-plan","revoke-plan","build-plan","preview-request","configure-environment","clear-environment","previous-operations","next-operations","previous-diagnostics","next-diagnostics","evidence-baseline","evidence-compare","evidence-clear-baseline","evidence-clear","evidence-export","evidence-import","scenario-review","scenario-import","scenario-export","scenario-clear"]){document.getElementById(action)?.addEventListener("click",()=>api.postMessage({action}));}</script></body></html>';
 }

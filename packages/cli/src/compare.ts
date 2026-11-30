@@ -35,7 +35,7 @@ export async function compareCommand(command: string, values: ReadonlyMap<string
         ap.configSha256===bp.configSha256 && JSON.stringify(ap.omitted)===JSON.stringify(bp.omitted) &&
         ap.steps.length===bp.steps.length && ap.steps.every((step,i)=>step.selected.index===bp.steps[i].selected.index &&
           step.prepared.configSha256===bp.steps[i].prepared.configSha256 && step.plan.request.contractSha256===bp.steps[i].plan.request.contractSha256);
-      rows=a.steps.flatMap((step,i)=>{
+      rows=a.steps.flatMap<RegressionRow>((step,i)=>{
         const next=b.steps[i];
         if(!equivalent||!next||step.index!==next.index||!step.evidence||!next.evidence||
            !['PASS','FAIL'].includes(step.outcome)||!['PASS','FAIL'].includes(next.outcome)) return [{id:'step-'+step.index,classification:'notComparable' as const}];
