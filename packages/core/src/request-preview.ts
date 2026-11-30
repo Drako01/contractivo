@@ -2,6 +2,12 @@ import type { OperationRef } from './contracts.ts';
 import { localEnvironment } from './environment.ts';
 import type { LocalEnvironment } from './environment.ts';
 
+export type BodyExpectation = 'present' | 'absent';
+
+export function isBodyExpectation(value: unknown): value is BodyExpectation | undefined {
+  return value === undefined || value === 'present' || value === 'absent';
+}
+
 export type RequestPreview = Readonly<{
   operationId: string;
   contractSha256: string;
@@ -10,6 +16,7 @@ export type RequestPreview = Readonly<{
   requestCount: 1;
   requestTimeoutMs: number;
   maxResponseBytes: number;
+  bodyExpectation?: BodyExpectation;
 }>;
 
 /** A bounded literal request target, not an executable or authorized plan. */

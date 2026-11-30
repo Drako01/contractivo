@@ -22,6 +22,6 @@ export function canonicalPlan(draft: PlanDraft): string {
   return JSON.stringify([
     draft.schemaVersion, draft.projectId, draft.environmentId, draft.environmentKind,
     draft.baseUrl, r.operationId, r.contractSha256, r.method, r.url, r.requestCount,
-    r.requestTimeoutMs, r.maxResponseBytes, draft.runTimeoutMs, draft.createdAt, draft.expiresAt,
+    r.requestTimeoutMs, r.maxResponseBytes, draft.runTimeoutMs, draft.createdAt, draft.expiresAt, r.bodyExpectation ?? null,
   ]);
 }

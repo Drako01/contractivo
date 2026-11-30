@@ -1,3 +1,5 @@
+import type { BodyExpectation } from '../../core/src/request-preview.ts';
+
 const catalog = {
   "en": {
     "lang": "en",
@@ -147,6 +149,17 @@ const catalog = {
     "headersNoExpectation": "No required headers declared.",
     "headersExpected": "Required header names",
     "headersScope": "Presence only; header values, duplicates and schemas are not validated or retained.",
+    "bodyTitle": "Response body expectation",
+    "bodyConfigure": "Configure body expectation",
+    "bodyExpected": "Expected response body",
+    "bodyNone": "Not asserted",
+    "bodyPresent": "Present (one or more bytes)",
+    "bodyAbsent": "Absent (zero bytes)",
+    "bodyMatched": "Observed body matches the explicit expectation.",
+    "bodyMismatch": "Observed body contradicts the explicit expectation.",
+    "bodyNotObserved": "No complete body observation.",
+    "bodySuppressed": "HTTP parsing may suppress this body; wire absence is not verified.",
+    "bodyScope": "Manual byte-presence assertion only; no body content retained or validated.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -297,6 +310,17 @@ const catalog = {
     "headersNoExpectation": "No se declararon cabeceras obligatorias.",
     "headersExpected": "Nombres de cabeceras obligatorias",
     "headersScope": "Solo presencia; no se validan ni retienen valores, duplicados o esquemas de cabeceras.",
+    "bodyTitle": "Expectativa de cuerpo de respuesta",
+    "bodyConfigure": "Configurar expectativa de cuerpo",
+    "bodyExpected": "Cuerpo de respuesta esperado",
+    "bodyNone": "No evaluado",
+    "bodyPresent": "Presente (uno o más bytes)",
+    "bodyAbsent": "Ausente (cero bytes)",
+    "bodyMatched": "El cuerpo observado coincide con la expectativa explícita.",
+    "bodyMismatch": "El cuerpo observado contradice la expectativa explícita.",
+    "bodyNotObserved": "No hay observación completa del cuerpo.",
+    "bodySuppressed": "El parser HTTP puede omitir este cuerpo; no se verifica la ausencia en la red.",
+    "bodyScope": "Aserción manual de presencia de bytes; no se conserva ni valida el contenido del cuerpo.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -447,6 +471,17 @@ const catalog = {
     "headersNoExpectation": "Nenhum cabeçalho obrigatório declarado.",
     "headersExpected": "Nomes dos cabeçalhos obrigatórios",
     "headersScope": "Apenas presença; valores, duplicatas e esquemas de cabeçalhos não são validados nem retidos.",
+    "bodyTitle": "Expectativa de corpo da resposta",
+    "bodyConfigure": "Configurar expectativa de corpo",
+    "bodyExpected": "Corpo da resposta esperado",
+    "bodyNone": "Não avaliado",
+    "bodyPresent": "Presente (um ou mais bytes)",
+    "bodyAbsent": "Ausente (zero bytes)",
+    "bodyMatched": "O corpo observado corresponde à expectativa explícita.",
+    "bodyMismatch": "O corpo observado contradiz a expectativa explícita.",
+    "bodyNotObserved": "Não há observação completa do corpo.",
+    "bodySuppressed": "O parser HTTP pode suprimir este corpo; a ausência na rede não é verificada.",
+    "bodyScope": "Asserção manual de presença de bytes; o conteúdo do corpo não é mantido nem validado.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
@@ -458,4 +493,8 @@ export function labelsFor(language: string): Labels {
   if (normalized === 'es' || normalized.startsWith('es-')) return catalog.es;
   if (normalized === 'pt' || normalized.startsWith('pt-')) return catalog.pt;
   return catalog.en;
+}
+
+export function bodyExpectationLabel(labels: Labels, expectation?: BodyExpectation): string {
+  return expectation === 'present' ? labels.bodyPresent : expectation === 'absent' ? labels.bodyAbsent : labels.bodyNone;
 }
