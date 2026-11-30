@@ -1,0 +1,35 @@
+import type { Inventory } from '../../adapters/src/openapi-json.ts';
+
+/** In-memory inventory snapshots; never reads files or crosses workspace roots. */
+export class ProjectSessions {
+  private root?: string;
+  private readonly snapshots = new Map<string, Inventory>();
+  private allowed = new Set<string>();
+
+  get selected(): string | undefined {
+    return this.root;
+  }
+
+  get inventory(): Inventory | undefined {
+    return this.root === undefined ? undefined : this.snapshots.get(this.root);
+  }
+
+  set inventory(value: Inventory | undefined) {
+    if (this.root === undefined) return;
+    if (value === undefined) this.snapshots.delete(this.root);
+    else this.snapshots.set(this.root, value);
+  }
+
+  select(root: string): void {
+    if (!this.allowed.has(root)) throw new Error('PROJECT_NOT_AVAILABLE');
+    this.root = root;
+  }
+
+  reconcile(roots: readonly string[], trusted: boolean): void {
+    this.allowed = new Set(trusted ? roots : []);
+    for (const root of this.snapshots.keys()) {
+      if (!this.allowed.has(root)) this.snapshots.delete(root);
+    }
+    if (this.root !== undefined && !this.allowed.has(this.root)) this.root = undefined;
+  }
+}
