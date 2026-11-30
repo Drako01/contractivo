@@ -19,6 +19,7 @@ export type RequestPreview = Readonly<{
   requestTimeoutMs: number;
   maxResponseBytes: number;
   bodyExpectation?: BodyExpectation;
+  statusExpectation?: string;
   pointerExpectation?: PointerExpectation;
   pointerExpectations?: readonly PointerExpectation[];
 }>;

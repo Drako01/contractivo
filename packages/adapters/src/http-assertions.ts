@@ -1,3 +1,4 @@
+import { assertManualStatus } from '../../core/src/manual-status-assertion.ts';
 import { assertDeclaredStatus } from '../../core/src/http-assertions.ts';
 import type { StatusAssertion } from '../../core/src/http-assertions.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
@@ -78,6 +79,7 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     schema: schema ?? evaluateResponseSchema(inventory, plan, assertion, observation),
     pointer,
     pointers: results,
+    manualStatus: assertManualStatus(plan.request.statusExpectation, observation),
     manualBody: assertBody(plan.request.bodyExpectation, plan.request.method, observation),
   });
 }
