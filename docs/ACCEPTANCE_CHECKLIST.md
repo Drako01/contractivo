@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #36 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #37 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP literal loopback acotado | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
-| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties e items, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
+| RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado e items, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Pendiente | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
@@ -245,3 +245,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #36: SHA `f602f15f4a617da9b2f10856a92970a8a1b4816d`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46512890792)); squash merge `a05a89fc14f938b81ccd2cab5c37e4c6ae4c8a5a`.
 - RF-10/RF-26/RF-33/RF-39/RNF-02: límites numéricos enteros seguros del esquema, exclusividad según dialecto y múltiplos enteros; comparación decimal exacta de observaciones acotadas, sin coerción ni persistencia. Límites fraccionarios de esquema no soportados; importación JSON/YAML comprueba literales enteros canónicos y deshabilita conservadoramente restricciones numéricas/cardinalidad si encuentra enteros no canónicos, para evitar PASS por redondeo. Tests core y fixture HTTP NOT RUN/PENDING para nuevo SHA. Composición, referencias, límites decimales de esquema, formatos y E2E pendientes.
+
+## M2 — decimoquinto incremento
+
+- PR #37: SHA `945f6509da62e385dfdf6ac04158cc831c201242`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46513455178)); squash merge `05e1bc700693964877b60aa4334c73a260b5aef2`.
+- RF-10/RF-26/RF-33/RF-39/RNF-02: additionalProperties como schema estructural acotado, aplicado exclusivamente a nombres no declarados; reglas booleanas existentes intactas, límites de recursión y evaluación decimal exacta también en descendientes. Pruebas unitarias y fixture HTTP real good/regressed: NOT RUN/PENDING para el nuevo SHA. Sin retención de valores observados ni cambios de interfaz o autorización. Composición, referencias, formatos, validación integral E2E y gate visual pendientes.

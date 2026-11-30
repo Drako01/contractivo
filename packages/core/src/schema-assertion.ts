@@ -12,7 +12,7 @@ type SupportedRule = Readonly<{
   types: readonly JsonType[];
   properties?: readonly Readonly<{ name: string; rule: SupportedRule }>[];
   required?: readonly string[];
-  additionalProperties?: boolean;
+  additionalProperties?: boolean | SupportedRule;
   items?: SupportedRule;
   length?: Bounds;
   itemCount?: Bounds;
@@ -84,8 +84,14 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
           !value.required.every(safeName) || new Set(value.required).size !== value.required.length) return undefined;
       required = [...value.required];
     }
-    if (Object.hasOwn(value, 'additionalProperties') &&
-        (!expected.includes('object') || typeof value.additionalProperties !== 'boolean')) return undefined;
+    let additionalProperties: boolean | SupportedRule | undefined;
+    if (Object.hasOwn(value, 'additionalProperties')) {
+      if (!expected.includes('object')) return undefined;
+      additionalProperties = typeof value.additionalProperties === 'boolean'
+        ? value.additionalProperties
+        : compile(value.additionalProperties, depth + 1);
+      if (additionalProperties === undefined) return undefined;
+    }
     let items: SupportedRule | undefined;
     if (Object.hasOwn(value, 'items')) {
       if (!expected.includes('array')) return undefined;
@@ -108,7 +114,7 @@ export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupp
       ...(propertyCount ? { propertyCount } : {}),
       ...(properties.length ? { properties: Object.freeze(properties) } : {}),
       ...(required.length ? { required: Object.freeze(required) } : {}),
-      ...(typeof value.additionalProperties === 'boolean' ? { additionalProperties: value.additionalProperties } : {}),
+      ...(additionalProperties !== undefined ? { additionalProperties } : {}),
       ...(items ? { items } : {}),
     });
   };
@@ -126,7 +132,12 @@ function matches(rule: SupportedRule, shape: JsonShape): boolean {
     const declared = new Map(rule.properties?.map(({ name, rule }) => [name, rule]));
     for (const [name, child] of shape.properties) {
       const property = declared.get(name);
-      if (property ? !matches(property, child) : rule.additionalProperties === false) return false;
+      if (property) {
+        if (!matches(property, child)) return false;
+      } else if (rule.additionalProperties === false ||
+          (typeof rule.additionalProperties === 'object' && !matches(rule.additionalProperties, child))) {
+        return false;
+      }
     }
   }
   if (shape.kind === 'array' && rule.items) {
@@ -138,7 +149,8 @@ function matches(rule: SupportedRule, shape: JsonShape): boolean {
 
 function hasNumeric(rule: SupportedRule): boolean {
   return Boolean(rule.numeric || rule.properties?.some(({ rule: child }) => hasNumeric(child)) ||
-    (rule.items && hasNumeric(rule.items)));
+    (rule.items && hasNumeric(rule.items)) ||
+    (typeof rule.additionalProperties === 'object' && hasNumeric(rule.additionalProperties)));
 }
 
 /** No observed names, values, paths or raw errors leave the evaluator. */
