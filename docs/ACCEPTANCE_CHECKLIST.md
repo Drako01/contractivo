@@ -5,7 +5,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Parcial: selector local con trust | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
-| RF-02 OpenAPI | Parcial: inventario JSON/YAML | Importar 3.0/3.1 con dialecto y procedencia | M1 |
+| RF-02 OpenAPI | Parcial: inventario JSON/YAML en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: fragmentos internos y Path Items | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Pendiente | Config valida, secretos por alias | M2 |
@@ -91,3 +91,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - Tercer incremento: 2026-11-30 UTC, SHA `d58dc98a1436f3bb9249f72b4108b6ab9d03b43f`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS y `pnpm test` 12 PASS, 0 FAIL ([Quality](https://github.com/Drako01/contractivo/actions/runs/46488992507)). Primer CI falló por clasificación de índice no numérico; corregido y validado.
 - Cuarto incremento: panel central, selector y trust, tres catálogos, compilación esbuild. NOT RUN al crear commit; el clic Activity Bar, lifecycle, temas y accesibilidad deben probarse en Extension Host real antes de cerrar RF-26.
+
+## M1 — quinto incremento
+
+- Cuarto incremento: 2026-11-30 UTC, SHA `c76305025943455c7ade9a2966bd0d1dacf767a1`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS, `pnpm test` 16 PASS, 0 FAIL y `pnpm build` PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46489602017)). No constituye validación de Extension Host real.
+- Quinto incremento: lector local explícito, límites 1 MiB, validación de ruta y symlinks, UTF-8 estricto, controles de identidad del archivo, inventario visible y errores saneados. NOT RUN al preparar commit. Pruebas de carrera exhaustivas, plataformas Windows/macOS, host real y accesibilidad siguen pendientes.
