@@ -126,5 +126,8 @@ test('real loopback receives exact reviewed path and query and checks response s
     const bad=rehash({...plan,request:{...plan.request,url}});
     assert.deepEqual(await executeLocalPlan(bad,new AbortController().signal),{outcome:'blocked'});
   }
+  const { bindings: _bindings, ...stripped } = plan.request;
+  const strippedPlan = rehash({...plan,request:{...stripped,url:target.baseUrl+'/orders/synthetic-1'}});
+  assert.deepEqual(await executeLocalPlan(strippedPlan,new AbortController().signal),{outcome:'blocked'});
   assert.equal(hits.length,1);
 });

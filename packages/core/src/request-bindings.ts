@@ -75,3 +75,12 @@ export function matchesBoundTarget(operationId: string, method: string, raw: unk
     return serializeBoundTarget(id[3], normalized) === target;
   } catch { return false; }
 }
+
+/** The literal subset also binds the target to the operation identity. */
+export function matchesLiteralTarget(operationId: string, method: string, target: string): boolean {
+  try {
+    const id: unknown = JSON.parse(operationId);
+    return Array.isArray(id) && id.length === 4 && (id[0] === 'openapi' || id[0] === 'manual') &&
+      id[2] === method && id[3] === target && isLiteralRequestPath(target);
+  } catch { return false; }
+}
