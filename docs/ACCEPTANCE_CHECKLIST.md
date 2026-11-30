@@ -9,7 +9,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-03 Referencias | Parcial: fragmentos internos, Path Items, metadata y referencias puras a components.schemas en respuestas | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
-| RF-06 Request builder | Parcial: preview GET/HEAD literal o con path/query escalares sintéticos, arrays homogéneos y objetos cerrados y headers sintéticos allowlist y POST JSON descartable opt-in (POST CI pendiente), sin credenciales | Serialización style/explode y preview redacted | M2 |
+| RF-06 Request builder | Parcial: preview GET/HEAD literal o con path/query escalares sintéticos, arrays homogéneos y objetos cerrados y headers sintéticos allowlist; POST JSON descartable opt-in (POST CI pendiente), sin credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
 | RF-08 HTTP | Parcial: transporte HTTP loopback acotado, path/query escalares, arrays y objetos cerrados y headers sintéticos allowlist y POST JSON descartable opt-in (POST CI pendiente) | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status, hasta cuatro expectativas de cabeceras seguras, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
@@ -364,5 +364,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 ## M2 — trigésimo séptimo incremento
 
-- PR #59: SHA `b32aecf1be4a254905fdc0e679d8c4215c10bab5`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46534291673)); squash merge `13d8bbebd308e4aba0345c87724075341ce65a8b`.
+- PR #59: SHA `b32aecf1be4a254905fdc0e679d8c4215c10bab5`, Quality PASS (212 PASS, 0 FAIL, build y Extension Host real; [Quality](https://github.com/Drako01/contractivo/actions/runs/46534291673)); squash merge `13d8bbebd308e4aba0345c87724075341ce65a8b`.
 - RF-02/RF-06/RF-07/RF-08/RF-09/RF-26/RF-33/RF-39/RNF-02/RNF-03: POST local descartable exclusivamente opt-in con schema objeto cerrado JSON requerido; límites 4096 bytes/128 nodos/8 niveles/16 campos o ítems, validación de claves sensibles y duplicadas, precisión exacta, reuso de schema, parámetros y plan; hash del cuerpo, captura/edición nativa, confirmaciones reforzadas de efectos/precondiciones/cleanup manuales, transporte con inventario obligatorio y content-type/length derivados; redacción panel/evidencia EN/ES/PT-BR. Tests unitarios, negativos, JSON/YAML, consentimiento y HTTP real: NOT RUN/PENDING. Precondiciones/cleanup automatizados, mutaciones generales, otros media types y E2E pendientes. README intacto.

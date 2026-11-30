@@ -92,6 +92,7 @@ export function declaredContent(
     else if (!record(body.value)) diagnostics.push({ code: 'INVALID_REQUEST_BODY', pointer: location + '/requestBody' });
     else {
       request = contentTypes(body.value.content, location + '/requestBody/content', diagnostics);
+      if (!request.length && body.value.content === undefined) diagnostics.push({ code: 'INVALID_REQUEST_BODY', pointer: location + '/requestBody' });
       // Deliberate opt-in; never infer mutation permission from examples or ordinary request schemas.
       if (operation['x-contractivo-disposable'] === true && body.value.required === true &&
           Object.keys(body.value).every((key) => ['required','description','content'].includes(key)) &&
