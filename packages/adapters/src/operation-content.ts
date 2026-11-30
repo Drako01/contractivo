@@ -5,6 +5,7 @@ import type { MetadataResolver } from './local-reference.ts';
 
 export type DeclaredContent = Readonly<{
   request: readonly string[];
+  syntheticJsonBody?: SchemaRule;
   responses: readonly Readonly<{ status: string; mediaTypes: readonly string[]; requiredHeaders?: readonly string[]; schemaRules?: readonly Readonly<{ media: string; rule: SchemaRule }>[] }>[];
 }>;
 
@@ -84,11 +85,26 @@ export function declaredContent(
   compileSchema: typeof compileRootSchema = compileRootSchema,
 ): DeclaredContent {
   let request = EMPTY;
+  let syntheticJsonBody: SchemaRule | undefined;
   if (operation.requestBody !== undefined) {
     const body = resolve(operation.requestBody);
     if (!body.ok) diagnostics.push({ code: 'CONTENT_REFERENCE_UNSUPPORTED', pointer: location + '/requestBody' });
     else if (!record(body.value)) diagnostics.push({ code: 'INVALID_REQUEST_BODY', pointer: location + '/requestBody' });
-    else request = contentTypes(body.value.content, location + '/requestBody/content', diagnostics);
+    else {
+      request = contentTypes(body.value.content, location + '/requestBody/content', diagnostics);
+      // Deliberate opt-in; never infer mutation permission from examples or ordinary request schemas.
+      if (operation['x-contractivo-disposable'] === true && body.value.required === true &&
+          Object.keys(body.value).every((key) => ['required','description','content'].includes(key)) &&
+          request.length === 1 && request[0] === 'application/json' && record(body.value.content)) {
+        const representation = body.value.content['application/json'];
+        if (record(representation) && Object.keys(representation).every((key) => ['schema','example','examples'].includes(key)) &&
+            record(representation.schema) && representation.schema.type === 'object' &&
+            representation.schema.additionalProperties === false) {
+          const rule = compileSchema(representation.schema, schemaDialect, exactIntegerSource);
+          if (rule.kind !== 'unsupported') syntheticJsonBody = rule;
+        }
+      }
+    }
   }
   const responses: DeclaredContent['responses'][number][] = [];
   const raw = operation.responses;
@@ -128,5 +144,5 @@ export function declaredContent(
       }
     }
   }
-  return Object.freeze({ request, responses: Object.freeze(responses) });
+  return Object.freeze({ request, responses: Object.freeze(responses), ...(syntheticJsonBody ? { syntheticJsonBody } : {}) });
 }

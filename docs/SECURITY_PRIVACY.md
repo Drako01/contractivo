@@ -39,3 +39,7 @@ Reportar vulnerabilidades por canal privado (GitHub private vulnerability report
 ### Headers sintéticos de solicitud en loopback
 
 Allowlist limitada a `accept-language` y nombres `x-contractivo-test-*` acotados y no sensibles; no auth, cookie, host, framing, proxy, override ni headers arbitrarios. Solo valores ASCII sintéticos con delimitadores generados, límites 4/256/1024 y deduplicación case-insensitive. El transporte reconstruye headers desde bindings canónicos, mantiene `accept-encoding: identity` y `connection: close`, y no sigue redirecciones. El adaptador revalida planes con bindings contra el contrato actual antes de IO. Los valores solo se muestran en consentimiento nativo exacto, no en webview ni resultado de ejecución. No es un mecanismo de secretos.
+
+### POST JSON descartable — subconjunto inicial
+
+Solo operación POST OpenAPI marcada explícitamente `x-contractivo-disposable: true`, schema cerrado JSON requerido, loopback exacto, sin auth, con consentimiento reforzado de efectos, autorización, precondiciones y cleanup manuales y segunda confirmación antes de consumir el plan. No se infiere permiso del contrato por sí solo. Cuerpo sintético acotado y validado; texto exacto ligado al hash, sin datos reales, ejemplos, interpolación, secretos ni archivos. Revalidar inventario antes de IO y bloquear POST sin inventario; framing generado por transporte y sin retries ni redirects. Panel/evidencia no contienen cuerpo. Automatización de precondiciones/cleanup y mutaciones generales permanecen pendientes.

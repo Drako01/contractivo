@@ -11,7 +11,7 @@ export type BodyAssertion = Readonly<{
 export function assertDeclaredBody(
   status: StatusAssertion,
   observation: HttpObservation,
-  method: 'GET' | 'HEAD',
+  method: 'GET' | 'HEAD' | 'POST',
   hasDeclaredContent: boolean,
 ): BodyAssertion {
   const result = (verdict: Verdict, reason: BodyAssertion['reason']): BodyAssertion =>

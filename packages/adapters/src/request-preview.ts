@@ -6,6 +6,9 @@ import type { DeclaredParameter } from './operation-parameters.ts';
 import type { OperationRef } from '../../core/src/contracts.ts';
 import { MAX_BINDINGS, MAX_REQUEST_HEADERS, bindingName, normalizeBindings, serializeBoundTarget } from '../../core/src/request-bindings.ts';
 import { validDeclaredParameterValue } from './parameter-validation.ts';
+import { validSyntheticJsonBody } from '../../core/src/request-json-body.ts';
+import { assertRootSchema } from '../../core/src/schema-assertion.ts';
+import type { SchemaRule } from '../../core/src/schema-assertion.ts';
 
 /** Only review the initial credential-free, parameter-free subset. No IO. */
 export function availableRequestPreviews(inventory: Inventory, environment: LocalEnvironment): readonly RequestPreview[] {
@@ -23,7 +26,7 @@ export function availableRequestPreviews(inventory: Inventory, environment: Loca
   return Object.freeze(previews);
 }
 
-export type ParameterizedChoice = Readonly<{ operation: OperationRef; parameters: readonly DeclaredParameter[] }>;
+export type ParameterizedChoice = Readonly<{ operation: OperationRef; parameters: readonly DeclaredParameter[]; jsonBodyRule?: SchemaRule }>;
 
 /** Reject possible collisions even when an optional field is not currently supplied. */
 function uniqueQueryNamespaces(parameters: readonly DeclaredParameter[]): boolean {
@@ -48,10 +51,11 @@ export function parameterizedChoices(inventory: Inventory): readonly Parameteriz
   const choices: ParameterizedChoice[] = [];
   for (const operation of inventory.operations) {
     const parameters = inventory.parameters[operation.id] ?? [];
-    if ((operation.method !== 'GET' && operation.method !== 'HEAD') || !parameters.length ||
+    const jsonBodyRule = operation.method === 'POST' ? inventory.content[operation.id]?.syntheticJsonBody : undefined;
+    if ((operation.method !== 'GET' && operation.method !== 'HEAD' && !jsonBodyRule) || (!parameters.length && !jsonBodyRule) ||
         parameters.length > MAX_BINDINGS || parameters.filter((parameter) => parameter.in === 'header').length > MAX_REQUEST_HEADERS || parameters.some((parameter) => !parameter.scalarType && !(parameter.arrayItemType && parameter.arraySerialization) &&
           !(parameter.objectFields && parameter.objectSerialization)) || !uniqueQueryNamespaces(parameters) ||
-        (inventory.content[operation.id]?.request.length ?? 0) > 0) continue;
+        (!jsonBodyRule && (inventory.content[operation.id]?.request.length ?? 0) > 0)) continue;
     const security = inventory.security[operation.id];
     if (security && (!security.complete || security.alternatives.some((alternative) => alternative.length > 0))) continue;
     const dummy = parameters.filter((parameter) => parameter.in === 'path').map((parameter) =>
@@ -59,16 +63,21 @@ export function parameterizedChoices(inventory: Inventory): readonly Parameteriz
         ...(parameter.objectSerialization || parameter.arraySerialization ? { serialization: parameter.objectSerialization ?? parameter.arraySerialization } : {}),
         ...(parameter.pathStyle ? { pathStyle: parameter.pathStyle } : {}) }));
     if (serializeBoundTarget(operation.path, dummy) === undefined) continue;
-    choices.push(Object.freeze({ operation, parameters }));
+    choices.push(Object.freeze({ operation, parameters, ...(jsonBodyRule ? { jsonBodyRule } : {}) }));
   }
   return Object.freeze(choices);
 }
 
+export function validDeclaredJsonBody(choice: ParameterizedChoice, raw: unknown): raw is string {
+  return !!choice.jsonBodyRule && validSyntheticJsonBody(raw) && assertRootSchema(choice.jsonBodyRule, raw).verdict === 'PASS';
+}
+
 /** Rebuild an exact preview from declared parameters and explicitly supplied synthetic values. */
-export function boundRequestPreview(inventory: Inventory, environment: LocalEnvironment, operationId: string, raw: unknown): RequestPreview {
+export function boundRequestPreview(inventory: Inventory, environment: LocalEnvironment, operationId: string, raw: unknown, jsonBody?: unknown): RequestPreview {
   const choice = parameterizedChoices(inventory).find(({ operation }) => operation.id === operationId);
   const bindings = normalizeBindings(raw);
   if (!choice || !bindings) throw new Error('INVALID_REQUEST_BINDINGS');
+  if (choice.jsonBodyRule ? !validDeclaredJsonBody(choice, jsonBody) : jsonBody !== undefined) throw new Error('INVALID_REQUEST_JSON_BODY');
   for (const binding of bindings) {
     const declared = choice.parameters.find((parameter) => parameter.in === binding.in && bindingName(binding.in, parameter.name) === binding.name);
     if (!declared || binding.serialization !== (declared.objectSerialization ?? declared.arraySerialization) ||
@@ -81,15 +90,16 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   if (path === undefined) throw new Error('INVALID_REQUEST_BINDINGS');
   const operation = choice.operation;
   // Reuse literal preview's target, method and budget checks with a harmless path.
-  const base = staticRequestPreview({ ...operation, path: '/' }, environment);
-  return Object.freeze({ ...base, url: base.url.slice(0, -1) + path, bindings });
+  const base = staticRequestPreview({ ...operation, method: operation.method === 'POST' ? 'GET' : operation.method, path: '/' }, environment);
+  return Object.freeze({ ...base, method: operation.method === 'POST' ? 'POST' : base.method, url: base.url.slice(0, -1) + path, bindings,
+    ...(typeof jsonBody === 'string' ? { jsonBody } : {}) });
 }
 
 /** Change only the reviewed bindings of the same current request; assertions remain explicit. */
-export function editBoundRequestPreview(inventory: Inventory, environment: LocalEnvironment, previous: RequestPreview, raw: unknown): RequestPreview {
+export function editBoundRequestPreview(inventory: Inventory, environment: LocalEnvironment, previous: RequestPreview, raw: unknown, jsonBody: unknown = previous.jsonBody): RequestPreview {
   if (previous.bindings === undefined || previous.contractSha256 !== inventory.source.sha256) throw new Error('INVALID_REQUEST_BINDINGS');
-  const original = boundRequestPreview(inventory, environment, previous.operationId, previous.bindings);
+  const original = boundRequestPreview(inventory, environment, previous.operationId, previous.bindings, previous.jsonBody);
   if (original.url !== previous.url || original.method !== previous.method) throw new Error('INVALID_REQUEST_BINDINGS');
-  const next = boundRequestPreview(inventory, environment, previous.operationId, raw);
+  const next = boundRequestPreview(inventory, environment, previous.operationId, raw, jsonBody);
   return Object.freeze({ ...previous, ...next });
 }

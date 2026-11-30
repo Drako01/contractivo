@@ -16,7 +16,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
 import { changeManualOperation, manualInventory } from '../../adapters/src/manual-inventory.ts';
-import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices } from '../../adapters/src/request-preview.ts';
+import { availableRequestPreviews, boundRequestPreview, editBoundRequestPreview, parameterizedChoices, validDeclaredJsonBody } from '../../adapters/src/request-preview.ts';
 import type { ParameterizedChoice } from '../../adapters/src/request-preview.ts';
 import { validDeclaredParameterValue } from '../../adapters/src/parameter-validation.ts';
 import { bindingName, normalizeBindings, serializeRequestHeaders } from '../../core/src/request-bindings.ts';
@@ -155,8 +155,8 @@ class ControlCenter implements vscode.Disposable {
     const labels = labelsFor(vscode.env.language);
     const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
       this.sessions.plan(Date.now()) === plan && this.sessions.isApproved(Date.now());
-    const choice = await vscode.window.showWarningMessage(labels.runWarning, {
-      modal: true, detail: plan.request.method + ' ' + plan.request.url + '\n' + labels.planHash + ': ' + plan.sha256  + '\n' + labels.manualStatusTitle + ': ' + (plan.request.statusExpectation ?? labels.manualBodyNone)  + '\n' + labels.manualHeadersTitle + ': ' + headerExpectationsLabel(labels, plan.request.headerExpectations) + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation) + '\n' + labels.pointerTitle + ': ' + pointerExpectationsLabel(labels, plan.request),
+    const choice = await vscode.window.showWarningMessage(plan.request.method === 'POST' ? labels.mutationRunWarning : labels.runWarning, {
+      modal: true, detail: plan.request.method + ' ' + plan.request.url + (plan.request.jsonBody === undefined ? '' : '\n' + labels.requestJsonTitle + ': ' + plan.request.jsonBody) + '\n' + labels.planHash + ': ' + plan.sha256  + '\n' + labels.manualStatusTitle + ': ' + (plan.request.statusExpectation ?? labels.manualBodyNone)  + '\n' + labels.manualHeadersTitle + ': ' + headerExpectationsLabel(labels, plan.request.headerExpectations) + '\n' + labels.manualBodyExpected + ': ' + bodyExpectationLabel(labels, plan.request.bodyExpectation) + '\n' + labels.pointerTitle + ': ' + pointerExpectationsLabel(labels, plan.request),
     }, labels.runStart);
     if (choice !== labels.runStart || !current()) return;
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: labels.runProgress, cancellable: true },
@@ -194,10 +194,11 @@ class ControlCenter implements vscode.Disposable {
     const labels = labelsFor(vscode.env.language);
     const current = () => this.isCurrent(panel, root) && this.inventory === snapshot &&
       this.sessions.plan(Date.now()) === plan;
-    const choice = await vscode.window.showWarningMessage(labels.approvalWarning, {
+    const choice = await vscode.window.showWarningMessage(plan.request.method === 'POST' ? labels.mutationApprovalWarning : labels.approvalWarning, {
       modal: true,
       detail: [
         plan.request.method + ' ' + plan.request.url,
+        ...(plan.request.jsonBody === undefined ? [] : [labels.requestJsonTitle + ': ' + plan.request.jsonBody]),
         ...Object.entries(serializeRequestHeaders(plan.request.bindings ?? []) ?? {}).map(([name, value]) => labels.requestHeaderTitle + ': ' + name + ': ' + value),
         labels.planHash + ': ' + plan.sha256,
         labels.planExpires + ': ' + new Date(plan.expiresAt).toISOString(),
@@ -274,10 +275,20 @@ class ControlCenter implements vscode.Disposable {
       if (value === undefined || !current()) return;
       if (value !== '') bindings.push(makeBinding(value));
     }
+    let jsonBody: string | undefined;
+    if (choice.jsonBodyRule) {
+      const selected = choice;
+      jsonBody = await vscode.window.showInputBox({
+        ...(edit && previous?.jsonBody !== undefined ? { value: previous.jsonBody } : {}),
+        title: labels.requestJsonTitle, prompt: labels.requestJsonPrompt, ignoreFocusOut: true,
+        validateInput: (input) => validDeclaredJsonBody(selected, input) ? undefined : labels.requestJsonInvalid,
+      });
+      if (jsonBody === undefined || !current()) return;
+    }
     try {
       const preview = edit && previous
-        ? editBoundRequestPreview(snapshot, environment, previous, bindings)
-        : boundRequestPreview(snapshot, environment, choice.operation.id, bindings);
+        ? editBoundRequestPreview(snapshot, environment, previous, bindings, jsonBody)
+        : boundRequestPreview(snapshot, environment, choice.operation.id, bindings, jsonBody);
       if (current()) this.sessions.preview = preview;
     } catch {
       if (current()) await vscode.window.showInformationMessage(labels.previewUnavailable);

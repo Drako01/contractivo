@@ -14,10 +14,12 @@ export function isBodyExpectation(value: unknown): value is BodyExpectation | un
   return value === undefined || value === 'present' || value === 'absent';
 }
 
+export type RequestMethod = 'GET' | 'HEAD' | 'POST';
+
 export type RequestPreview = Readonly<{
   operationId: string;
   contractSha256: string;
-  method: 'GET' | 'HEAD';
+  method: RequestMethod;
   url: string;
   requestCount: 1;
   requestTimeoutMs: number;
@@ -28,6 +30,7 @@ export type RequestPreview = Readonly<{
   pointerExpectation?: PointerExpectation;
   pointerExpectations?: readonly PointerExpectation[];
   bindings?: readonly RequestBinding[];
+  jsonBody?: string;
 }>;
 
 export const MAX_POINTER_EXPECTATIONS = 4;

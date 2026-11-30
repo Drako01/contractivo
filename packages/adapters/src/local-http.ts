@@ -9,10 +9,13 @@ import { localEnvironment } from '../../core/src/environment.ts';
 import { isBodyExpectation, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { HttpObservation } from '../../core/src/http-observation.ts';
 import { matchesBoundTarget, matchesLiteralTarget, serializeRequestHeaders } from '../../core/src/request-bindings.ts';
+import { validSyntheticJsonBody, REQUEST_JSON_MEDIA } from '../../core/src/request-json-body.ts';
+import { isCurrentPlan } from './execution-plan.ts';
+import type { Inventory } from './openapi-json.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
 export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[], selected: ReadonlyMap<string, readonly string[]>) => void,
-  inspectBody?: (observation: HttpObservation, contentTypes: readonly string[], body: Uint8Array) => void): Promise<HttpObservation> {
+  inspectBody?: (observation: HttpObservation, contentTypes: readonly string[], body: Uint8Array) => void, inventory?: Inventory): Promise<HttpObservation> {
   const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
   let target: URL;
@@ -26,7 +29,8 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     if (plan.schemaVersion !== 1 || plan.environmentId !== env.id || plan.environmentKind !== env.kind ||
         plan.baseUrl !== env.baseUrl || !r.url.startsWith(env.baseUrl + '/') ||
         !(r.bindings === undefined ? matchesLiteralTarget(r.operationId, r.method, path) : matchesBoundTarget(r.operationId, r.method, r.bindings, path)) ||
-        (r.method !== 'GET' && r.method !== 'HEAD') || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !isHeaderExpectations(r.headerExpectations) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
+        (r.method === 'POST' ? (!inventory || r.bindings === undefined || !validSyntheticJsonBody(r.jsonBody) ||
+          !isCurrentPlan(plan, plan.projectId, inventory, env, r, now)) : (r.method !== 'GET' && r.method !== 'HEAD') || r.jsonBody !== undefined) || !isBodyExpectation(r.bodyExpectation) || !isStatusExpectation(r.statusExpectation) || !isHeaderExpectations(r.headerExpectations) || !validRequestPointerExpectations(r) || r.requestCount !== 1 ||
         r.requestTimeoutMs !== env.requestTimeoutMs || r.maxResponseBytes !== env.maxResponseBytes ||
         plan.runTimeoutMs !== env.runTimeoutMs || !Number.isSafeInteger(plan.createdAt) ||
         !Number.isSafeInteger(plan.expiresAt) || plan.createdAt < 0 || plan.expiresAt - plan.createdAt !== PLAN_TTL_MS ||
@@ -65,7 +69,8 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
         path,
         agent: false,
         maxHeaderSize: 8192,
-        headers: { ...headers, 'accept-encoding': 'identity', connection: 'close' },
+        headers: { ...headers, 'accept-encoding': 'identity', connection: 'close',
+          ...(plan.request.jsonBody === undefined ? {} : { 'content-type': REQUEST_JSON_MEDIA, 'content-length': String(Buffer.byteLength(plan.request.jsonBody, 'utf8')) }) },
       }, (res) => {
         res.on('error', () => finish(result('connection')));
         res.on('aborted', () => finish(result('connection')));
@@ -119,7 +124,7 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
         socket.destroy();
         finish(result('connection'));
       });
-      req.end();
+      req.end(plan.request.jsonBody);
     } catch { finish(result('connection')); }
   });
 }

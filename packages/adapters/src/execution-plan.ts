@@ -26,8 +26,8 @@ export function createExecutionPlan(
   const target = localEnvironment(environment.baseUrl);
   const request = preview.bindings === undefined
     ? availableRequestPreviews(inventory, target).find((item) => item.operationId === preview.operationId)
-    : boundRequestPreview(inventory, target, preview.operationId, preview.bindings);
-  if (!request || !isBodyExpectation(preview.bodyExpectation) || !isStatusExpectation(preview.statusExpectation) || !isHeaderExpectations(preview.headerExpectations) || !validRequestPointerExpectations(preview) || request.contractSha256 !== preview.contractSha256 ||
+    : boundRequestPreview(inventory, target, preview.operationId, preview.bindings, preview.jsonBody);
+  if (!request || request.jsonBody !== preview.jsonBody || !isBodyExpectation(preview.bodyExpectation) || !isStatusExpectation(preview.statusExpectation) || !isHeaderExpectations(preview.headerExpectations) || !validRequestPointerExpectations(preview) || request.contractSha256 !== preview.contractSha256 ||
       request.method !== preview.method || request.url !== preview.url ||
       request.requestCount !== preview.requestCount || request.requestTimeoutMs !== preview.requestTimeoutMs ||
       request.maxResponseBytes !== preview.maxResponseBytes) throw new Error('STALE_REQUEST_PREVIEW');
