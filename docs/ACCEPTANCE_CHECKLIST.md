@@ -1,10 +1,10 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento funcional integrado: PR #8 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
-| RF-01 Selector y aislamiento | Parcial: selector local con trust | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
+| RF-01 Selector y aislamiento | Parcial: selector local con trust y descarte de inventario al cambiar root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
 | RF-03 Referencias | Parcial: fragmentos internos y Path Items | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo manual | Operación manual identificada por origen | M1 |
@@ -38,12 +38,18 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Registrar
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
 | RF-33 UX/i18n | Parcial: catálogo del panel inicial | EN ES PT-BR, teclado/zoom/contraste | M7 |
 | RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
-| RF-35 Trazabilidad | Parcial: origen e ID | Fuente, scope y versiones | M1/M5 |
+| RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Pendiente | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Pendiente | Filtros y omitidos explícitos | M3 |
 | RF-39 Privacidad | Pendiente | Canary, redaction y export preview | M2/M5 |
 | RF-40 Onboarding | Pendiente | Guía, demo local, install real | M7 |
+
+## Control de continuidad
+
+- Cada PR de desarrollo debe actualizar este checklist y ROADMAP.md antes de abrirse, identificando RF/RNF afectados, alcance implementado, limitaciones y gates restantes.
+- Registrar resultados del CI con SHA exacto y enlace al run. Si el CI del propio PR todavía no terminó, registrar NOT RUN/PENDING y reconciliar la evidencia en el siguiente PR, sin inventar aprobaciones ni generar commits que invaliden el SHA validado.
+- Estado actual: 7 RF parciales, 33 pendientes, 0 completamente aceptados. Los tests unitarios y de integración no sustituyen los gates reales de Extension Host, accesibilidad, seguridad y release.
 
 ## Requisitos no funcionales y release
 
@@ -96,3 +102,4 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - Cuarto incremento: 2026-11-30 UTC, SHA `c76305025943455c7ade9a2966bd0d1dacf767a1`, Ubuntu / Node 22.16.0, frozen install, `pnpm typecheck` PASS, `pnpm test` 16 PASS, 0 FAIL y `pnpm build` PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46489602017)). No constituye validación de Extension Host real.
 - Quinto incremento: lector local explícito, límites 1 MiB, validación de ruta y symlinks, UTF-8 estricto, controles de identidad del archivo, inventario visible y errores saneados. NOT RUN al preparar commit. Pruebas de carrera exhaustivas, plataformas Windows/macOS, host real y accesibilidad siguen pendientes.
+- Resultado del quinto incremento (PR #8): 2026-11-30 UTC, SHA `1a3c35e0abb54323eb0d980f377501231df67f23`, Ubuntu / Node 22.16.0, `pnpm install --frozen-lockfile` PASS, `pnpm typecheck` PASS, `pnpm test` 20 PASS, 0 FAIL, 0 SKIP, `pnpm build` PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46490069012)). Merge en main: `eebd65b5d09d895009124b75f534f2ae314c882d`. No implica aceptación completa de RF-01, RF-02, RF-26 ni RF-35.
