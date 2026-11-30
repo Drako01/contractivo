@@ -1,3 +1,5 @@
+import type { BodyExpectation } from '../../core/src/request-preview.ts';
+
 const catalog = {
   "en": {
     "lang": "en",
@@ -154,6 +156,17 @@ const catalog = {
     "bodyOptional": "No body observed; the declaration does not establish that it is required.",
     "bodyExcluded": "Bodyless HTTP response; raw framing is not verified.",
     "bodyScope": "Coverage of delivered bytes only; no body retained, no schema or raw framing validation.",
+    "manualBodyTitle": "Response body expectation",
+    "manualBodyConfigure": "Configure body expectation",
+    "manualBodyExpected": "Expected response body",
+    "manualBodyNone": "Not asserted",
+    "manualBodyPresent": "Present (one or more bytes)",
+    "manualBodyAbsent": "Absent (zero bytes)",
+    "manualBodyMatched": "Observed body matches the explicit expectation.",
+    "manualBodyMismatch": "Observed body contradicts the explicit expectation.",
+    "manualBodyNotObserved": "No complete body observation.",
+    "manualBodySuppressed": "HTTP parsing may suppress this body; wire absence is not verified.",
+    "manualBodyScope": "Manual byte-presence assertion only; no body content retained or validated.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
   },
   "es": {
@@ -311,6 +324,17 @@ const catalog = {
     "bodyOptional": "No se observó cuerpo; la declaración no establece que sea obligatorio.",
     "bodyExcluded": "Respuesta HTTP sin cuerpo; no se verifica el framing crudo.",
     "bodyScope": "Solo cobertura de bytes entregados; sin retención del cuerpo ni validación de esquema o framing crudo.",
+    "manualBodyTitle": "Expectativa de cuerpo de respuesta",
+    "manualBodyConfigure": "Configurar expectativa de cuerpo",
+    "manualBodyExpected": "Cuerpo de respuesta esperado",
+    "manualBodyNone": "No evaluado",
+    "manualBodyPresent": "Presente (uno o más bytes)",
+    "manualBodyAbsent": "Ausente (cero bytes)",
+    "manualBodyMatched": "El cuerpo observado coincide con la expectativa explícita.",
+    "manualBodyMismatch": "El cuerpo observado contradice la expectativa explícita.",
+    "manualBodyNotObserved": "No hay observación completa del cuerpo.",
+    "manualBodySuppressed": "El parser HTTP puede omitir este cuerpo; no se verifica la ausencia en la red.",
+    "manualBodyScope": "Aserción manual de presencia de bytes; no se conserva ni valida el contenido del cuerpo.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
   },
   "pt": {
@@ -468,6 +492,17 @@ const catalog = {
     "bodyOptional": "Nenhum corpo observado; a declaração não estabelece que seja obrigatório.",
     "bodyExcluded": "Resposta HTTP sem corpo; o enquadramento bruto não é verificado.",
     "bodyScope": "Apenas cobertura dos bytes entregues; sem retenção do corpo nem validação de esquema ou enquadramento bruto.",
+    "manualBodyTitle": "Expectativa de corpo da resposta",
+    "manualBodyConfigure": "Configurar expectativa de corpo",
+    "manualBodyExpected": "Corpo da resposta esperado",
+    "manualBodyNone": "Não avaliado",
+    "manualBodyPresent": "Presente (um ou mais bytes)",
+    "manualBodyAbsent": "Ausente (zero bytes)",
+    "manualBodyMatched": "O corpo observado corresponde à expectativa explícita.",
+    "manualBodyMismatch": "O corpo observado contradiz a expectativa explícita.",
+    "manualBodyNotObserved": "Não há observação completa do corpo.",
+    "manualBodySuppressed": "O parser HTTP pode suprimir este corpo; a ausência na rede não é verificada.",
+    "manualBodyScope": "Asserção manual de presença de bytes; o conteúdo do corpo não é mantido nem validado.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."
   }
 } as const;
@@ -479,4 +514,8 @@ export function labelsFor(language: string): Labels {
   if (normalized === 'es' || normalized.startsWith('es-')) return catalog.es;
   if (normalized === 'pt' || normalized.startsWith('pt-')) return catalog.pt;
   return catalog.en;
+}
+
+export function bodyExpectationLabel(labels: Labels, expectation?: BodyExpectation): string {
+  return expectation === 'present' ? labels.manualBodyPresent : expectation === 'absent' ? labels.manualBodyAbsent : labels.manualBodyNone;
 }

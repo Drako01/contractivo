@@ -18,6 +18,7 @@ export function evaluateDeclaredStatus(inventory: Inventory, plan: ExecutionPlan
 import { assertDeclaredMedia } from '../../core/src/media-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
 import { executeLocalPlan } from './local-http.ts';
+import { assertBody } from '../../core/src/manual-body-assertion.ts';
 import { assertDeclaredBody } from '../../core/src/body-assertion.ts';
 import { assertRequiredHeaders } from '../../core/src/header-assertion.ts';
 import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
@@ -53,5 +54,6 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     body: assertDeclaredBody(assertion, observation, plan.request.method, Boolean(declared?.mediaTypes.length)),
     media: media ?? evaluateMedia(observation),
     headers: headers ?? evaluateHeaders(observation),
+    manualBody: assertBody(plan.request.bodyExpectation, plan.request.method, observation),
   });
 }

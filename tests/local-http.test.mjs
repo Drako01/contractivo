@@ -68,6 +68,7 @@ test('tampered, expired, external and ambiguous targets cannot reach transport',
     rehash({ ...plan, baseUrl: 'http://example.invalid:80', request: { ...plan.request, url: 'http://example.invalid:80/orders' } }),
     rehash({ ...plan, request: { ...plan.request, url: plan.baseUrl + '/a/../orders' } }),
     rehash({ ...plan, request: { ...plan.request, method: 'POST' } }),
+    rehash({ ...plan, request: { ...plan.request, bodyExpectation: 'arbitrary' } }),
     rehash({ ...plan, request: { ...plan.request, maxResponseBytes: 99999999 } }),
     setup(plan.baseUrl, '/orders', 'GET', Date.now() - PLAN_TTL_MS - 1).plan,
   ]) assert.deepEqual(await execute(candidate), { outcome: 'blocked' });
