@@ -173,7 +173,7 @@ const catalog = {
     "schemaInvalidJson": "Response is not valid UTF-8 JSON.",
     "schemaUnsupported": "Schema or media representation is outside the supported subset.",
     "schemaNone": "No response schema declared.",
-    "schemaScope": "Bounded types, properties, required fields, additional properties and array items; unsupported keywords cannot pass. No raw payload retained.",
+    "schemaScope": "Bounded types, properties, required fields, additional properties, array items and size constraints; unsupported keywords cannot pass. No raw payload retained.",
     "schemaObservationLimit": "Observation exceeds structural limits.",
     "schemaAmbiguousJson": "Duplicate JSON keys make the observation ambiguous.",
     "manualFailed": "Invalid, duplicate or oversized operation. The previous inventory is unchanged."
@@ -350,7 +350,7 @@ const catalog = {
     "schemaInvalidJson": "La respuesta no es JSON UTF-8 válido.",
     "schemaUnsupported": "Esquema o representación fuera del subconjunto soportado.",
     "schemaNone": "No se declaró un esquema de respuesta.",
-    "schemaScope": "Tipos, propiedades, campos obligatorios, propiedades adicionales e ítems de arrays acotados; las palabras clave no soportadas no aprueban. No se conserva el cuerpo.",
+    "schemaScope": "Tipos, propiedades, campos obligatorios, propiedades adicionales, ítems de arrays y restricciones de tamaño acotadas; las palabras clave no soportadas no aprueban. No se conserva el cuerpo.",
     "schemaObservationLimit": "La observación excede los límites estructurales.",
     "schemaAmbiguousJson": "Las claves JSON duplicadas hacen ambigua la observación.",
     "manualFailed": "Operación inválida, duplicada o fuera del límite. El inventario anterior no cambia."
@@ -527,7 +527,7 @@ const catalog = {
     "schemaInvalidJson": "A resposta não é JSON UTF-8 válido.",
     "schemaUnsupported": "Esquema ou representação fora do subconjunto suportado.",
     "schemaNone": "Nenhum esquema de resposta declarado.",
-    "schemaScope": "Tipos, propriedades, campos obrigatórios, propriedades adicionais e itens de arrays limitados; palavras-chave não suportadas não passam. O corpo não é mantido.",
+    "schemaScope": "Tipos, propriedades, campos obrigatórios, propriedades adicionais, itens de arrays e restrições de tamanho limitadas; palavras-chave não suportadas não passam. O corpo não é mantido.",
     "schemaObservationLimit": "A observação excede os limites estruturais.",
     "schemaAmbiguousJson": "Chaves JSON duplicadas tornam a observação ambígua.",
     "manualFailed": "Operação inválida, duplicada ou fora do limite. O inventário anterior permanece inalterado."

@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #34 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #35 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -235,3 +235,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #34: SHA `40dc73a37fb07d1e3a7d113af22a528ac38a1ee0`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46508952332)); squash merge `2e8a81efbdc88d1b2e56ee3040198b4467a7b490`.
 - RF-10/RF-26/RF-33/RF-39/RNF-02: compilación recursiva de subconjunto estructural, properties, required, additionalProperties booleano e items homogéneos. Árbol de observación transitorio acotado, no valores retenidos, claves duplicadas y exceso de límites INCONCLUSIVE; enteros exactos incluso anidados. Pruebas de estructura, límites y regresión HTTP real NOT RUN/PENDING para SHA nuevo. Restricciones adicionales, composición, referencias, formatos y E2E siguen pendientes.
+
+## M2 — decimotercer incremento
+
+- PR #35: SHA `1752cfcffd9533250329388fd067aaa1303238d0`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46509739196)); squash merge `80fc714f6801d5f14de78743131d970173ee1b7b`.
+- RF-10/RF-26/RF-33/RF-39/RNF-02: min/maxLength por puntos de código Unicode, min/maxItems y min/maxProperties; validación de límites enteros no negativos, aplicación por tipo y estructura anidada, solo métricas transitorias. Pruebas core y fixture HTTP real NOT RUN/PENDING en nuevo SHA. Composición, referencias, restricciones numéricas, formatos y aceptación E2E pendientes.
