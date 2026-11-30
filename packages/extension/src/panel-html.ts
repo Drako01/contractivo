@@ -7,14 +7,15 @@ export type PanelState = Readonly<{
   project?: string;
   inventory?: Inventory;
   importFailed?: boolean;
+  manualFailed?: boolean;
 }>;
 
-export function panelAction(value: unknown): 'select-project' | 'import-contract' | undefined {
+export function panelAction(value: unknown): 'select-project' | 'import-contract' | 'add-manual' | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const fields = Object.keys(value);
   if (fields.length !== 1 || fields[0] !== 'action') return undefined;
   const action = (value as Record<string, unknown>).action;
-  return action === 'select-project' || action === 'import-contract' ? action : undefined;
+  return action === 'select-project' || action === 'import-contract' || action === 'add-manual' ? action : undefined;
 }
 
 export function isProjectSelection(value: unknown): boolean {
@@ -32,17 +33,20 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
   const e = escape;
   const selected = state.trusted ? state.project : undefined;
   const inventory = selected ? state.inventory : undefined;
+  const manual = inventory?.source.kind === 'manual';
   const title = !state.trusted ? labels.lockedTitle : !state.hasWorkspace
-    ? labels.openFolder : selected ? (inventory ? labels.importedTitle : labels.readyTitle) : labels.selectTitle;
+    ? labels.openFolder : selected ? (manual ? labels.manualTitle : inventory ? labels.importedTitle : labels.readyTitle) : labels.selectTitle;
   const hint = !state.trusted ? labels.lockedHint : !state.hasWorkspace
-    ? labels.openHint : selected ? (inventory ? labels.importedHint : labels.readyHint) : labels.selectHint;
+    ? labels.openHint : selected ? (manual ? labels.manualHint : inventory ? labels.importedHint : labels.readyHint) : labels.selectHint;
   const action = state.trusted && state.hasWorkspace
-    ? (selected ? '<button type="button" id="import">' + e(inventory ? labels.replaceContract : labels.importContract) + '</button> ' : '') +
+    ? (selected ? '<button type="button" id="import" class="' + (manual ? 'secondary' : '') + '">' + e(inventory ? labels.replaceContract : labels.importContract) + '</button> ' +
+      '<button type="button" id="manual" class="' + (manual ? '' : 'secondary') + '">' + e(labels.addManual) + '</button> ' : '') +
       '<button type="button" id="select" class="' + (selected ? 'secondary' : '') + '">' + e(selected ? labels.change : labels.pick) + '</button>' : '';
-  const failure = selected && state.importFailed ? '<p role="alert">' + e(labels.importFailed) + '</p>' : '';
+  const failure = selected && state.importFailed ? '<p role="alert">' + e(labels.importFailed) + '</p>' :
+    selected && state.manualFailed ? '<p role="alert">' + e(labels.manualFailed) + '</p>' : '';
   const details = !inventory ? '' :
-    '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(inventory.source.path) +
-    '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
+    '<section class="panel" aria-labelledby="contract-title"><h2 id="contract-title">' + e(labels.contract) + '</h2><dl><div><dt>' + e(labels.path) + '</dt><dd>' + e(manual ? labels.manualSource : inventory.source.path) +
+    '</dd></div><div><dt>' + e(labels.dialect) + '</dt><dd>' + e(manual ? labels.manual : inventory.dialect) + '</dd></div><div><dt>SHA-256</dt><dd>' + e(inventory.source.sha256) + '</dd></div></dl></section>' +
     '<section class="panel" aria-labelledby="operations"><h2 id="operations">' + e(labels.operations) + ' (' + inventory.operations.length + ')</h2>' +
     (inventory.operations.length ? '<ul class="entries">' + inventory.operations.slice(0, 100).map((operation) => {
       const parameters = inventory.parameters[operation.id] ?? [];
@@ -84,5 +88,5 @@ export function renderPanel(nonce: string, labels: Labels, state: PanelState): s
     '<section class="hero" aria-labelledby="next"><p class="eyebrow">' + e(labels.eyebrow) + '</p><h2 id="next">' + e(title) + '</h2><p>' + e(hint) + '</p>' + failure + action + '</section>' +
     '<section class="panel" aria-labelledby="overview"><h2 id="overview">' + e(labels.overview) + '</h2><dl><div><dt>' + e(labels.project) + '</dt><dd>' + e(selected ?? labels.none) + '</dd></div><div><dt>' + e(labels.trust) + '</dt><dd>' + e(state.trusted ? labels.trusted : labels.restricted) + '</dd></div></dl></section>' +
     details + '<div class="grid"><section class="panel"><h2>' + e(labels.privacy) + '</h2><p>' + e(labels.privacyHint) + '</p></section><section class="panel"><h2>' + e(labels.scope) + '</h2><p>' + e(labels.scopeHint) + '</p></section></div><footer>ArmoTuSitio · Contractivo</footer></main>' +
-    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));</script></body></html>';
+    '<script nonce="' + nonce + '">const api=acquireVsCodeApi();document.getElementById("select")?.addEventListener("click",()=>api.postMessage({action:"select-project"}));document.getElementById("import")?.addEventListener("click",()=>api.postMessage({action:"import-contract"}));document.getElementById("manual")?.addEventListener("click",()=>api.postMessage({action:"add-manual"}));</script></body></html>';
 }

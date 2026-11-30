@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { importWorkspaceContract } from '../../adapters/src/workspace-contract.ts';
+import { manualInventory } from '../../adapters/src/manual-inventory.ts';
+import { HTTP_METHODS } from '../../core/src/contracts.ts';
 import type { Inventory } from '../../adapters/src/openapi-json.ts';
 import { labelsFor } from './labels.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
@@ -16,6 +18,7 @@ class ControlCenter implements vscode.Disposable {
   private busy = false;
   private inventory?: Inventory;
   private importFailed = false;
+  private manualFailed = false;
 
   show(): void {
     if (this.panel) {
@@ -35,6 +38,7 @@ class ControlCenter implements vscode.Disposable {
       this.busy = true;
       try {
         if (action === 'select-project') await this.selectProject(panel);
+        else if (action === 'add-manual') await this.addManual(panel);
         else await this.importContract(panel);
       } finally {
         this.busy = false;
@@ -61,6 +65,7 @@ class ControlCenter implements vscode.Disposable {
     if (this.selected !== uri) {
       this.inventory = undefined;
       this.importFailed = false;
+      this.manualFailed = false;
     }
     this.selected = uri;
   }
@@ -79,6 +84,8 @@ class ControlCenter implements vscode.Disposable {
     });
     if (!picked?.length || picked[0].scheme !== 'file' || !this.isCurrent(panel, root)) return;
     this.importFailed = false;
+    this.manualFailed = false;
+    if (this.inventory?.source.kind === 'manual' && !await this.confirmReplacement(panel, root)) return;
     try {
       const inventory = await importWorkspaceContract(project.uri.fsPath, picked[0].fsPath);
       if (!this.isCurrent(panel, root)) return;
@@ -87,6 +94,38 @@ class ControlCenter implements vscode.Disposable {
       if (!this.isCurrent(panel, root)) return;
       // Do not expose filesystem paths, raw input or parser exception text.
       this.importFailed = true;
+    }
+  }
+
+  private async confirmReplacement(panel: vscode.WebviewPanel, root: string): Promise<boolean> {
+    const labels = labelsFor(vscode.env.language);
+    const choice = await vscode.window.showWarningMessage(labels.replaceInventoryWarning, { modal: true }, labels.confirmReplace);
+    return choice === labels.confirmReplace && this.isCurrent(panel, root);
+  }
+
+  private async addManual(panel: vscode.WebviewPanel): Promise<void> {
+    const root = this.selected;
+    if (!root || !this.isCurrent(panel, root)) return;
+    const labels = labelsFor(vscode.env.language);
+    const pickedMethod = await vscode.window.showQuickPick([...HTTP_METHODS], { placeHolder: labels.manualMethod });
+    const method = HTTP_METHODS.find((candidate) => candidate === pickedMethod);
+    if (!method || !this.isCurrent(panel, root)) return;
+    const path = await vscode.window.showInputBox({
+      title: labels.manualPath,
+      prompt: labels.manualPathHint,
+      placeHolder: '/orders/{id}',
+      ignoreFocusOut: true,
+    });
+    if (path === undefined || !this.isCurrent(panel, root)) return;
+    this.manualFailed = false;
+    this.importFailed = false;
+    try {
+      const current = this.inventory?.source.kind === 'manual' ? this.inventory.operations : [];
+      const next = manualInventory([...current, { method, path }]);
+      if (this.inventory?.source.kind === 'openapi' && !await this.confirmReplacement(panel, root)) return;
+      if (this.isCurrent(panel, root)) this.inventory = next;
+    } catch {
+      if (this.isCurrent(panel, root)) this.manualFailed = true;
     }
   }
 
@@ -102,6 +141,7 @@ class ControlCenter implements vscode.Disposable {
       this.selected = undefined;
       this.inventory = undefined;
       this.importFailed = false;
+      this.manualFailed = false;
     }
     if (!this.panel) return;
     this.panel.webview.html = renderPanel(randomBytes(16).toString('hex'), labelsFor(vscode.env.language), {
@@ -110,6 +150,7 @@ class ControlCenter implements vscode.Disposable {
       project: project?.name,
       inventory: this.inventory,
       importFailed: this.importFailed,
+      manualFailed: this.manualFailed,
     });
   }
 

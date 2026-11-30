@@ -13,7 +13,7 @@ type RecordValue = Record<string, unknown>;
 export type Diagnostic = Readonly<{ code: string; pointer: string }>;
 export type Inventory = Readonly<{
   source: ContractSource;
-  dialect: '3.0' | '3.1';
+  dialect: '3.0' | '3.1' | 'manual';
   operations: readonly OperationRef[];
   diagnostics: readonly Diagnostic[];
   parameters: Readonly<Record<string, readonly DeclaredParameter[]>>;
