@@ -57,10 +57,21 @@ function within(value: number, range?: Bounds): boolean {
 }
 
 /** Compile a closed, bounded structural subset. Unsupported descendants invalidate the whole rule. */
-export function compileRootSchema(raw: unknown, dialect: '3.0' | '3.1' | 'unsupported', exactIntegerSource = true): SchemaRule {
+export function compileRootSchema(
+  raw: unknown, dialect: '3.0' | '3.1' | 'unsupported', exactIntegerSource = true,
+  resolveReference?: (owner: Record<string, unknown>) => unknown,
+): SchemaRule {
   let nodes = 0;
+  const activeReferences = new Set<object>();
   const compile = (value: unknown, depth: number): SupportedRule | undefined => {
     if (++nodes > 256 || depth > 16 || dialect === 'unsupported' || !record(value)) return undefined;
+    if (Object.hasOwn(value, '$ref')) {
+      if (!resolveReference || Object.keys(value).length !== 1 || activeReferences.has(value)) return undefined;
+      activeReferences.add(value);
+      const resolved = compile(resolveReference(value), depth + 1);
+      activeReferences.delete(value);
+      return resolved;
+    }
     const allowed = ['type', 'title', 'description', 'properties', 'required', 'additionalProperties', 'items',
       'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties',
       'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', ...compositionKeys,

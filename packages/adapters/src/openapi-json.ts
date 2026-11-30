@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { HTTP_METHODS, operationRef } from '../../core/src/contracts.ts';
 import type { ContractSource, OperationRef } from '../../core/src/contracts.ts';
-import { resolveLocalReference, resolveInventoryReference } from './local-reference.ts';
+import { resolveLocalReference, resolveInventoryReference, resolveSchemaComponent } from './local-reference.ts';
+import { compileRootSchema } from '../../core/src/schema-assertion.ts';
 import { declaredParameters, inspectPathBindings } from './operation-parameters.ts';
 import type { DeclaredParameter } from './operation-parameters.ts';
 import { declaredContent } from './operation-content.ts';
@@ -96,7 +97,7 @@ export function canonicalIntegerSource(value: number, source: string | undefined
   return !Number.isSafeInteger(value) || source === String(value) || (value === 0 && source === '-0');
 }
 
-/** Local JSON inventory only. No schema validation, schema expansion or network. */
+/** Local JSON inventory and bounded response-schema compilation; no network. */
 export function importOpenApiJson(input: string, sourcePath: string): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   let root: unknown;
@@ -114,13 +115,25 @@ export function importOpenApiJson(input: string, sourcePath: string): Inventory 
   return inventoryOpenApi(root, input, sourcePath, exactIntegerSource);
 }
 
-/** Normalize a bounded, parsed local document; only bounded internal metadata references. */
+/** Normalize a bounded, parsed local document; internal metadata and response-schema references. */
 export function inventoryOpenApi(root: unknown, input: string, sourcePath: string, exactIntegerSource = false): Inventory {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   const referenceOwners = new Map<string, object>();
   const diagnostics = inspect(root, referenceOwners);
   const expanded = new Set<object>();
   const resolveMetadata = (value: unknown) => resolveInventoryReference(root, value, (owner) => { expanded.add(owner); });
+  const compileSchema: typeof compileRootSchema = (raw, dialect, exact) => {
+    const consumed = new Set<object>();
+    const rule = compileRootSchema(raw, dialect, exact, (owner) => {
+      const result = resolveSchemaComponent(root, owner);
+      if (!result.ok) return undefined;
+      consumed.add(owner);
+      return result.value;
+    });
+    // Do not hide unresolved diagnostics if any part of this schema is unsupported.
+    if (rule.kind !== 'unsupported') for (const owner of consumed) expanded.add(owner);
+    return rule;
+  };
   if (!record(root) || typeof root.openapi !== 'string') throw new Error('INVALID_OPENAPI');
   const match = /^3\.(0|1)\.\d+$/u.exec(root.openapi);
   if (!match) throw new Error('UNSUPPORTED_DIALECT');
@@ -184,7 +197,7 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
         inspectPathBindings(path, parameters[operation.id], pointer(location, key), diagnostics);
       }
       content[operation.id] = declaredContent(rawOperation, pointer(location, key), diagnostics, resolveMetadata,
-        dialect === '3.1' && root.jsonSchemaDialect !== undefined ? 'unsupported' : dialect, exactIntegerSource);
+        dialect === '3.1' && root.jsonSchemaDialect !== undefined ? 'unsupported' : dialect, exactIntegerSource, compileSchema);
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
         ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
         : inheritedSecurity;

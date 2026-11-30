@@ -1,12 +1,12 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #38 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #39 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
 | RF-01 Selector y aislamiento | Parcial: selector local con trust y restauración de inventario aislado por root | Cambiar proyecto invalida plan; dos roots no mezclan sesiones | M1 |
 | RF-02 OpenAPI | Parcial: inventario JSON/YAML, parámetros, contenido y seguridad declarados en Control Center | Importar 3.0/3.1 con dialecto y procedencia | M1 |
-| RF-03 Referencias | Parcial: fragmentos internos, Path Items y referencias de metadata | Ciclo/ref externa/traversal excluidos sin red | M1 |
+| RF-03 Referencias | Parcial: fragmentos internos, Path Items, metadata y referencias puras a components.schemas en respuestas | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
 | RF-06 Request builder | Parcial: preview literal GET/HEAD sin parámetros ni credenciales | Serialización style/explode y preview redacted | M2 |
@@ -255,3 +255,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #38: SHA `cdb68028af606311c9e0fdae28c2d7f46bb54fca`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46514012095)); squash merge `c2dade4d464c7899648fec144457c5ac448edc87`.
 - RF-10/RF-26/RF-33/RF-39/RNF-02: composición allOf/anyOf/oneOf, hasta 16 ramas por operador y límites compartidos de compilación; evaluación acotada a un millón de visitas/costos, agotamiento INCONCLUSIVE, ramas no soportadas invalidan el schema, valores y nombres observados no retenidos. Se admite composición sin tipo explícito cuando no existen siblings estructurales ni nullable. Pruebas core e integración HTTP sintética: NOT RUN/PENDING en nuevo SHA. Referencias de schema, formatos, not, conditional schemas, aceptación visual y E2E pendientes.
+
+## M2 — decimoséptimo incremento
+
+- PR #39: SHA `bbcaff74c1c87fd434f32c28e79c1d9f9cf39439`, Quality PASS ([Quality](https://github.com/Drako01/contractivo/actions/runs/46514444088)); squash merge `86f071f4e73a3d8c10ac42142e7272f742c8df63`.
+- RF-03/RF-10/RF-26/RF-33/RF-35/RF-39/RNF-02/RNF-03: referencias puras a componentes de schema del mismo documento (JSON/YAML), cadenas y composición/descendientes, ciclo estructural y límites de compilación; diagnósticos consumidos únicamente tras compilación completa. Se conservan diagnósticos de referencias externas, destinos ausentes, siblings, recursos con $id y schemas no soportados. Pruebas core e integración loopback good/regressed: NOT RUN/PENDING en nuevo SHA. Sin resolución entre archivos, anchors, otros destinos internos, schemas recursivos ni gate E2E completo.
