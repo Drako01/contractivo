@@ -2,6 +2,8 @@ import type { Diagnostic } from './openapi-json.ts';
 import type { MetadataResolver } from './local-reference.ts';
 import { MAX_OBJECT_FIELDS, safeBindingName, safeObjectField } from '../../core/src/request-bindings.ts';
 import type { ArraySerialization, ObjectField, ObjectSerialization, ScalarType } from '../../core/src/request-bindings.ts';
+import { compileRootSchema } from '../../core/src/schema-assertion.ts';
+import type { SchemaRule } from '../../core/src/schema-assertion.ts';
 
 export type ParameterLocation = 'path' | 'query' | 'header' | 'cookie';
 export type DeclaredParameter = Readonly<{
@@ -13,6 +15,8 @@ export type DeclaredParameter = Readonly<{
   arraySerialization?: ArraySerialization;
   objectFields?: readonly ObjectField[];
   objectSerialization?: ObjectSerialization;
+  validationRule?: SchemaRule;
+  constrained?: true;
 }>;
 
 const locations = new Set<string>(['path', 'query', 'header', 'cookie']);
@@ -22,10 +26,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization' | 'objectFields' | 'objectSerialization'>;
+type SerializationMetadata = Pick<DeclaredParameter, 'scalarType' | 'arrayItemType' | 'arraySerialization' | 'objectFields' | 'objectSerialization' | 'validationRule' | 'constrained'>;
 
 function primitiveSchema(value: unknown): ScalarType | undefined {
-  if (!isRecord(value) || Object.keys(value).length !== 1) return undefined;
+  if (!isRecord(value)) return undefined;
+  // Wire shape must stay explicit and primitive; constraints are compiled separately.
+  if (Object.keys(value).some((key) => !['type','title','description','example','examples','minLength','maxLength','minimum','maximum','exclusiveMinimum','exclusiveMaximum','multipleOf','format','enum','const'].includes(key))) return undefined;
   const type = value.type;
   return type === 'string' || type === 'integer' || type === 'boolean' || type === 'number' ? type : undefined;
 }
@@ -33,7 +39,7 @@ function primitiveSchema(value: unknown): ScalarType | undefined {
 /** Closed, flat, explicitly typed objects. Reject every unimplemented constraint. */
 function objectMetadata(schema: Record<string, unknown>, location: unknown, style: unknown, explode: unknown): SerializationMetadata {
   if (schema.additionalProperties !== false || !isRecord(schema.properties) ||
-      Object.keys(schema).some((key) => !['type','properties','required','additionalProperties'].includes(key))) return {};
+      Object.keys(schema).some((key) => !['type','properties','required','additionalProperties','minProperties','maxProperties','dependentRequired','title','description','example','examples','enum','const'].includes(key))) return {};
   const entries = Object.entries(schema.properties);
   if (!entries.length || entries.length > MAX_OBJECT_FIELDS) return {};
   const required = schema.required === undefined ? [] : schema.required;
@@ -54,7 +60,7 @@ function objectMetadata(schema: Record<string, unknown>, location: unknown, styl
 }
 
 /** Only explicitly supported primitive, homogeneous array or closed object schemas are executable. */
-function serializationMetadata(raw: Record<string, unknown>): SerializationMetadata {
+function wireMetadata(raw: Record<string, unknown>): SerializationMetadata {
   if (!safeBindingName(raw.name) || (raw.in !== 'path' && raw.in !== 'query') ||
       !isRecord(raw.schema) || Object.hasOwn(raw, 'content') ||
       (raw.style !== undefined && typeof raw.style !== 'string') ||
@@ -66,7 +72,7 @@ function serializationMetadata(raw: Record<string, unknown>): SerializationMetad
   const scalar = primitiveSchema(raw.schema);
   if (scalar && style === (raw.in === 'path' ? 'simple' : 'form')) return { scalarType: scalar };
   if (raw.schema.type === 'object') return objectMetadata(raw.schema, raw.in, style, raw.explode);
-  if (raw.schema.type !== 'array' || Object.keys(raw.schema).length !== 2 || !Object.hasOwn(raw.schema, 'items')) return {};
+  if (raw.schema.type !== 'array' || Object.keys(raw.schema).some((key) => !['type','items','minItems','maxItems','uniqueItems','contains','minContains','maxContains','title','description','example','examples','enum','const'].includes(key)) || !Object.hasOwn(raw.schema, 'items')) return {};
   const item = primitiveSchema(raw.schema.items);
   if (!item) return {};
   let serialization: ArraySerialization;
@@ -78,7 +84,24 @@ function serializationMetadata(raw: Record<string, unknown>): SerializationMetad
   return { arrayItemType: item, arraySerialization: serialization };
 }
 
-function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic[], resolve: MetadataResolver) {
+type ParameterDialect = '3.0' | '3.1' | 'unsupported';
+
+function hasConstraints(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (Object.keys(value).some((key) => !['type','items','properties','required','additionalProperties','title','description','example','examples'].includes(key))) return true;
+  return hasConstraints(value.items) || (isRecord(value.properties) && Object.values(value.properties).some(hasConstraints));
+}
+
+function serializationMetadata(raw: Record<string, unknown>, dialect: ParameterDialect, exactIntegerSource: boolean): SerializationMetadata {
+  const wire = wireMetadata(raw);
+  if (!wire.scalarType && !wire.arrayItemType && !wire.objectFields) return {};
+  const validationRule = compileRootSchema(raw.schema, dialect, exactIntegerSource);
+  if (validationRule.kind === 'unsupported') return {};
+  return hasConstraints(raw.schema) ? { ...wire, validationRule, constrained: true } : wire;
+}
+
+function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic[], resolve: MetadataResolver,
+  dialect: ParameterDialect, exactIntegerSource: boolean) {
   const result = new Map<string, DeclaredParameter>();
   const duplicates = new Set<string>();
   if (value === undefined) return result;
@@ -113,7 +136,7 @@ function readParameters(value: unknown, pointer: string, diagnostics: Diagnostic
       duplicates.add(key);
       continue;
     }
-    const serialization = serializationMetadata(raw);
+    const serialization = serializationMetadata(raw, dialect, exactIntegerSource);
     result.set(key, Object.freeze({
       name: raw.name,
       in: raw.in as ParameterLocation,
@@ -132,10 +155,12 @@ export function declaredParameters(
   operationPointer: string,
   diagnostics: Diagnostic[],
   resolve: MetadataResolver,
+  dialect: ParameterDialect = 'unsupported',
+  exactIntegerSource = false,
 ): readonly DeclaredParameter[] {
   const before = diagnostics.length;
-  const inherited = readParameters(pathParameters, pathPointer + '/parameters', diagnostics, resolve);
-  const own = readParameters(operationParameters, operationPointer + '/parameters', diagnostics, resolve);
+  const inherited = readParameters(pathParameters, pathPointer + '/parameters', diagnostics, resolve, dialect, exactIntegerSource);
+  const own = readParameters(operationParameters, operationPointer + '/parameters', diagnostics, resolve, dialect, exactIntegerSource);
   if (diagnostics.length !== before) return Object.freeze([]);
   for (const [key, parameter] of own) inherited.set(key, parameter);
   if (inherited.size > MAX_PARAMETERS) {

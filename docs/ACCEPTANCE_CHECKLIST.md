@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #55 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #56 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -9,9 +9,9 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-03 Referencias | Parcial: fragmentos internos, Path Items, metadata y referencias puras a components.schemas en respuestas | Ciclo/ref externa/traversal excluidos sin red | M1 |
 | RF-04 Manual | Parcial: modelo, alta, edición y eliminación manual en sesión del Control Center | Operación manual identificada por origen | M1 |
 | RF-05 Entornos | Parcial: perfil local descartable en sesión | Config valida, secretos por alias | M2 |
-| RF-06 Request builder | Parcial: preview GET/HEAD literal o con path/query escalares sintéticos, arrays homogéneos y objetos cerrados (objetos CI pendiente), sin credenciales | Serialización style/explode y preview redacted | M2 |
+| RF-06 Request builder | Parcial: preview GET/HEAD literal o con path/query escalares sintéticos, arrays homogéneos y objetos cerrados (restricciones CI pendiente), sin credenciales | Serialización style/explode y preview redacted | M2 |
 | RF-07 Plan | Parcial: hash, expiración y autorización explícita de un solo uso | Cambio de plan invalida autorización | M2 |
-| RF-08 HTTP | Parcial: transporte HTTP loopback acotado, path/query escalares, arrays y objetos cerrados (objetos CI pendiente) | DNS, TLS, redirects, timeout, cancel y budget | M2 |
+| RF-08 HTTP | Parcial: transporte HTTP loopback acotado, path/query escalares, arrays y objetos cerrados (restricciones CI pendiente) | DNS, TLS, redirects, timeout, cancel y budget | M2 |
 | RF-09 HTTP assertions | Parcial: cobertura de status, expectativa manual de status, hasta cuatro expectativas de cabeceras seguras, tipo de contenido base y presencia de cabeceras requeridas y cobertura de cuerpo declarado OpenAPI y expectativa manual de presencia/ausencia de bytes | Fixture status/header/media/body | M2 |
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames, dependentSchemas y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
@@ -344,3 +344,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-02/RF-06/RF-07/RF-08/RF-26/RF-33/RF-39/RNF-02/RNF-03: objetos cerrados de 1–8 campos escalares con required explícito, path simple CSV/pares, query form CSV/expandido y deepObject con explode true, metadata inmutable, orden canónico de claves, colisiones de query excluidas antes de captura y en reconstrucción, entrada y edición nativas EN/ES/PT-BR, valores ocultos, hash y consentimiento exactos. Tests unitarios, negativos, privacidad y HTTP real: NOT RUN/PENDING para nuevo SHA. Objetos anidados, restricciones adicionales, cuerpos, headers/cookies, credenciales y aceptación visual integral pendientes.
 
 - Quality inicial de #56: 180 PASS / 1 FAIL en test de objeto no ejecutable: el parser rechaza claves peligrosas con `UNSAFE_KEY` antes de construir inventario. Se corrige el test para exigir ese rechazo temprano, sin relajar seguridad; nuevo CI PENDING. [CI inicial](https://github.com/Drako01/contractivo/actions/runs/46529581701).
+
+## M2 — trigésimo cuarto incremento
+
+- PR #56: SHA `a6ed38eb9c4cd1a120463818168db5b6cb0db7a0`, Quality PASS (181 PASS, 0 FAIL, build y Extension Host real; [Quality](https://github.com/Drako01/contractivo/actions/runs/46531454599)); squash merge `f0ad592b9db020ccbc9184762d6ba64adc05fdbd`.
+- RF-02/RF-06/RF-07/RF-08/RF-26/RF-33/RF-39/RNF-02/RNF-03: validación de parámetros escalares, arrays homogéneos y objetos planos cerrados mediante compilación del schema acotado existente; límites de longitud/cardinalidad, enum/const, formatos soportados, mínimo/máximo inclusivo/exclusivo y multipleOf de fuente entera exacta, uniqueItems, contains y dependentRequired 3.1. JSON de evaluación transitorio con lexemas decimales exactos, PASS requerido antes de crear/editar/revalidar el plan, sin valores declarados/ingresados en webview. Mensajes EN/ES/PT-BR, tests JSON/YAML, negativos, plan, privacidad y HTTP real: NOT RUN/PENDING para nuevo SHA. Regex, formatos no admitidos, límites decimales declarados y gates E2E siguen pendientes.

@@ -192,7 +192,8 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       if (operations.length >= MAX_OPERATIONS) throw new Error('OPERATION_LIMIT');
       operations.push(operation);
       const beforeParameters = diagnostics.length;
-      parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics, resolveMetadata);
+      parameters[operation.id] = declaredParameters(item.parameters, rawOperation.parameters, location, pointer(location, key), diagnostics, resolveMetadata,
+        dialect === '3.1' && root.jsonSchemaDialect !== undefined ? 'unsupported' : dialect, exactIntegerSource);
       if (diagnostics.length === beforeParameters) {
         inspectPathBindings(path, parameters[operation.id], pointer(location, key), diagnostics);
       }
