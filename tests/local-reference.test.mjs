@@ -19,10 +19,10 @@ test('references never follow external paths, malformed pointers or inherited pr
       code: 'REFERENCE_EXTERNAL_UNSUPPORTED',
     });
   }
-  for (const ref of ['#anchor', '#/a~2b', '#/%ZZ', '#/a/01']) {
+  for (const ref of ['#anchor', '#/a~2b', '#/%ZZ', '#/a/01', '#/a/length']) {
     assert.deepEqual(resolveLocalReference(doc, ref), { ok: false, code: 'REFERENCE_INVALID_POINTER' });
   }
-  for (const ref of ['#/missing', '#/a/2', '#/constructor', '#/a/length']) {
+  for (const ref of ['#/missing', '#/a/2', '#/constructor']) {
     assert.deepEqual(resolveLocalReference(doc, ref), { ok: false, code: 'REFERENCE_NOT_FOUND' });
   }
 });
