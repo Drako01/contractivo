@@ -120,16 +120,19 @@ test('optional constrained parameters can be omitted but required parameters can
 });
 
 test('all locales show generic constraint hints without literal declarations or entered values',()=>{
-  const inv=parse([p('q',{type:'string',enum:['private-canary','second']})]);
-  const request=preview(inv,[q('q','private-canary')]);
+  const enteredCanary = 'private-canary-request-57-entered';
+  const unenteredCanary = 'private-canary-request-57-unused';
+  const inv=parse([p('q',{type:'string',enum:[enteredCanary,unenteredCanary]})]);
+  const request=preview(inv,[q('q',enteredCanary)]);
   for(const locale of ['en','es-AR','pt-BR']){
     const labels=labelsFor(locale);
     const state={trusted:true,hasWorkspace:true,project:'fixture',inventory:inv,environment:env,preview:request};
     const html=renderPanel('a'.repeat(32),labels,state);
     assert.ok(html.includes(labels.bindingConstraintHint));
     assert.ok(labels.bindingConstraintInvalid);
-    assert.ok(!html.includes('private-canary'));
-    assert.ok(!html.includes('second'));
+    assert.ok(html.includes('class="secondary"'), 'normal UI must remain present');
+    assert.ok(!html.includes(enteredCanary), 'entered value must not leak');
+    assert.ok(!html.includes(unenteredCanary), 'unused enum value must not leak');
     assert.ok(!renderPanel('a'.repeat(32),labels,{...state,trusted:false}).includes(labels.bindingConstraintHint));
   }
 });
