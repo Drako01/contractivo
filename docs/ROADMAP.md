@@ -81,3 +81,5 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 - RF-26/29/30/33/36/39/40: Control Center incorpora navegación por secciones, onboarding localizado, importación de colección, chequeo y ejecución de consumidor, candidatos negativos y exportación de evidencia validada/Vinculivo con revisión y guardas de raíz. Pruebas de roundtrip de agregados en lifecycle/matriz/paginación/transición. CI NOT RUN/PENDING; interacción visual real pendiente.
 
 - RNF-01/04/10, RF-40: benchmark sintético de 500 operaciones, script de empaquetado VSIX con licencia, checksum y SBOM CycloneDX de dependencia runtime YAML, workflow manual con tres plataformas y Extension Host; sin publicación. Guía docs/RELEASE_CANDIDATE.md. Tooling VSCE fijado, dependencias transitivas de herramienta no congeladas. CI de release y verificación visual NOT RUN/PENDING.
+
+- PR #67 Quality #137 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46547118629), SHA `4097b2f16f06f3d9c470896981eed5bd28204819`: frozen install PASS; typecheck TS2345 por inferencia string de QuickPick; guardia explícita de formatos aplicada, revalidación pendiente.

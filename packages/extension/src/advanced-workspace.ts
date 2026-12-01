@@ -147,7 +147,7 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
     if(action==='evidence-exchange'){
       const path=await fileInput(ctx,l.evidenceExchange);if(!path)return;
       const report=await importAnyEvidence(workspaceRoot,resolve(workspaceRoot,path));if(!ctx.current())return;
-      const format=await vscode.window.showQuickPick(['json','markdown','junit','Vinculivo'] as const,{placeHolder:l.reportFormat});if(!format||!ctx.current())return;
+      const format=await vscode.window.showQuickPick(['json','markdown','junit','Vinculivo'] as const,{placeHolder:l.reportFormat});if(!ctx.current()||(format!=='json'&&format!=='markdown'&&format!=='junit'&&format!=='Vinculivo'))return;
       const output=format==='Vinculivo'?JSON.stringify(vinculivoEnvelope(report),null,2):report.kind==='single-request'?renderEvidence(report,format):report.kind==='scenario-run'?renderScenarioEvidence(report,format):renderAdvancedEvidence(report,format);
       if(!await confirm(ctx,l.catalogWriteWarning,output,l.evidenceConfirm))return;
       if(format==='Vinculivo')await exportVinculivoFile(workspaceRoot,report,ctx.current);
