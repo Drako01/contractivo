@@ -6,6 +6,7 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { profileCommand } from '../../application/src/environment-profiles.ts';
 import { generateNegative } from '../../application/src/generate-negative.ts';
 import { importCollection } from '../../application/src/import-collection.ts';
 import { consumerCompatibility } from '../../application/src/consumer-compatibility.ts';
@@ -19,7 +20,7 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'generate-negative';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'generate-negative' | 'profile-init' | 'profile-list' | 'profile-put' | 'profile-delete';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -27,6 +28,7 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'profile-init --write; profile-list; profile-put --id <alias> --base-url <loopback> --expect <sha256> --write; profile-delete --id <alias> --expect <sha256> --write',
   'collection-import --input <relative> --format <postman|bruno> --contract <relative> --base-url <loopback>',
   'consumer-check --input <relative.json> --contract <provider>',
   'consumer-plan --config <scenario.json>; consumer-run --config <scenario.json> --created-at <ms> --approve <hash> --allow-network --json',
@@ -53,6 +55,7 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'profile-init':['write'],'profile-list':[],'profile-put':['id','base-url','expect','write'],'profile-delete':['id','expect','write'],
   'collection-import':['input','format','contract','base-url'],'consumer-check':['input','contract'],
   'consumer-plan':['config'],'consumer-run':['config','created-at','approve','allow-network','json'],
   'pagination-plan':['config'],'pagination-run':['config','created-at','approve','allow-network','json'],
@@ -100,6 +103,7 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
     if ((command === 'scenario-run'||command==='consumer-run') && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
   }
+  if(command.startsWith('profile-'))return profileCommand(command,values,root,io,signal);
   if(command==='collection-import'||command==='consumer-check'){
     const input=values.get('input'),contract=values.get('contract'),format=values.get('format'),baseUrl=values.get('base-url');
     if(!workspaceRelative(input)||!workspaceRelative(contract))return fail(2,'INVALID_IMPORT_PATH');

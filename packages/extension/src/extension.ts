@@ -40,6 +40,8 @@ import { classifyImportFailure } from './import-failure.ts';
 import type { ImportFailure } from './import-failure.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
 import { ProjectSessions } from './project-sessions.ts';
+import { readProfiles,changeProfiles } from '../../application/src/environment-profiles.ts';
+import { validAlias } from '../../core/src/test-identity.ts';
 import { isAdvancedAction } from './advanced-panel.ts';
 import { runAdvancedAction } from './advanced-workspace.ts';
 import { inventoryPage } from './inventory-page.ts';
@@ -117,6 +119,7 @@ class ControlCenter implements vscode.Disposable {
         else if (action === 'configure-status') await this.configureStatus(panel);
         else if (action === 'configure-headers') await this.configureHeaders(panel);
         else if (action === 'configure-pointer') await this.configurePointer(panel);
+        else if(action==='manage-environments')await this.manageEnvironments(panel);
         else if (action === 'configure-environment') await this.configureEnvironment(panel);
         else if (action === 'clear-environment' && this.selected && this.isCurrent(panel, this.selected)) {
           this.sessions.environment = undefined;
@@ -606,6 +609,36 @@ class ControlCenter implements vscode.Disposable {
       return;
     }
     save(next);
+  }
+
+  private async manageEnvironments(panel:vscode.WebviewPanel):Promise<void>{
+    const root=this.selected,folder=localFolders().find(item=>item.uri.toString()===root);
+    if(!root||!folder||!this.isCurrent(panel,root))return;
+    const current=()=>this.isCurrent(panel,root),l=labelsFor(vscode.env.language);
+    const choice=await vscode.window.showQuickPick([
+      {label:l.profileInit,id:'init'},{label:l.profileSelect,id:'select'},{label:l.profileSave,id:'put'},{label:l.profileDelete,id:'delete'}
+    ],{placeHolder:l.profileManage});
+    if(!choice||!current())return;
+    const approve=async(detail:string)=>await vscode.window.showWarningMessage(l.catalogWriteWarning,{modal:true,detail},l.evidenceConfirm)===l.evidenceConfirm&&current();
+    try{
+      const path=folder.uri.fsPath;
+      if(choice.id==='init'){
+        if(await approve('contractivo-environments.json'))await changeProfiles(path,'init',undefined,undefined,undefined,current);
+        return;
+      }
+      const read=await readProfiles(path);if(!current())return;
+      if(choice.id==='put'){
+        const base=this.sessions.environment?.baseUrl;
+        if(!base){await vscode.window.showInformationMessage(l.environmentConfigure);return;}
+        const id=await vscode.window.showInputBox({title:l.profileSave,ignoreFocusOut:true,validateInput:value=>validAlias(value)?undefined:l.advancedFailed});
+        if(id&&current()&&await approve(id+' · '+base+'\n'+read.sha256))await changeProfiles(path,'put',id,base,read.sha256,current);
+      }else{
+        const selected=await vscode.window.showQuickPick(read.store.profiles.map(profile=>({label:profile.id,description:profile.baseUrl,profile})),{placeHolder:choice.label});
+        if(!selected||!current())return;
+        if(choice.id==='select')this.sessions.environment=localEnvironment(selected.profile.baseUrl);
+        else if(await approve(selected.label+'\n'+read.sha256))await changeProfiles(path,'delete',selected.label,undefined,read.sha256,current);
+      }
+    }catch{if(current())await vscode.window.showWarningMessage(l.advancedFailed);}
   }
 
   private async configureEnvironment(panel: vscode.WebviewPanel): Promise<void> {
