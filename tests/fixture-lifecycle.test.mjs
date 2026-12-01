@@ -22,7 +22,26 @@ async function fixture(t,{exists=false,badCreate=false,badCleanup=false,retainAf
   const pathParameter={in:'path',name:'id',required:true,schema:{type:'string'}};
   const contract={openapi:'3.1.0',paths:{'/items':{post:{'x-contractivo-disposable':true,requestBody:{required:true,content:{'application/json':{schema:{type:'object',required:['id'],properties:{id:{type:'string'}},additionalProperties:false}}}},responses:response([201,400])}},
     '/items/{id}':{get:{parameters:[pathParameter],responses:response([200,404])},delete:{'x-contractivo-disposable':true,parameters:[pathParameter],responses:response([204,500])}}}};
-  if(replay){contract.paths['/items'].post.parameters=[{in:'header',name:'x-contractivo-test-idempotency-key',required:true,schema:{type:'string'}}];contract.paths['/effects']={get:{responses:{200:{description:'effect count',content:{'application/json':{schema:{type:'object',required:['count'],properties:{count:{type:'integer'}}}}}}}};}
+  if (replay) {
+    contract.paths['/items'].post.parameters = [
+      { in: 'header', name: 'x-contractivo-test-idempotency-key', required: true, schema: { type: 'string' } },
+    ];
+    const effectSchema = {
+      type: 'object',
+      required: ['count'],
+      properties: { count: { type: 'integer' } },
+    };
+    contract.paths['/effects'] = {
+      get: {
+        responses: {
+          200: {
+            description: 'effect count',
+            content: { 'application/json': { schema: effectSchema } },
+          },
+        },
+      },
+    };
+  }
   await writeFile(join(root,'api.json'),JSON.stringify(contract));
   const base={schemaVersion:1,contract:'api.json',baseUrl,path:'/items/{id}',bindings:[{in:'path',name:'id',value:'synthetic-65'}]};
   const configs={precondition:{...base,method:'GET',statusExpectation:'404'},create:{schemaVersion:2,disposable:true,contract:'api.json',baseUrl,path:'/items',method:'POST',jsonBody:'{"id":"synthetic-65"}',statusExpectation:'201'},
