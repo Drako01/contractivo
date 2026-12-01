@@ -8,7 +8,6 @@ const signature = Buffer.from([137,80,78,71,13,10,26,10]);
 /** The icon is the approved raster brand master, never the monochrome launcher. */
 export function validateMarketplaceIcon(manifest, png, master) {
   assert.equal(manifest.icon, ICON_PATH, 'Incorrect Marketplace icon path');
-  assert.ok(manifest.files?.includes(ICON_PATH), 'Marketplace icon missing from packaging allowlist');
   assert.ok(Buffer.isBuffer(png) && png.length >= 45 && png.subarray(0,8).equals(signature), 'Invalid PNG signature');
   assert.equal(png.readUInt32BE(8), 13, 'Invalid PNG IHDR length');
   assert.equal(png.toString('ascii',12,16), 'IHDR', 'Invalid PNG header');

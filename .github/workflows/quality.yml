@@ -27,6 +27,17 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Package and inspect actual VSIX
+        if: github.event_name == 'pull_request'
+        run: |
+          pnpm package:vsix
+          VERSION=$(node -p "require('./packages/extension/package.json').version")
+          VSIX="release-candidate/contractivo-$VERSION.vsix"
+          unzip -Z1 "$VSIX" > /tmp/contractivo-vsix-files.txt
+          grep -Fix 'extension/readme.md' /tmp/contractivo-vsix-files.txt
+          grep -Fix 'extension/changelog.md' /tmp/contractivo-vsix-files.txt
+          grep -Fx 'extension/assets/contractivo-icon-256.png' /tmp/contractivo-vsix-files.txt
+          unzip -p "$VSIX" extension/assets/contractivo-icon-256.png | cmp - branding/assets/contractivo-icon-256.png
       - name: Real Extension Host smoke (minimum VS Code)
         if: github.event_name == 'pull_request'
         run: xvfb-run -a node tests/extension-host/run.mjs

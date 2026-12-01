@@ -132,3 +132,12 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 
 - Owner autoriza incremento 0.1.1 y prueba de publicación por merge. Manifest apunta a PNG canónico 256×256; asset anterior 128×128 tenía cabecera PNG válida, por lo que la ficha Open VSX Deactivated sin latest no demuestra defecto del paquete. Allowlist `files`, verificación de identidad/PNG/dimensiones/bytes canónicos antes de packaging y comprobación en VSIX instalado; tests negativos. CI PENDING.
 - Open VSX: captura owner muestra Deactivated y sin Trusted Publisher. Configurar OIDC cuando exista versión activa; no se acreditó disponibilidad de tiendas ni se cierran gates visuales/manuales. Workflow publish mantiene controles y no usa PAT persistente.
+
+
+## Corrección del empaquetado 0.1.1
+
+- Owner reporta en Windows Node 24.22.3: VSCE 3.2.0 rechaza patrones README.md/CHANGELOG.md por normalización de nombres; el cleanup EBUSY enmascara el error inicial. Se eliminan únicamente esos patrones (VSCE incluye ambos automáticamente), se conservan los documentos en staging, reintentos de limpieza y warning no enmascarante. Quality PR ahora empaqueta VSIX real y verifica presencia de ambos documentos e icono canónico byte por byte; test de regresión de manifest. No se incrementa versión: el fallo reportado no produjo VSIX. CI PENDING; disponibilidad de registros no acreditada.
+
+- PR #75 Quality [FAIL](https://github.com/Drako01/contractivo/actions/runs/46554310529): 295 PASS/0 FAIL, typecheck/build PASS, VSIX generado (161.91 KB), gate de inspección detectó changelog ausente. VSCE incluye readme.md automáticamente pero changelog requiere patrón explícito en minúsculas. Se normaliza staging de ambos documentos y se incluye changelog.md explícitamente; gate real permanece intacto. Nuevo CI PENDING.
+
+- PR #75 job 142326005316: 295 PASS/0 FAIL, VSCE todavía rechazó changelog.md como patrón no usado. Se elimina `files` del manifest y se usa `.vscodeignore` en el staging aislado que ya copia exclusivamente los archivos de distribución; se conserva el changelog, el PNG canónico y el gate de inspección ZIP sin `--allow-unused-files-pattern`. Se ajusta el test de manifest; CI PENDING. No se afirma empaquetado exitoso hasta nuevo CI.

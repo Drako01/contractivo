@@ -29,4 +29,4 @@ No se ha ejecutado una publicación real ni se ha acreditado todavía la configu
 
 ## Icono comercial
 
-El manifest usa `assets/contractivo-icon-256.png`, copia exacta del PNG canónico de branding de 256×256. Se incluye explícitamente en `files`, se verifica antes del empaquetado y se valida nuevamente tras instalar el VSIX candidato. El SVG monocromo de Activity Bar sigue independiente. La disponibilidad del icono servido por cada registry requiere versión activa y verificación externa; el gate local no acredita la moderación del registry.
+El manifest usa `assets/contractivo-icon-256.png`, copia exacta del PNG canónico de branding de 256×256. Se copia explícitamente al staging aislado con `.vscodeignore`, se verifica antes del empaquetado y se valida nuevamente tras instalar el VSIX candidato. El SVG monocromo de Activity Bar sigue independiente. La disponibilidad del icono servido por cada registry requiere versión activa y verificación externa; el gate local no acredita la moderación del registry.

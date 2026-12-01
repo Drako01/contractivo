@@ -61,15 +61,5 @@
       ]
     }
   },
-  "type": "module",
-  "files": [
-    "dist/extension.cjs",
-    "assets/contractivo-icon-256.png",
-    "assets/activity-bar.svg",
-    "package.nls*.json",
-    "LICENSE*",
-    "THIRD-PARTY-yaml-LICENSE",
-    "README.md",
-    "CHANGELOG.md"
-  ]
+  "type": "module"
 }
