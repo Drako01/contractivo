@@ -21,20 +21,20 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'generate-negative' | 'profile-init' | 'profile-list' | 'profile-put' | 'profile-delete' | 'advanced-report' | 'advanced-gate' | 'vinculivo-export';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'consumer-compare' | 'generate-negative' | 'profile-init' | 'profile-list' | 'profile-put' | 'profile-delete' | 'advanced-report' | 'advanced-gate' | 'vinculivo-export';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
   'plan --config <relative.json>',
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
-  'scenario-plan --config <relative.json> [--tag <tag>]',
-  'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'scenario-plan --config <relative.json> [--tag <tag>] [--step <id>] [--operation "GET /path"]',
+  'scenario-run --config <relative.json> [--tag <tag>] [--step <id>] [--operation "GET /path"] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'advanced-report --input <relative.json> --format <json|markdown|junit>; advanced-gate --input <relative.json> --trust-report',
   'vinculivo-export --input <relative.json> --trust-report',
   'profile-init --write; profile-list; profile-put --id <alias> --base-url <loopback> --expect <sha256> --write; profile-delete --id <alias> --expect <sha256> --write',
   'collection-import --input <relative> --format <postman|bruno> --contract <relative> --base-url <loopback>',
   'consumer-check --input <relative.json> --contract <provider>',
-  'consumer-plan --config <scenario.json>; consumer-run --config <scenario.json> --created-at <ms> --approve <hash> --allow-network --json',
+  'consumer-plan --config <scenario.json>; consumer-run --config <scenario.json> --created-at <ms> --approve <hash> --allow-network --json; both accept scenario selectors',
   'pagination-plan --config <relative.json>',
   'pagination-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --json',
   'matrix-plan --config <relative.json>',
@@ -48,7 +48,7 @@ const usage = [
   'scenario-report --input <relative.json> --format <json|markdown|junit>',
   'scenario-gate --input <relative.json> --trust-report',
   'compare --baseline <relative.json> --current <relative.json> --config <relative.json> --baseline-created-at <ms> --current-created-at <ms> --trust-report --equivalent-fixture',
-  'scenario-compare accepts the same flags and optional --tag <tag>',
+  'scenario-compare and consumer-compare accept the same flags and optional --tag, --step, --operation',
   'report --input <relative.json> --format <json|markdown|junit>',
   'gate --input <relative.json> --trust-report',
   'Run only against an authorized disposable loopback API. GET/HEAD only; synthetic inputs, no credentials.',
@@ -61,7 +61,7 @@ const options: Record<Command, readonly string[]> = {
   'advanced-report':['input','format'],'advanced-gate':['input','trust-report'],'vinculivo-export':['input','trust-report'],
   'profile-init':['write'],'profile-list':[],'profile-put':['id','base-url','expect','write'],'profile-delete':['id','expect','write'],
   'collection-import':['input','format','contract','base-url'],'consumer-check':['input','contract'],
-  'consumer-plan':['config'],'consumer-run':['config','created-at','approve','allow-network','json'],
+  'consumer-plan':['config','tag','step','operation'],'consumer-run':['config','tag','step','operation','created-at','approve','allow-network','json'],
   'pagination-plan':['config'],'pagination-run':['config','created-at','approve','allow-network','json'],
   'matrix-plan':['config'], 'matrix-run':['config','created-at','approve','allow-network','allow-identities','json'],
   'catalog-init':['catalog','write'], 'catalog-list':['catalog','query','tag'], 'catalog-get':['catalog','id'],
@@ -73,8 +73,9 @@ const options: Record<Command, readonly string[]> = {
   generate:['contract','base-url','seed','limit'],
   'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
   compare:['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture'],
-  'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
-  'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
+  'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag','step','operation'],
+  'consumer-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag','step','operation'],
+  'scenario-plan':['config','tag','step','operation'], 'scenario-run':['config','tag','step','operation','created-at','approve','allow-network','json'],
 };
 const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup','confirm-replay','confirm-transition','write','allow-identities']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
@@ -149,7 +150,7 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
       io.stdout(JSON.stringify(output,null,2)+'\n');return 0;
     }catch{return fail(2,'INVALID_GENERATION_INPUT');}
   }
-  if (command === 'compare' || command === 'scenario-compare') return compareCommand(command,values,root,io,signal);
+  if (command === 'compare' || command === 'scenario-compare' || command === 'consumer-compare') return compareCommand(command,values,root,io,signal);
   if (command === 'scenario-report' || command === 'scenario-gate') {
     if(command==='scenario-gate'&&!values.has('trust-report')) return fail(4,'EXPLICIT_REPORT_TRUST_REQUIRED');
     const input=values.get('input'),format=evidenceFormats.find(value=>value===values.get('format'));

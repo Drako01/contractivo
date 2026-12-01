@@ -102,3 +102,26 @@ test('scenario cancellation and invalid definitions perform no traffic',async(t)
   assert.equal((await invoke(root,planArgs())).code,2);
   assert.deepEqual(hits,[]);
 });
+
+test('step and operation selectors intersect tags, include prerequisites and bind exact approval',async t=>{
+  const {root,hits}=await fixture(t,(_req,res)=>{res.writeHead(200);res.end();});
+  const byStep=['--step','second'],byOperation=['--operation','GET /second'];
+  const now=Date.now(),clock=()=>now;
+  const result=await invoke(root,[...planArgs('smoke'),...byOperation],clock);
+  assert.equal(result.code,0,result.stderr);
+  const plan=JSON.parse(result.stdout);
+  assert.deepEqual(plan.omitted,[3]);
+  assert.deepEqual(plan.steps.map(s=>[s.index,s.prerequisite]),[[1,true],[2,false]]);
+  assert.ok(!result.stdout.includes('/second'));
+  assert.equal((await invoke(root,[...planArgs('other'),...byOperation],clock)).code,2);
+  assert.equal((await invoke(root,[...planArgs(), '--step','missing'],clock)).code,2);
+  assert.equal((await invoke(root,[...planArgs(), '--operation','POST /second'],clock)).code,2);
+  assert.equal((await invoke(root,[...runArgs(plan,'smoke'),...byStep],clock)).code,4);
+  assert.deepEqual(hits,[]);
+  const run=await invoke(root,[...runArgs(plan,'smoke'),...byOperation],clock);
+  assert.equal(run.code,0,run.stderr);
+  assert.deepEqual(hits,['/first','/second']);
+  const stepPlan=await invoke(root,[...planArgs(),...byStep],clock);
+  assert.equal(stepPlan.code,0,stepPlan.stderr);
+  assert.deepEqual(JSON.parse(stepPlan.stdout).omitted,[3]);
+});

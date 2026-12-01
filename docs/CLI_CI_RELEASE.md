@@ -91,3 +91,7 @@ Fixture v3: campos v1 más update, verifyUpdated, reject. El runner repite verif
 `profile-init --write`, `profile-list`, `profile-put --id demo --base-url http://127.0.0.1:8080 --expect <sha> --write`, `profile-delete --id demo --expect <sha> --write`: perfil local persistido, nunca restaura consentimiento ni habilita red.
 
 `advanced-report --input run.json --format junit|markdown|json`, `advanced-gate --input run.json --trust-report`, `vinculivo-export --input run.json --trust-report` (JSON de resumen para importar explícitamente en Vinculivo). Los digests no autentican procedencia.
+
+### Selective scenario and consumer execution
+
+`scenario-plan/run/compare` and `consumer-plan/run/compare` accept optional `--tag <tag>`, `--step <id>` and `--operation "GET /path"` (or HEAD). Filters intersect; the plan includes transitive prerequisites and explicit omitted indices. Operation selection reads bounded request configs offline; selectors are bound to the exact reviewed digest and revalidated before every request. Consumer mode is preserved on revalidation and cannot reuse ordinary scenario approval. `consumer-compare` reconstructs consumer-mode plans using the same timestamps/selectors and explicit report/fixture attestation, without network. Consumer verification remains explicit read-only synthetic loopback, not full Pact/schema-subtyping support.
