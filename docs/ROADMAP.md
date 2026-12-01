@@ -85,3 +85,12 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 - PR #67 Quality #137 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46547118629), SHA `4097b2f16f06f3d9c470896981eed5bd28204819`: frozen install PASS; typecheck TS2345 por inferencia string de QuickPick; guardia explícita de formatos aplicada, revalidación pendiente.
 
 - PR #67 Quality #138 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46547227784), SHA `631460b0cefe2c5a589acc5a0f1ae60040c43247`, job 142301063945: typecheck PASS; 274 PASS, 1 suite FAIL por SyntaxError en fixture-lifecycle.test.mjs (contrato /effects). Se separó el schema de efectos y se corrigió la estructura del objeto; validación sintáctica del cuerpo JS PASS, suite completa PENDING. Sin desactivar pruebas ni alterar expectativas.
+
+
+## Continuidad REST — referencias mixtas y validación local
+
+- PR #67 Quality final PASS: SHA `24a35c57ac262d06eb77c138e02d0d86e063cb83`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46547439512), 281 PASS/0 FAIL/0 SKIP, frozen lockfile, typecheck, build y smoke Extension Host VS Code 1.99.0 trusted/restricted; squash `d673720e37d3ec5601393c149b34cacfec893535`. Los fallos intermedios quedan como histórico.
+- RF-02/03/07/35/39: resolución explícita de grafos JSON/YAML/YML mixtos con parser YAML compartido, enteros canónicos, rechazo de alias/duplicados/tags/ciclos/traversal y presupuesto agregado antes de IO; digest vinculado a todos los bytes y grafo, sin modificar el digest JSON-only ni importación sin opt-in. Tests de grafos, cambios de digest, exclusiones y límites. CI NOT RUN/PENDING para candidato.
+- RNF-04/06/10, RF-40: benchmark con hardware, warmup, 20 muestras, p95, incremento de RSS muestreado y modo strict; empaquetado Windows sin shell usando el entrypoint JS de pnpm. Gates de rendimiento, empaquetado/instalación, UI real y matriz multiplataforma NOT RUN/PENDING. No equivale a cierre REST; DNS/TLS externo, autorización mutante y otros criterios siguen abiertos. README y branding intactos.
+
+- PR #68 primer [Quality FAIL](https://github.com/Drako01/contractivo/actions/runs/46548149182), SHA `774877f849b7264c55f7c87307f40414620fb391`: typecheck PASS, 283 PASS/1 FAIL, build/Extension Host SKIP; prueba de rechazo YAML no cerró. Se exige Number.isSafeInteger y token decimal canónico en el parser YAML de grafos opt-in (misma restricción que JSON de control), preservando importación YAML normal; casos fracción, entero inseguro, hexadecimal, -0 y no finito. Nuevo CI NOT RUN/PENDING.

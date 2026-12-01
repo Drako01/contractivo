@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { dirname,resolve,relative,sep } from 'node:path';
+import { dirname,extname,resolve,relative,sep } from 'node:path';
 import { parseBoundedControlJson } from './bounded-json.ts';
+import { parseOpenApiYaml } from './openapi-yaml.ts';
 import { readWorkspaceText } from './workspace-text.ts';
 import { inventoryOpenApi,MAX_BYTES } from './openapi-json.ts';
 import { pointerTokens } from '../../core/src/pointer-assertion.ts';
@@ -24,14 +25,21 @@ function lookup(root:unknown,fragment:string):unknown{
   }
   return node;
 }
-/** Only explicit root opt-in. Local JSON references, pure objects, no URI resolution
+/** Only explicit root opt-in. Local JSON/YAML references, pure objects, no URI resolution
  * or remote loading, no schema-resource rebasing or cyclic expansion. */
-export async function importReferencedJson(rootPath:string,entry:Source){
+export async function importReferencedContract(rootPath:string,entry:Source){
   const documents=new Map<string,Document>();let bytes=0,nodes=0,hops=0;
   const parse=(source:Source):Document=>{
     bytes+=Buffer.byteLength(source.text,'utf8');
     if(bytes>MAX_BYTES||documents.size>=16)return invalid();
-    const root=parseBoundedControlJson(source.text,MAX_BYTES);
+    const format=extname(source.source).toLowerCase();
+    let root:unknown;
+    if(format==='.json')root=parseBoundedControlJson(source.text,MAX_BYTES);
+    else if(format==='.yaml'||format==='.yml'){
+      const parsed=parseOpenApiYaml(source.text,true);
+      if(!parsed.exactIntegerSource)return invalid();
+      root=parsed.root;
+    }else return invalid();
     const doc=Object.freeze({root,source:source.source,digest:hash(source.text)});
     documents.set(source.source,doc);return doc;
   };
@@ -39,13 +47,14 @@ export async function importReferencedJson(rootPath:string,entry:Source){
   if(!record(main.root)||main.root['x-contractivo-local-references']!==true)return invalid();
   const load=async(current:Document,file:string)=>{
     // Disallow traversal, percent encoding, drives, absolute URLs and ambiguous filenames.
-    if(!/^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.json$/u.test(file)||
-      file.split('/').some(part=>part==='.'||part==='..'||part.endsWith('.')))return invalid();
+    if(!/^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:json|yaml|yml)$/u.test(file)||
+      file.split('/').some(part=>part==='.'||part==='..'||part.endsWith('.')||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part)))return invalid();
     const target=resolve(rootPath,dirname(current.source),file);
     const local=relative(rootPath,target).split(sep).join('/');
     if(!local||local.startsWith('../')||local==='..')return invalid();
     const existing=documents.get(local);if(existing)return existing;
-    return parse(await readWorkspaceText(rootPath,target,MAX_BYTES));
+    if(documents.size>=16||bytes>=MAX_BYTES)return invalid();
+    return parse(await readWorkspaceText(rootPath,target,MAX_BYTES-bytes));
   };
   const walk=async(value:unknown,doc:Document,depth:number,chain:ReadonlySet<string>):Promise<unknown>=>{
     if(++nodes>100000||depth>64)return invalid();
@@ -75,6 +84,10 @@ export async function importReferencedJson(rootPath:string,entry:Source){
   const serialized=JSON.stringify(expanded);
   if(Buffer.byteLength(serialized,'utf8')>MAX_BYTES)return invalid();
   // Composite digest binds the original bytes of every participating source and normalized graph.
-  const provenance=JSON.stringify(['local-json-refs-v1',[...documents.values()].map(doc=>[doc.source,doc.digest]).sort((a,b)=>a[0].localeCompare(b[0])),hash(serialized)]);
+  const version=[...documents.keys()].every(source=>extname(source).toLowerCase()==='.json')?'local-json-refs-v1':'local-mixed-refs-v1';
+  const provenance=JSON.stringify([version,[...documents.values()].map(doc=>[doc.source,doc.digest]).sort((a,b)=>a[0].localeCompare(b[0])),hash(serialized)]);
   return inventoryOpenApi(expanded,provenance,entry.source,true);
 }
+
+/** Compatibility for existing callers of the JSON-only entry point. */
+export const importReferencedJson = importReferencedContract;
