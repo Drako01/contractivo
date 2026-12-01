@@ -69,6 +69,9 @@ test('JSON entry resolves YAML only with opt-in and fails closed on unsafe YAML'
     'item: {type: string}\nitem: {type: integer}',
     'item: !remote {type: string}',
     'item: {type: number, minimum: 1.5}',
+    'item: {type: integer, minimum: 9007199254740993}',
+    'item: {type: integer, minimum: 0x10}',
+    'item: {type: integer, minimum: -0}',
     'item: {type: number, minimum: .inf}',
     'item: {$ref: "schema.yaml#/item"}',
     'item: {$ref: "../outside.yml#/item"}',
@@ -78,7 +81,7 @@ test('JSON entry resolves YAML only with opt-in and fails closed on unsafe YAML'
     'item: {type: string}\n---\nitem: {type: integer}'
   ]){
     await writeFile(target,bad);
-    await assert.rejects(importWorkspaceContract(f.root,f.path));
+    await assert.rejects(importWorkspaceContract(f.root,f.path),undefined,'Unsafe YAML case: '+bad);
   }
   await rm(target);
   delete f.api['x-contractivo-local-references'];

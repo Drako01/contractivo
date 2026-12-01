@@ -3,7 +3,7 @@ import { canonicalIntegerSource, inventoryOpenApi, MAX_BYTES } from './openapi-j
 import type { Inventory } from './openapi-json.ts';
 
 /** Parse a single local YAML document without alias expansion or custom tags. */
-export function parseOpenApiYaml(input: string): Readonly<{ root: unknown; exactIntegerSource: boolean }> {
+export function parseOpenApiYaml(input: string, strictControlNumbers = false): Readonly<{ root: unknown; exactIntegerSource: boolean }> {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   const document = parseDocument(input, { schema: 'core', uniqueKeys: true, strict: true });
   if (document.errors.length || document.warnings.length) throw new Error('INVALID_YAML');
@@ -13,8 +13,11 @@ export function parseOpenApiYaml(input: string): Readonly<{ root: unknown; exact
   visit(document, {
     Node(_key, node, path) {
       if (++nodes > 100_000 || path.length > 64) throw new Error('DOCUMENT_LIMIT');
-      if (isScalar(node) && typeof node.value === 'number' && !canonicalIntegerSource(node.value, node.source)) {
-        exactIntegerSource = false;
+      if (isScalar(node) && typeof node.value === 'number') {
+        if (strictControlNumbers && (!Number.isSafeInteger(node.value) || String(node.value) !== node.source)) {
+          throw new Error('INVALID_CONTROL_YAML');
+        }
+        if (!canonicalIntegerSource(node.value, node.source)) exactIntegerSource = false;
       }
       if (isAlias(node)) throw new Error('YAML_ALIAS_UNSUPPORTED');
       if (isMap(node)) {

@@ -36,7 +36,7 @@ export async function importReferencedContract(rootPath:string,entry:Source){
     let root:unknown;
     if(format==='.json')root=parseBoundedControlJson(source.text,MAX_BYTES);
     else if(format==='.yaml'||format==='.yml'){
-      const parsed=parseOpenApiYaml(source.text);
+      const parsed=parseOpenApiYaml(source.text,true);
       if(!parsed.exactIntegerSource)return invalid();
       root=parsed.root;
     }else return invalid();
