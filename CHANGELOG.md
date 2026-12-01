@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-11-30
 
-- Local REST contract verification, synthetic fixtures, Control Center, CLI and redacted evidence.
-- Release candidate and trusted publishing automation. No released version is asserted here.
+Initial distribution of Contractivo for Visual Studio Code.
+
+- Central Control Center with theme-aware cards, explicit primary and secondary actions, local SVG icons and EN/ES/PT-BR localization.
+- Local OpenAPI 3.0/3.1 JSON/YAML inventory, manual operations and bounded local reference resolution.
+- Explicitly approved REST verification, response assertions and redacted evidence for authorized disposable loopback HTTP APIs.
+- Synthetic lifecycle, pagination, authorization (read-only identities), consumer scenarios and regression comparison within documented supported subsets.
+- Shared CLI, structured reports, versioned evidence, VSIX packaging and trusted publishing workflow.
+
+Scope: local disposable REST verification; external HTTPS targets and full product qualification are not claimed. Publication and registry availability depend on successful release workflow and registry authorization.
