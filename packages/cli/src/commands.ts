@@ -6,6 +6,7 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { paginationCommand } from '../../application/src/pagination.ts';
 import { matrixCommand } from '../../application/src/authorization-matrix.ts';
 import { catalogCommand } from '../../application/src/catalog.ts';
 import { fixtureCommand } from '../../application/src/fixture-lifecycle.ts';
@@ -15,7 +16,7 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -23,6 +24,8 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'pagination-plan --config <relative.json>',
+  'pagination-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --json',
   'matrix-plan --config <relative.json>',
   'matrix-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-identities --json',
   'catalog-init --catalog <name> --write; catalog-list --catalog <name> [--query <id>] [--tag <tag>]',
@@ -43,6 +46,7 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'pagination-plan':['config'],'pagination-run':['config','created-at','approve','allow-network','json'],
   'matrix-plan':['config'], 'matrix-run':['config','created-at','approve','allow-network','allow-identities','json'],
   'catalog-init':['catalog','write'], 'catalog-list':['catalog','query','tag'], 'catalog-get':['catalog','id'],
   'catalog-add':['catalog','id','input','expect','write'], 'catalog-edit':['catalog','id','input','expect','write'],
@@ -86,6 +90,7 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
     if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
   }
+  if(command==='pagination-plan'||command==='pagination-run')return paginationCommand(command,values,root,io,signal,now);
   if(command==='matrix-plan'||command==='matrix-run')return matrixCommand(command,values,root,io,signal,now,alias=>process.env['CONTRACTIVO_TEST_TOKEN_'+alias.toUpperCase().replaceAll('-','_')]);
   if(command.startsWith('catalog-'))return catalogCommand(command,values,root,io,signal,now);
   if(command==='fixture-plan'||command==='fixture-run')return fixtureCommand(command,values,root,io,signal,now);

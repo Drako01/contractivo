@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { relative,sep } from 'node:path';
 import { validAlias,validTestToken } from '../../core/src/test-identity.ts';
 import { workspaceRelative } from '../../application/src/local-request-config.ts';
+import { preparePagination,paginationCommand } from '../../application/src/pagination.ts';
 import { prepareFixture,fixtureCommand } from '../../application/src/fixture-lifecycle.ts';
 import { prepareAuthorizationMatrix,matrixCommand } from '../../application/src/authorization-matrix.ts';
 import { readCatalog,pruneCatalog,catalogCommand,catalogFilename } from '../../application/src/catalog.ts';
@@ -107,6 +108,17 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
   try{
     if(action==='identity-manage'){await manageIdentity(ctx);return;}
     if(action==='catalog-manage'){await manageCatalog(ctx);return;}
+    if(action==='pagination-review'){
+      const path=await fileInput(ctx,l.paginationReview);if(!path)return;
+      const root=ctx.folder.uri.fsPath,plan=await preparePagination(root,path,Date.now());if(!ctx.current())return;
+      const detail=l.planHash+': '+plan.sha256+'\n\n'+plan.steps.map(step=>reviewPlan(l,step.plan)+'\n'+JSON.stringify(step.rule)).join('\n\n');
+      if(!await confirm(ctx,l.paginationWarning,detail,l.runStart))return;
+      await ctx.progress(l.paginationReview,async signal=>{
+        const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
+        let stdout='';const code=await paginationCommand('pagination-run',values,root,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,ctx.current);
+        await resultDialog(ctx,code,stdout);
+      });return;
+    }
     const fixture=action==='fixture-review',path=await fileInput(ctx,fixture?l.fixtureReview:l.matrixReview);
     if(!path)return;
     const root=ctx.folder.uri.fsPath;

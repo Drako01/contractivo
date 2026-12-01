@@ -35,7 +35,7 @@ import { assertDeclaredBody } from '../../core/src/body-assertion.ts';
 import { assertRequiredHeaders } from '../../core/src/header-assertion.ts';
 import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 
-export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal, capture?: Readonly<{rule:ScenarioCapture;accept:(value:string)=>void}>,resolveSecret?:TestSecretResolver) {
+export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal, capture?: Readonly<{rule:ScenarioCapture;accept:(value:string)=>void}>,resolveSecret?:TestSecretResolver, inspectReviewedBody?: (observation:HttpObservation,types:readonly string[],body:Uint8Array)=>void) {
   let schema: SchemaAssertion | undefined;
   let pointers: readonly PointerAssertion[] | undefined;
   const validPointers = validRequestPointerExpectations(plan.request);
@@ -71,9 +71,10 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     media = evaluateMedia(observed, values);
     headers = evaluateHeaders(observed, names);
     manualHeaders = assertManualHeaders(plan.request.headerExpectations, observed, selected);
-  }, hasSchema || expectations.length || capture ? (observed, values, body) => {
+  }, hasSchema || expectations.length || capture || inspectReviewedBody ? (observed, values, body) => {
     if (hasSchema) schema = evaluateResponseSchema(inventory, plan, evaluateDeclaredStatus(inventory, plan, observed), observed, values, body);
     pointers = evaluatePointers(observed, values, body);
+    inspectReviewedBody?.(observed,values,body);
     if(capture){
       const matched=capture.rule.allowed.filter(candidate=>{
         const operand=capture.rule.type==='string'?JSON.stringify(candidate):candidate;

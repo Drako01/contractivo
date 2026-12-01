@@ -22,7 +22,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-16 Tenant | Parcial: lectura cruzada de recurso conocido y controles candidato | A/B sintético con propiedad conocida | M4 |
 | RF-17 Ownership | Parcial: lectura owner/cross-owner y controles candidato | Lectura/mutación autorizada según policy | M4 |
 | RF-18 Idempotencia | Parcial: replay exacto y conteos independientes candidato | Replay acotado y efecto único observable | M4 |
-| RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
+| RF-19 Paginación | Parcial: cadena cursor, orden, unicidad y filtro candidato | Orden, unicidad y límite de páginas | M4 |
 | RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
 | RF-21 Invariantes | Parcial: precondición y lectura posterior de lifecycle candidato | Transición válida/inválida + lectura posterior | M3 |
 | RF-22 Baseline | Parcial: selección de baseline local volátil | Digest y selección explícita | M5 |
@@ -415,3 +415,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #66 Quality #135 PASS (typecheck, test, build, Extension Host real Linux), SHA `7c487dcb02a07c97ab12d6291f1e1e55af6d6908`, [CI](https://github.com/Drako01/contractivo/actions/runs/46544242248), squash `60d2eb18a30e8684d51dc565baa0efa89a209fe0`.
 - RF-18/13/21: fixture lifecycle v2 candidato: replay exacto una vez, clave sintética declarada x-contractivo-test-idempotency-key, consentimiento reforzado y conteos independientes 0/1/1/0 antes, después de create/replay y cleanup. No inferir efecto por respuesta idéntica. Bloqueo de replay si control falla; cleanup y residuo conservadores. CLI y UI localizadas; CI NOT RUN/PENDING.
+
+- RF-19: paginación verificada sobre dataset sintético explícito de hasta 8 páginas y 32 IDs por página, orden exacto, unicidad global de IDs previstos, filtros y cursor/limit declarados, cadena terminal null, un solo origen/operación/bindings no cursor. Cada página compara respuesta transitoria sin exportar valores y bloquea la siguiente ante fallo. CLI y revisión nativa EN/ES/PT-BR. CI NOT RUN/PENDING.
