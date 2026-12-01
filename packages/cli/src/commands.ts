@@ -6,6 +6,7 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { catalogCommand } from '../../application/src/catalog.ts';
 import { fixtureCommand } from '../../application/src/fixture-lifecycle.ts';
 import { generateCases } from '../../application/src/generate-cases.ts';
 import { compareCommand } from './compare.ts';
@@ -13,7 +14,7 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -21,6 +22,8 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'catalog-init --catalog <name> --write; catalog-list --catalog <name> [--query <id>] [--tag <tag>]',
+  'catalog-get --catalog <name> --id <id>; catalog-add/edit/delete/duplicate/add-report/baseline/prune require --expect <sha256> --write',
   'fixture-plan --config <relative.json>',
   'fixture-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup --json',
   'generate --contract <relative.json|yaml> --base-url <loopback> --seed <integer> --limit <1-8>',
@@ -37,6 +40,10 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'catalog-init':['catalog','write'], 'catalog-list':['catalog','query','tag'], 'catalog-get':['catalog','id'],
+  'catalog-add':['catalog','id','input','expect','write'], 'catalog-edit':['catalog','id','input','expect','write'],
+  'catalog-duplicate':['catalog','id','new-id','expect','write'], 'catalog-delete':['catalog','id','expect','write'],
+  'catalog-add-report':['catalog','input','expect','write'], 'catalog-baseline':['catalog','id','expect','write'], 'catalog-prune':['catalog','expect','write'],
   'fixture-plan':['config'], 'fixture-run':['config','created-at','approve','allow-network','allow-mutation','confirm-cleanup','json'],
   generate:['contract','base-url','seed','limit'],
   'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
@@ -44,7 +51,7 @@ const options: Record<Command, readonly string[]> = {
   'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
   'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
 };
-const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup']);
+const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup','write']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
   const command = args[0] as Command;
   if (!Object.hasOwn(options,command)) return undefined;
@@ -75,6 +82,7 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
     if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
   }
+  if(command.startsWith('catalog-'))return catalogCommand(command,values,root,io,signal,now);
   if(command==='fixture-plan'||command==='fixture-run')return fixtureCommand(command,values,root,io,signal,now);
   if(command==='generate'){
     const contract=values.get('contract'),baseUrl=values.get('base-url'),seed=values.get('seed'),limit=values.get('limit');

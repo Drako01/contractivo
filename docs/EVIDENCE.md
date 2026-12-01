@@ -84,3 +84,7 @@ JSON v1 `scenario-run`: índices de pasos y omitidos, hash de plan, timestamps, 
 ## Validación y exportación de evidencia agregada
 
 Límite 128 KiB, UTF-8, claves y números canónicos, digest, informes individuales revalidados, índices únicos y partición completa entre ejecutados y omitidos, tiempos y exit codes reconciliados conservadoramente. JUnit de escenario cuenta pasos (no aserciones), omitidos como skipped y bloqueos como error; Markdown incluye aserciones anidadas. Comparación CLI exige reconstrucción exacta y atestación explícita; no se confunde un informe importado con procedencia autenticada.
+
+## Catálogo durable opt-in
+
+RF-12/22/24/25/27/34/38/39; RNF-08/09: catálogo JSON durable de raíz explícita, CRUD/import de definiciones, duplicación, búsqueda por ID/tag, lectura y retención de informes individuales/agregados redactados y baseline persistido no autenticado. Escritura explícita con lease SHA-256 exacto, lock exclusivo, temp fsync y rename/link atómico, sin sobrescritura inicial ni fallback; rechazo de symlink, conflictos y corrupción. Máximo 32 escenarios/32 reportes/1 MiB y retención 30 días. CLI funcional, no restaura autorización ni claves HMAC; comparación de persistidos exige atestación explícita. UI integrada de catálogo y hardening de filesystem concurrente/plataformas siguen pendientes. Tests NOT RUN/PENDING.

@@ -37,7 +37,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-31 Generación | Parcial: candidatos positivos literales por seed y máximo | Seed, máximos y revisión | M4 |
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
 | RF-33 UX/i18n | Parcial: catálogo del panel inicial | EN ES PT-BR, teclado/zoom/contraste | M7 |
-| RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
+| RF-34 CRUD | Parcial: catálogo CLI durable con CRUD, duplicación y filtros candidato | Escenarios persistidos y validados | M3 |
 | RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
@@ -402,3 +402,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #65 Quality PASS, SHA `c4c5610ea6f1a638be807b898e03af84f3378a6d`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46540990816), squash `f5032ab6497cc50b37132187576d75c25fc9f682`.
 - RF-06/07/08/12/13/21/27/35/39: lifecycle CLI separado para fixture sintética estática: precondición GET 404, POST opt-in contractual, lectura 200, DELETE opt-in y observación final GET 404 del mismo recurso, mismo contrato/destino; hash exacto de las cinco configs, opt-in de red/mutación/cleanup, relectura antes de cada IO, cleanup una vez incluso ante fallo de creación, residuo desconocido ante ausencia no verificada. Config v2 de mutación solo habilitada en lifecycle; CLI/escenarios v1 conservan solo lectura. Sin autorización por defecto ni tráfico externo. Pruebas HTTP real NOT RUN/PENDING; no variables dinámicas ni cleanup tras cancelación/contexto inválido.
+
+- RF-12/22/24/25/27/34/38/39; RNF-08/09: catálogo JSON durable de raíz explícita, CRUD/import de definiciones, duplicación, búsqueda por ID/tag, lectura y retención de informes individuales/agregados redactados y baseline persistido no autenticado. Escritura explícita con lease SHA-256 exacto, lock exclusivo, temp fsync y rename/link atómico, sin sobrescritura inicial ni fallback; rechazo de symlink, conflictos y corrupción. Máximo 32 escenarios/32 reportes/1 MiB y retención 30 días. CLI funcional, no restaura autorización ni claves HMAC; comparación de persistidos exige atestación explícita. UI integrada de catálogo y hardening de filesystem concurrente/plataformas siguen pendientes. Tests NOT RUN/PENDING.
