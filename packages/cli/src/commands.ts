@@ -28,7 +28,7 @@ const usage = [
   'catalog-init --catalog <name> --write; catalog-list --catalog <name> [--query <id>] [--tag <tag>]',
   'catalog-get --catalog <name> --id <id>; catalog-add/edit/delete/duplicate/add-report/baseline/prune require --expect <sha256> --write',
   'fixture-plan --config <relative.json>',
-  'fixture-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup --json',
+  'fixture-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup [--confirm-replay] --json',
   'generate --contract <relative.json|yaml> --base-url <loopback> --seed <integer> --limit <1-8>',
   'scenario-report --input <relative.json> --format <json|markdown|junit>',
   'scenario-gate --input <relative.json> --trust-report',
@@ -48,14 +48,14 @@ const options: Record<Command, readonly string[]> = {
   'catalog-add':['catalog','id','input','expect','write'], 'catalog-edit':['catalog','id','input','expect','write'],
   'catalog-duplicate':['catalog','id','new-id','expect','write'], 'catalog-delete':['catalog','id','expect','write'],
   'catalog-add-report':['catalog','input','expect','write'], 'catalog-baseline':['catalog','id','expect','write'], 'catalog-prune':['catalog','expect','write'],
-  'fixture-plan':['config'], 'fixture-run':['config','created-at','approve','allow-network','allow-mutation','confirm-cleanup','json'],
+  'fixture-plan':['config'], 'fixture-run':['config','created-at','approve','allow-network','allow-mutation','confirm-cleanup','confirm-replay','json'],
   generate:['contract','base-url','seed','limit'],
   'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
   compare:['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture'],
   'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
   'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
 };
-const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup','write','allow-identities']);
+const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup','confirm-replay','write','allow-identities']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
   const command = args[0] as Command;
   if (!Object.hasOwn(options,command)) return undefined;

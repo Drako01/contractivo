@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #65 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #66 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-15 RBAC | Parcial: matriz de controles positivos y negativos explícitos candidato | Controles positivo/negativo y 500 no denegación | M4 |
 | RF-16 Tenant | Parcial: lectura cruzada de recurso conocido y controles candidato | A/B sintético con propiedad conocida | M4 |
 | RF-17 Ownership | Parcial: lectura owner/cross-owner y controles candidato | Lectura/mutación autorizada según policy | M4 |
-| RF-18 Idempotencia | Pendiente | Replay acotado y efecto único observable | M4 |
+| RF-18 Idempotencia | Parcial: replay exacto y conteos independientes candidato | Replay acotado y efecto único observable | M4 |
 | RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
 | RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
 | RF-21 Invariantes | Parcial: precondición y lectura posterior de lifecycle candidato | Transición válida/inválida + lectura posterior | M3 |
@@ -412,3 +412,6 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-13/14/15/16/17/26/33/34/39: Control Center integra acciones nativas localizadas EN/ES/PT-BR para lifecycle, matriz y CRUD de catálogo; doble confirmación de limpieza, revisión de plan exacto, progreso/cancelación, resultado redactado copiable y guardas de root/trust. Tokens sintéticos por alias en SecretStorage con clave por raíz; se almacenan/eliminan por acción explícita y solo se leen después de aprobación de matriz. Webview recibe únicamente botones sin datos sensibles. CI pendiente; pruebas interactivas reales manuales pendientes.
 
 - PR #66: Quality #133 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46543798083) por TS2322 (Thenable de SecretStorage), corregido en `fad3effedf585d57b8709998e9d0fa56250376ab`. Quality #134 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46543906450): typecheck PASS, 267 PASS/1 FAIL; cleanup DELETE 204 correctamente SKIP protocolExcluded en evidencia individual. Política específica lifecycle: solo se concluye cleanup PASS con 204 esperado y observado, status declarado/manual PASS, ningún otro incumplimiento y GET 404 posterior independiente PASS. Evidencia individual queda INCONCLUSIVE, gate strict intacto; no se acredita cuerpo en wire. Regresiones 204 sin ausencia y con expectativa manual no observable. CI candidato pendiente.
+
+- PR #66 Quality #135 PASS (typecheck, test, build, Extension Host real Linux), SHA `7c487dcb02a07c97ab12d6291f1e1e55af6d6908`, [CI](https://github.com/Drako01/contractivo/actions/runs/46544242248), squash `60d2eb18a30e8684d51dc565baa0efa89a209fe0`.
+- RF-18/13/21: fixture lifecycle v2 candidato: replay exacto una vez, clave sintética declarada x-contractivo-test-idempotency-key, consentimiento reforzado y conteos independientes 0/1/1/0 antes, después de create/replay y cleanup. No inferir efecto por respuesta idéntica. Bloqueo de replay si control falla; cleanup y residuo conservadores. CLI y UI localizadas; CI NOT RUN/PENDING.
