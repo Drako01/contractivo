@@ -3,7 +3,7 @@ import { canonicalIntegerSource, inventoryOpenApi, MAX_BYTES } from './openapi-j
 import type { Inventory } from './openapi-json.ts';
 
 /** Parse a single local YAML document without alias expansion or custom tags. */
-export function importOpenApiYaml(input: string, sourcePath: string): Inventory {
+export function parseOpenApiYaml(input: string): Readonly<{ root: unknown; exactIntegerSource: boolean }> {
   if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('DOCUMENT_LIMIT');
   const document = parseDocument(input, { schema: 'core', uniqueKeys: true, strict: true });
   if (document.errors.length || document.warnings.length) throw new Error('INVALID_YAML');
@@ -29,5 +29,10 @@ export function importOpenApiYaml(input: string, sourcePath: string): Inventory 
       }
     },
   });
-  return inventoryOpenApi(document.toJS({ maxAliasCount: 0 }), input, sourcePath, exactIntegerSource);
+  return Object.freeze({ root: document.toJS({ maxAliasCount: 0 }) as unknown, exactIntegerSource });
+}
+
+export function importOpenApiYaml(input: string, sourcePath: string): Inventory {
+  const { root, exactIntegerSource } = parseOpenApiYaml(input);
+  return inventoryOpenApi(root, input, sourcePath, exactIntegerSource);
 }

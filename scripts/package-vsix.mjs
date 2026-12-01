@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, copyFile, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { resolve, join, basename } from 'node:path';
+import { resolve, join, basename, isAbsolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 const root=process.cwd(),extension=join(root,'packages/extension');
@@ -19,8 +19,15 @@ try{
   const dependency=JSON.parse(await readFile(join(yaml,'package.json'),'utf8'));
   await copyFile(join(yaml,'LICENSE'),join(stage,'THIRD-PARTY-yaml-LICENSE'));
   const vsix=join(out,'contractivo-'+manifest.version+'.vsix');
-  if(process.platform==='win32')throw new Error('Run packaging on Linux or macOS; cross-platform verification is separate');
-  const p=spawnSync('pnpm',['dlx','@vscode/vsce@3.2.0','package','--no-dependencies','--out',vsix],{cwd:stage,stdio:'inherit'});
+  const args=['dlx','@vscode/vsce@3.2.0','package','--no-dependencies','--out',vsix];
+  // pnpm scripts expose the actual JS entrypoint; invoke Node directly to avoid
+  // Windows .cmd shims, shell expansion and interpolated filesystem paths.
+  const entry=process.env.npm_execpath;
+  const direct=entry&&isAbsolute(entry)&&/\.(?:cjs|mjs|js)$/iu.test(entry);
+  if(process.platform==='win32'&&!direct)throw new Error('Use pnpm package:vsix from the repository root');
+  const p=direct
+    ?spawnSync(process.execPath,[entry,...args],{cwd:stage,stdio:'inherit'})
+    :spawnSync('pnpm',args,{cwd:stage,stdio:'inherit'});
   if(p.error||p.status!==0)throw new Error('VSIX packaging failed');
   const sha=createHash('sha256').update(await readFile(vsix)).digest('hex');
   await writeFile(vsix+'.sha256',sha+'  '+basename(vsix)+'\n');

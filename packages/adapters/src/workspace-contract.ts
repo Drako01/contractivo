@@ -1,8 +1,8 @@
 import { extname } from 'node:path';
-import { importOpenApiJson, MAX_BYTES } from './openapi-json.ts';
+import { importOpenApiJson, inventoryOpenApi, MAX_BYTES } from './openapi-json.ts';
 import type { Inventory } from './openapi-json.ts';
-import { importOpenApiYaml } from './openapi-yaml.ts';
-import { importReferencedJson } from './workspace-references.ts';
+import { parseOpenApiYaml } from './openapi-yaml.ts';
+import { importReferencedContract } from './workspace-references.ts';
 import { readWorkspaceText } from './workspace-text.ts';
 
 /** Only an explicitly chosen local JSON/YAML contract. */
@@ -15,8 +15,13 @@ export async function importWorkspaceContract(rootPath: string, filePath: string
     const inventory=importOpenApiJson(text,source);
     const raw=JSON.parse(text) as unknown;
     if(raw&&typeof raw==='object'&&Object.hasOwn(raw,'x-contractivo-local-references')&&(raw as Record<string,unknown>)['x-contractivo-local-references']===true)
-      return importReferencedJson(rootPath,{text,source});
+      return importReferencedContract(rootPath,{text,source});
     return inventory;
   }
-  return importOpenApiYaml(text,source);
+  const parsed=parseOpenApiYaml(text);
+  const inventory=inventoryOpenApi(parsed.root,text,source,parsed.exactIntegerSource);
+  const raw=parsed.root;
+  if(raw&&typeof raw==='object'&&Object.hasOwn(raw,'x-contractivo-local-references')&&(raw as Record<string,unknown>)['x-contractivo-local-references']===true)
+    return importReferencedContract(rootPath,{text,source});
+  return inventory;
 }
