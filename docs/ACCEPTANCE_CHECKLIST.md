@@ -487,3 +487,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 ## Corrección del empaquetado 0.1.1
 
 - Owner reporta en Windows Node 24.22.3: VSCE 3.2.0 rechaza patrones README.md/CHANGELOG.md por normalización de nombres; el cleanup EBUSY enmascara el error inicial. Se eliminan únicamente esos patrones (VSCE incluye ambos automáticamente), se conservan los documentos en staging, reintentos de limpieza y warning no enmascarante. Quality PR ahora empaqueta VSIX real y verifica presencia de ambos documentos e icono canónico byte por byte; test de regresión de manifest. No se incrementa versión: el fallo reportado no produjo VSIX. CI PENDING; disponibilidad de registros no acreditada.
+
+- PR #75 Quality [FAIL](https://github.com/Drako01/contractivo/actions/runs/46554310529): 295 PASS/0 FAIL, typecheck/build PASS, VSIX generado (161.91 KB), gate de inspección detectó changelog ausente. VSCE incluye readme.md automáticamente pero changelog requiere patrón explícito en minúsculas. Se normaliza staging de ambos documentos y se incluye changelog.md explícitamente; gate real permanece intacto. Nuevo CI PENDING.

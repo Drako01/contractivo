@@ -20,7 +20,9 @@ test('packaging icon gate rejects missing, wrong, malformed and noncanonical ima
   }
 });
 
-// VSCE automatically includes and normalizes these Markdown filenames.
+// VSCE automatically includes readme.md; changelog.md needs its normalized lowercase include.
 test('VSCE special documentation files are not duplicated in the explicit include patterns',()=>{
-  for(const name of ['readme.md','changelog.md'])assert.ok(!manifest.files.some(pattern=>pattern.toLowerCase()===name));
+  assert.ok(!manifest.files.some(pattern=>pattern.toLowerCase()==='readme.md'));
+  assert.ok(!manifest.files.includes('CHANGELOG.md'));
+  assert.ok(manifest.files.includes('changelog.md'));
 });

@@ -17,10 +17,10 @@ try{
   await copyFile(join(extension,'assets/activity-bar.svg'),join(stage,'assets/activity-bar.svg'));
   await copyFile(join(extension,'dist/extension.cjs'),join(stage,'dist/extension.cjs'));
   await copyFile(join(root,'LICENSE'),join(stage,'LICENSE'));
-  await copyFile(join(root,'CHANGELOG.md'),join(stage,'CHANGELOG.md'));
+  await copyFile(join(root,'CHANGELOG.md'),join(stage,'changelog.md'));
   const productReadme=await readFile(join(root,'README.md'),'utf8');
   const marketplaceReadme=productReadme.slice(productReadme.indexOf('Contractivo is a local-first')).replace(/!\[[^\]]*\]\([^)]*\)\n?/gu,'').replace(/^\*Illustrative.*\*\n?/gmu,'').replace(/\]\(docs\//gu,'](https://github.com/Drako01/contractivo/blob/main/docs/').replace(/\]\(LICENSE\)/gu,'](https://github.com/Drako01/contractivo/blob/main/LICENSE)');
-  await writeFile(join(stage,'README.md'),'# Contractivo\n\n'+marketplaceReadme);
+  await writeFile(join(stage,'readme.md'),'# Contractivo\n\n'+marketplaceReadme);
   const yaml=join(root,'packages/adapters/node_modules/yaml');
   const dependency=JSON.parse(await readFile(join(yaml,'package.json'),'utf8'));
   await copyFile(join(yaml,'LICENSE'),join(stage,'THIRD-PARTY-yaml-LICENSE'));

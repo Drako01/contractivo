@@ -68,6 +68,7 @@
     "assets/activity-bar.svg",
     "package.nls*.json",
     "LICENSE*",
-    "THIRD-PARTY-yaml-LICENSE"
+    "THIRD-PARTY-yaml-LICENSE",
+    "changelog.md"
   ]
 }
