@@ -12,6 +12,7 @@ const stage=await mkdtemp(join(tmpdir(),'contractivo-vsix-')),out=resolve('relea
 try{
   await mkdir(join(stage,'dist'));await mkdir(join(stage,'assets'));await mkdir(out,{recursive:true});
   await copyFile(join(extension,'package.json'),join(stage,'package.json'));
+  await copyFile(join(extension,'.vscodeignore'),join(stage,'.vscodeignore'));
   for(const name of await readdir(extension))if(/^package\.nls(?:\.[a-zA-Z-]+)?\.json$/u.test(name))await copyFile(join(extension,name),join(stage,name));
   await writeFile(join(stage,ICON_PATH),marketplaceIcon);
   await copyFile(join(extension,'assets/activity-bar.svg'),join(stage,'assets/activity-bar.svg'));

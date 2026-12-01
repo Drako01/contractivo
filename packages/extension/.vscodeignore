@@ -1,0 +1,4 @@
+# Packaging uses an isolated staging directory; no source or legacy icon.
+src/**
+assets/icon.png
+.vscodeignore
