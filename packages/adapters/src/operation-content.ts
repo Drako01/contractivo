@@ -6,6 +6,7 @@ import type { MetadataResolver } from './local-reference.ts';
 export type DeclaredContent = Readonly<{
   request: readonly string[];
   syntheticJsonBody?: SchemaRule;
+  syntheticNegative?: true;
   syntheticDelete?: true;
   responses: readonly Readonly<{ status: string; mediaTypes: readonly string[]; requiredHeaders?: readonly string[]; schemaRules?: readonly Readonly<{ media: string; rule: SchemaRule }>[] }>[];
 }>;
@@ -148,5 +149,6 @@ export function declaredContent(
   }
   const syntheticDelete = operation['x-contractivo-disposable'] === true && !Object.hasOwn(operation, 'requestBody');
   return Object.freeze({ request, responses: Object.freeze(responses), ...(syntheticJsonBody ? { syntheticJsonBody } : {}),
+    ...(syntheticJsonBody&&operation['x-contractivo-negative-test']===true?{syntheticNegative:true as const}:{}),
     ...(syntheticDelete ? { syntheticDelete: true as const } : {}) });
 }

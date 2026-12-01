@@ -12,7 +12,8 @@ import type { PreparedConfig } from './local-request-config.ts';
 
 const phases=['precondition','create','verify','cleanup','absence'] as const;
 const replayPhases=['precondition','effectBefore','create','verify','effectFirst','replay','effectAfter','cleanup','absence','effectCleanup'] as const;
-type Phase=typeof replayPhases[number];
+const transitionPhases=['precondition','create','verify','update','verifyUpdated','reject','verifyUnchanged','cleanup','absence'] as const;
+type Phase=typeof replayPhases[number]|typeof transitionPhases[number];
 type Step=Readonly<{phase:Phase;prepared:PreparedConfig;plan:ExecutionPlan}>;
 type Row=Readonly<{phase:Phase;outcome:'PASS'|'FAIL'|'INCONCLUSIVE'|'BLOCKED'|'CANCELLED';reason:string;evidence?:RunEvidence}>;
 type IO=Readonly<{stdout:(value:string)=>void;stderr:(value:string)=>void}>;
@@ -35,16 +36,16 @@ export async function prepareFixture(root:string,path:string,createdAt:number){
   const raw=parseBoundedControlJson(source.text,32768);
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('INVALID_FIXTURE');
   const item=raw as Record<string,unknown>;
-  const replay=item.schemaVersion===2;
-  const sequence=replay?replayPhases:phases;
-  const fields=sequence.filter(phase=>phase!=='replay');
-  if(Object.keys(item).length!==fields.length+2||(!replay&&item.schemaVersion!==1)||item.disposable!==true||
+  const replay=item.schemaVersion===2,transition=item.schemaVersion===3;
+  const sequence=replay?replayPhases:transition?transitionPhases:phases;
+  const fields=sequence.filter(phase=>phase!=='replay'&&phase!=='verifyUnchanged');
+  if(Object.keys(item).length!==fields.length+2||(!replay&&!transition&&item.schemaVersion!==1)||item.disposable!==true||
      Object.keys(item).some(key=>!['schemaVersion','disposable',...fields].includes(key as Phase)))throw new Error('INVALID_FIXTURE');
   const steps:Step[]=[];
   for(const phase of sequence){
-    const config=item[phase==='replay'?'create':phase];
+    const config=item[phase==='replay'?'create':phase==='verifyUnchanged'?'verifyUpdated':phase];
     if(!workspaceRelative(config))throw new Error('INVALID_FIXTURE');
-    const prepared=await prepareCliConfig(root,config,true);
+    const prepared=await prepareCliConfig(root,config,true,undefined,transition&&phase==='reject');
     steps.push(Object.freeze({phase,prepared,plan:cliExecutionPlan(prepared,createdAt)}));
   }
   const request=(phase:Phase)=>steps.find(step=>step.phase===phase)!.plan.request;
@@ -68,8 +69,19 @@ export async function prepareFixture(root:string,path:string,createdAt:number){
           expectation.operand!==(phase==='effectBefore'||phase==='effectCleanup'?'0':'1');
       }))throw new Error('INVALID_REPLAY_POLICY');
   }
-  const sha256=hash(JSON.stringify([replay?2:1,root,source.source,hash(source.text),createdAt,steps.map(step=>[step.phase,step.plan.sha256])]));
-  return Object.freeze({steps:Object.freeze(steps),sha256,createdAt,expiresAt:steps[0].plan.expiresAt,replay});
+  if(transition){
+    const update=request('update'),reject=request('reject'),updated=request('verifyUpdated');
+    const first=verify.pointerExpectations?.[0],after=updated.pointerExpectations?.[0];
+    if(!['PUT','PATCH'].includes(update.method)||reject.method!==update.method||update.url!==verify.url||reject.url!==verify.url||
+      JSON.stringify(update.bindings??[])!==JSON.stringify(reject.bindings??[])||update.jsonBody===reject.jsonBody||
+      update.statusExpectation!=='200'||!['400','409','422'].includes(reject.statusExpectation??'')||!reject.pointerExpectations?.length||
+      updated.method!=='GET'||updated.statusExpectation!=='200'||updated.url!==verify.url||
+      JSON.stringify(updated.bindings??[])!==JSON.stringify(verify.bindings??[])||
+      !first||!after||first.pointer===''||first.pointer!==after.pointer||first.operator!=='equals'||after.operator!=='equals'||first.operand===after.operand||
+      !first.operand||!after.operand||!/^"[A-Za-z0-9_-]{1,64}"$/u.test(first.operand)||!/^"[A-Za-z0-9_-]{1,64}"$/u.test(after.operand))throw new Error('INVALID_TRANSITION_POLICY');
+  }
+  const sha256=hash(JSON.stringify([replay?2:transition?3:1,root,source.source,hash(source.text),createdAt,steps.map(step=>[step.phase,step.plan.sha256])]));
+  return Object.freeze({steps:Object.freeze(steps),sha256,createdAt,expiresAt:steps[0].plan.expiresAt,replay,transition});
 }
 export async function fixtureCommand(command:string,values:ReadonlyMap<string,string>,root:string,io:IO,signal:AbortSignal,now:()=>number,allowed:()=>boolean=()=>true){
   const fail=(code:number,reason:string)=>{io.stderr('Contractivo: '+reason+'\n');return code;};
@@ -89,7 +101,7 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
     return 0;
   }
   const current=()=>allowed()&&now()>=prepared.createdAt&&now()<prepared.expiresAt;
-  if((prepared.replay&&!values.has('confirm-replay'))||approved!==prepared.sha256||!current())return fail(4,'STALE_OR_ALTERED_APPROVAL');
+  if((prepared.replay&&!values.has('confirm-replay'))||(prepared.transition&&!values.has('confirm-transition'))||approved!==prepared.sha256||!current())return fail(4,'STALE_OR_ALTERED_APPROVAL');
   const startedAt=now(),deadline=AbortSignal.timeout(120000),combined=AbortSignal.any([signal,deadline]);
   const rows:Row[]=[];
   let attempted=false,blocked=false,precondition=false,absenceConfirmed=false;
@@ -104,6 +116,10 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
       (phase==='create'&&prepared.replay&&!passed('effectBefore'))||
       (phase==='replay'&&(!passed('create')||!passed('verify')||!passed('effectFirst')))||
       (phase==='effectAfter'&&!passed('replay'))||
+      (phase==='update'&&(!passed('create')||!passed('verify')))||
+      (phase==='verifyUpdated'&&!passed('update'))||
+      (phase==='reject'&&!passed('verifyUpdated'))||
+      (phase==='verifyUnchanged'&&!passed('verifyUpdated'))||
       (!['create','effectBefore'].includes(phase)&&!attempted)))row={phase,outcome:'BLOCKED',reason:'preconditionNotPassed'};
     else {
       let fresh:Awaited<ReturnType<typeof prepareFixture>>|undefined;
@@ -138,8 +154,8 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
   const clean=absenceConfirmed&&(!prepared.replay||passed('effectCleanup'));
   const residue=attempted?(clean?'absence-observed':'unknown'):'not-created-by-run';
   const exitCode=signal.aborted?130:blocked?4:rows.some(row=>row.outcome==='FAIL')?1:rows.every(row=>row.outcome==='PASS')&&clean?0:3;
-  const body={schemaVersion:1,kind:prepared.replay?'idempotency-lifecycle':'fixture-lifecycle',runId:randomBytes(16).toString('hex'),planSha256:prepared.sha256,startedAt,finishedAt:Math.max(startedAt,now()),
-    steps:rows,residue,exitCode,limitations:['static synthetic resource; matching create and cleanup attested by operator','cleanup attempted once only after create attempt and valid context','absence observation does not prove internal rollback','DELETE 204 does not verify wire body; cleanup outcome requires separate absence observation',...(prepared.replay?['exactly one explicitly approved replay; count observed before, after first, after replay and after cleanup; operator attests effect scope']:[])]};
+  const body={schemaVersion:1,kind:prepared.replay?'idempotency-lifecycle':prepared.transition?'transition-lifecycle':'fixture-lifecycle',runId:randomBytes(16).toString('hex'),planSha256:prepared.sha256,startedAt,finishedAt:Math.max(startedAt,now()),
+    steps:rows,residue,exitCode,limitations:['static synthetic resource; matching create and cleanup attested by operator','cleanup attempted once only after create attempt and valid context','absence observation does not prove internal rollback','DELETE 204 does not verify wire body; cleanup outcome requires separate absence observation',...(prepared.replay?['exactly one explicitly approved replay; count observed before, after first, after replay and after cleanup; operator attests effect scope']:[]),...(prepared.transition?['explicit initial and updated states; rejected transition followed by identical independent read; no internal-state claim']:[])]};
   io.stdout(JSON.stringify({...body,digest:hash(JSON.stringify(body))},null,2)+'\n');
   return exitCode;
 }

@@ -6,6 +6,7 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { generateNegative } from '../../application/src/generate-negative.ts';
 import { importCollection } from '../../application/src/import-collection.ts';
 import { consumerCompatibility } from '../../application/src/consumer-compatibility.ts';
 import { paginationCommand } from '../../application/src/pagination.ts';
@@ -18,7 +19,7 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'generate-negative';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -36,7 +37,8 @@ const usage = [
   'catalog-init --catalog <name> --write; catalog-list --catalog <name> [--query <id>] [--tag <tag>]',
   'catalog-get --catalog <name> --id <id>; catalog-add/edit/delete/duplicate/add-report/baseline/prune require --expect <sha256> --write',
   'fixture-plan --config <relative.json>',
-  'fixture-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup [--confirm-replay] --json',
+  'fixture-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup [--confirm-replay|--confirm-transition] --json',
+  'generate-negative --config <valid mutation.json> --seed <integer> --limit <1-8>',
   'generate --contract <relative.json|yaml> --base-url <loopback> --seed <integer> --limit <1-8>',
   'scenario-report --input <relative.json> --format <json|markdown|junit>',
   'scenario-gate --input <relative.json> --trust-report',
@@ -59,14 +61,15 @@ const options: Record<Command, readonly string[]> = {
   'catalog-add':['catalog','id','input','expect','write'], 'catalog-edit':['catalog','id','input','expect','write'],
   'catalog-duplicate':['catalog','id','new-id','expect','write'], 'catalog-delete':['catalog','id','expect','write'],
   'catalog-add-report':['catalog','input','expect','write'], 'catalog-baseline':['catalog','id','expect','write'], 'catalog-prune':['catalog','expect','write'],
-  'fixture-plan':['config'], 'fixture-run':['config','created-at','approve','allow-network','allow-mutation','confirm-cleanup','confirm-replay','json'],
+  'fixture-plan':['config'], 'fixture-run':['config','created-at','approve','allow-network','allow-mutation','confirm-cleanup','confirm-replay','confirm-transition','json'],
+  'generate-negative':['config','seed','limit'],
   generate:['contract','base-url','seed','limit'],
   'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
   compare:['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture'],
   'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
   'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
 };
-const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup','confirm-replay','write','allow-identities']);
+const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup','confirm-replay','confirm-transition','write','allow-identities']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
   const command = args[0] as Command;
   if (!Object.hasOwn(options,command)) return undefined;
@@ -112,6 +115,11 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
   if(command==='matrix-plan'||command==='matrix-run')return matrixCommand(command,values,root,io,signal,now,alias=>process.env['CONTRACTIVO_TEST_TOKEN_'+alias.toUpperCase().replaceAll('-','_')]);
   if(command.startsWith('catalog-'))return catalogCommand(command,values,root,io,signal,now);
   if(command==='fixture-plan'||command==='fixture-run')return fixtureCommand(command,values,root,io,signal,now);
+  if(command==='generate-negative'){
+    const path=values.get('config'),seed=values.get('seed'),limit=values.get('limit');
+    if(!workspaceRelative(path)||!seed||!limit||!(/^(?:0|[1-9]\d*)$/u.test(seed))||!(/^[1-8]$/u.test(limit)))return fail(2,'INVALID_GENERATION_ARGUMENTS');
+    try{const report=await generateNegative(root,path,Number(seed),Number(limit));if(signal.aborted)return fail(130,'CANCELLED');io.stdout(JSON.stringify(report,null,2)+'\n');return 0;}catch{return fail(2,'INVALID_NEGATIVE_GENERATION');}
+  }
   if(command==='generate'){
     const contract=values.get('contract'),baseUrl=values.get('base-url'),seed=values.get('seed'),limit=values.get('limit');
     if(!workspaceRelative(contract)||!baseUrl||!seed||!limit||!/^(?:0|[1-9]\d*)$/u.test(seed)||!/^[1-8]$/u.test(limit))return fail(2,'INVALID_GENERATION_ARGUMENTS');

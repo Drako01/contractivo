@@ -82,11 +82,14 @@ export function validDeclaredJsonBody(choice: ParameterizedChoice, raw: unknown)
 }
 
 /** Rebuild an exact preview from declared parameters and explicitly supplied synthetic values. */
-export function boundRequestPreview(inventory: Inventory, environment: LocalEnvironment, operationId: string, raw: unknown, jsonBody?: unknown, identity?:TestIdentity): RequestPreview {
+export function boundRequestPreview(inventory: Inventory, environment: LocalEnvironment, operationId: string, raw: unknown, jsonBody?: unknown, identity?:TestIdentity, negative=false): RequestPreview {
   const choice = parameterizedChoices(inventory,identity).find(({ operation }) => operation.id === operationId);
   const bindings = normalizeBindings(raw);
   if (!choice || !bindings) throw new Error('INVALID_REQUEST_BINDINGS');
-  if (choice.jsonBodyRule ? !validDeclaredJsonBody(choice, jsonBody) : jsonBody !== undefined) throw new Error('INVALID_REQUEST_JSON_BODY');
+  if(negative){
+    if(identity||!['PUT','PATCH'].includes(choice.operation.method)||!inventory.content[operationId]?.syntheticNegative||
+      !choice.jsonBodyRule||!validSyntheticJsonBody(jsonBody)||assertRootSchema(choice.jsonBodyRule,jsonBody).verdict!=='FAIL')throw new Error('INVALID_NEGATIVE_BODY');
+  }else if (choice.jsonBodyRule ? !validDeclaredJsonBody(choice, jsonBody) : jsonBody !== undefined) throw new Error('INVALID_REQUEST_JSON_BODY');
   for (const binding of bindings) {
     const declared = choice.parameters.find((parameter) => parameter.in === binding.in && bindingName(binding.in, parameter.name) === binding.name);
     if (!declared || binding.serialization !== (declared.objectSerialization ?? declared.arraySerialization) ||
@@ -103,14 +106,14 @@ export function boundRequestPreview(inventory: Inventory, environment: LocalEnvi
   if (method !== 'GET' && method !== 'HEAD' && !isDisposableMutation(method)) throw new Error('UNSUPPORTED_PREVIEW_METHOD');
   const base = staticRequestPreview({ ...operation, method: 'GET', path: '/' }, environment);
   return Object.freeze({ ...base, method, url: base.url.slice(0, -1) + path, bindings,
-    ...(typeof jsonBody === 'string' ? { jsonBody } : {}),...(identity?{identity:Object.freeze({...identity})}:{}) });
+    ...(typeof jsonBody === 'string' ? { jsonBody } : {}),...(identity?{identity:Object.freeze({...identity})}:{}),...(negative?{negative:true as const}:{}) });
 }
 
 /** Change only the reviewed bindings of the same current request; assertions remain explicit. */
 export function editBoundRequestPreview(inventory: Inventory, environment: LocalEnvironment, previous: RequestPreview, raw: unknown, jsonBody: unknown = previous.jsonBody): RequestPreview {
   if (previous.bindings === undefined || previous.contractSha256 !== inventory.source.sha256) throw new Error('INVALID_REQUEST_BINDINGS');
-  const original = boundRequestPreview(inventory, environment, previous.operationId, previous.bindings, previous.jsonBody,previous.identity);
+  const original = boundRequestPreview(inventory, environment, previous.operationId, previous.bindings, previous.jsonBody,previous.identity,previous.negative===true);
   if (original.url !== previous.url || original.method !== previous.method) throw new Error('INVALID_REQUEST_BINDINGS');
-  const next = boundRequestPreview(inventory, environment, previous.operationId, raw, jsonBody,previous.identity);
+  const next = boundRequestPreview(inventory, environment, previous.operationId, raw, jsonBody,previous.identity,previous.negative===true);
   return Object.freeze({ ...previous, ...next });
 }

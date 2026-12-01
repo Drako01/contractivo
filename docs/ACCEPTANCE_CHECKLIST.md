@@ -23,7 +23,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-17 Ownership | Parcial: lectura owner/cross-owner y controles candidato | Lectura/mutación autorizada según policy | M4 |
 | RF-18 Idempotencia | Parcial: replay exacto y conteos independientes candidato | Replay acotado y efecto único observable | M4 |
 | RF-19 Paginación | Parcial: cadena cursor, orden, unicidad y filtro candidato | Orden, unicidad y límite de páginas | M4 |
-| RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
+| RF-20 Errores | Parcial: generación negativa y aserción de error candidata | Seed y límites, body de error | M4 |
 | RF-21 Invariantes | Parcial: precondición y lectura posterior de lifecycle candidato | Transición válida/inválida + lectura posterior | M3 |
 | RF-22 Baseline | Parcial: selección de baseline local volátil | Digest y selección explícita | M5 |
 | RF-23 Compare | Parcial: comparación local GET/HEAD con configuración exacta | Comparables y cambios de expectativa | M5 |
@@ -421,3 +421,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-30/36: importación offline Postman v2.0/2.1 y .bru individual estricto, solo candidatos GET/HEAD literales compatibles con contrato local, sin copiar origen, credenciales, scripts, headers, cuerpos o ejemplos; exclusiones y pérdidas explícitas. Consumer-check verifica expectativas de wire declaradas (operación, status exacto, media, headers requeridos, entradas) y consumer-plan/run comparte runner v1 con status 2xx exacto y aserciones de datos obligatorias. No subtyping schema ni Pact completo; CI NOT RUN/PENDING.
 
 - RF-03/07/35: referencias JSON locales entre archivos mediante opt-in raíz x-contractivo-local-references:true, expansión pura con fragmentos contextuales, hasta 16 documentos/1 MiB/1000 refs, hash compuesto de bytes y grafo, sin red, traversal, symlinks, ciclos ni rebasing de recursos JSON Schema. Conserva comportamiento previo sin opt-in; YAML multiarchivo y números control no canónicos quedan fuera. CI NOT RUN/PENDING.
+
+- RF-20/21/31: lifecycle v3 con transición PUT/PATCH positiva, observación de cambio de estado tipado, rechazo 400/409/422, lectura posterior idéntica y cleanup; flag confirm-transition. Config negativa v3 exclusiva del paso reject, x-contractivo-negative-test:true + disposable y schema cerrado, solo JSON seguro cuya violación esté demostrada, error body con expectativa explícita. Generador offline seed elimina un campo requerido de config válida; salida candidata sin autorización. CI NOT RUN/PENDING.

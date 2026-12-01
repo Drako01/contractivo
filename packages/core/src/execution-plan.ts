@@ -26,6 +26,7 @@ export function canonicalPlan(draft: PlanDraft): string {
     r.pointerExpectation ? [r.pointerExpectation.pointer, r.pointerExpectation.operator, r.pointerExpectation.operand ?? null] : null,
     ...(r.pointerExpectations === undefined ? [] : [r.pointerExpectations.map((item) => [item.pointer, item.operator, item.operand ?? null])]),
     ...(r.bindings === undefined ? [] : [['bindings', r.bindings.map((item) => [item.in, item.name, item.value, ...(item.serialization === undefined ? [] : [item.serialization]), ...(item.pathStyle === undefined ? [] : [['pathStyle', item.pathStyle]])])]]),
+    ...(r.negative === true ? [['negative',true]] : []),
     ...(r.identity === undefined ? [] : [['identity',r.identity.scheme,r.identity.alias]]),
     ...(r.jsonBody === undefined ? [] : [['jsonBody', r.jsonBody]]),
     ...(r.statusExpectation === undefined ? [] : [['status', r.statusExpectation]]),

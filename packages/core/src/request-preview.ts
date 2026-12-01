@@ -39,6 +39,7 @@ export type RequestPreview = Readonly<{
   bindings?: readonly RequestBinding[];
   jsonBody?: string;
   identity?: TestIdentity;
+  negative?: true;
 }>;
 
 export const MAX_POINTER_EXPECTATIONS = 4;

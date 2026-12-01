@@ -129,9 +129,11 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
       if(!await confirm(ctx,l.fixtureWarning,detail,l.evidenceConfirm))return;
       if(!await confirm(ctx,l.cleanupWarning,l.planHash+': '+plan.sha256,l.runStart))return;
       if(plan.replay&&!await confirm(ctx,l.replayWarning,l.planHash+': '+plan.sha256,l.runStart))return;
+      if(plan.transition&&!await confirm(ctx,l.transitionWarning,l.planHash+': '+plan.sha256,l.runStart))return;
       await ctx.progress(l.fixtureReview,async signal=>{
         const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['allow-mutation','true'],['confirm-cleanup','true'],['json','true']]);
         if(plan.replay)values.set('confirm-replay','true');
+        if(plan.transition)values.set('confirm-transition','true');
         let stdout='';const code=await fixtureCommand('fixture-run',values,root,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,ctx.current);
         await resultDialog(ctx,code,stdout);
       });
