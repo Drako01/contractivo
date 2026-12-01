@@ -16,6 +16,18 @@ type Step=Readonly<{phase:Phase;prepared:PreparedConfig;plan:ExecutionPlan}>;
 type Row=Readonly<{phase:Phase;outcome:'PASS'|'FAIL'|'INCONCLUSIVE'|'BLOCKED'|'CANCELLED';reason:string;evidence?:RunEvidence}>;
 type IO=Readonly<{stdout:(value:string)=>void;stderr:(value:string)=>void}>;
 const hash=(input:string)=>createHash('sha256').update(input,'utf8').digest('hex');
+/** 204 suppresses body delivery at the HTTP parser. Never change the nested strict
+ * evidence; a fixture-specific cleanup conclusion requires independent absence. */
+function cleanupAwaitingAbsence(step:Step,evidence:RunEvidence):boolean {
+  return step.phase==='cleanup'&&step.plan.request.method==='DELETE'&&step.plan.request.statusExpectation==='204'&&
+    evidence.method==='DELETE'&&evidence.executionStatus==='completed'&&evidence.observation.outcome==='observed'&&
+    evidence.observation.status===204&&evidence.observation.bytes===0&&
+    evidence.results.some(row=>row.id==='declared-status'&&row.verdict==='PASS')&&
+    evidence.results.some(row=>row.id==='manual-status'&&row.verdict==='PASS')&&
+    evidence.results.some(row=>row.id==='declared-body'&&row.verdict==='SKIP'&&row.reason==='protocolExcluded')&&
+    evidence.results.every(row=>row.verdict==='PASS'||(row.verdict==='SKIP'&&
+      (row.reason==='noExpectation'||(row.id==='declared-body'&&row.reason==='protocolExcluded'))));
+}
 export async function prepareFixture(root:string,path:string,createdAt:number){
   if(!workspaceRelative(path)||!path.endsWith('.json'))throw new Error('INVALID_FIXTURE');
   const source=await readWorkspaceText(root,resolve(root,path),32768);
@@ -84,7 +96,7 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
           const gate=strictEvidenceGate(evidence);
           if(gate.exitCode===4)blocked=true;
           const outcome=signal.aborted?'CANCELLED':deadline.aborted?'INCONCLUSIVE':gate.exitCode===0?'PASS':gate.exitCode===1?'FAIL':gate.exitCode===4?'BLOCKED':'INCONCLUSIVE';
-          row={phase,outcome,reason:signal.aborted?'cancelled':deadline.aborted?'runTimeout':gate.reason,evidence};
+          row={phase,outcome,reason:signal.aborted?'cancelled':deadline.aborted?'runTimeout':gate.exitCode===3&&cleanupAwaitingAbsence(step,evidence)?'cleanupAwaitingAbsence':gate.reason,evidence};
         }catch{row={phase,outcome:'INCONCLUSIVE',reason:'operationalError'};}
       }
     }
@@ -92,10 +104,16 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
     if(phase==='absence')absenceConfirmed=row.outcome==='PASS';
     rows.push(row);
   }
+  // Resolve only this explicit fixture policy, and only after the separate GET 404
+  // passed. The underlying single-request evidence stays INCONCLUSIVE.
+  if(absenceConfirmed&&!signal.aborted&&!blocked){
+    const index=rows.findIndex(row=>row.phase==='cleanup'&&row.outcome==='INCONCLUSIVE'&&row.reason==='cleanupAwaitingAbsence');
+    if(index>=0)rows[index]=Object.freeze({...rows[index],outcome:'PASS',reason:'cleanupStatusAndAbsenceObserved'});
+  }
   const residue=attempted?(absenceConfirmed?'absence-observed':'unknown'):'not-created-by-run';
   const exitCode=signal.aborted?130:blocked?4:rows.some(row=>row.outcome==='FAIL')?1:rows.every(row=>row.outcome==='PASS')&&absenceConfirmed?0:3;
   const body={schemaVersion:1,kind:'fixture-lifecycle',runId:randomBytes(16).toString('hex'),planSha256:prepared.sha256,startedAt,finishedAt:Math.max(startedAt,now()),
-    steps:rows,residue,exitCode,limitations:['static synthetic resource; matching create and cleanup attested by operator','cleanup attempted once only after create attempt and valid context','absence observation does not prove internal rollback']};
+    steps:rows,residue,exitCode,limitations:['static synthetic resource; matching create and cleanup attested by operator','cleanup attempted once only after create attempt and valid context','absence observation does not prove internal rollback','DELETE 204 does not verify wire body; cleanup outcome requires separate absence observation']};
   io.stdout(JSON.stringify({...body,digest:hash(JSON.stringify(body))},null,2)+'\n');
   return exitCode;
 }

@@ -6,12 +6,12 @@ import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { runCli } from '../packages/cli/src/commands.ts';
 async function invoke(root,args){let stdout='',stderr='';const code=await runCli(args,root,{stdout:s=>stdout+=s,stderr:s=>stderr+=s});return {code,stdout,stderr};}
-async function fixture(t,{exists=false,badCreate=false,badCleanup=false}={}){
+async function fixture(t,{exists=false,badCreate=false,badCleanup=false,retainAfterCleanup=false,manualBody=false}={}){
   const root=await mkdtemp(join(tmpdir(),'contractivo-fixture-'));t.after(()=>rm(root,{recursive:true,force:true}));
   let present=exists;const hits=[];
   const server=createServer((req,res)=>{hits.push(req.method+' '+req.url);req.resume();req.on('end',()=>{
     if(req.method==='POST'){present=true;res.writeHead(badCreate?400:201);}
-    else if(req.method==='DELETE'){if(!badCleanup)present=false;res.writeHead(badCleanup?500:204);}
+    else if(req.method==='DELETE'){if(!badCleanup&&!retainAfterCleanup)present=false;res.writeHead(badCleanup?500:204);}
     else res.writeHead(present?200:404);res.end();
   });});
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
@@ -24,7 +24,7 @@ async function fixture(t,{exists=false,badCreate=false,badCleanup=false}={}){
   await writeFile(join(root,'api.json'),JSON.stringify(contract));
   const base={schemaVersion:1,contract:'api.json',baseUrl,path:'/items/{id}',bindings:[{in:'path',name:'id',value:'synthetic-65'}]};
   const configs={precondition:{...base,method:'GET',statusExpectation:'404'},create:{schemaVersion:2,disposable:true,contract:'api.json',baseUrl,path:'/items',method:'POST',jsonBody:'{"id":"synthetic-65"}',statusExpectation:'201'},
-    verify:{...base,method:'GET',statusExpectation:'200'},cleanup:{...base,schemaVersion:2,disposable:true,method:'DELETE',statusExpectation:'204'},absence:{...base,method:'GET',statusExpectation:'404'}};
+    verify:{...base,method:'GET',statusExpectation:'200'},cleanup:{...base,schemaVersion:2,disposable:true,method:'DELETE',statusExpectation:'204',...(manualBody?{bodyExpectation:'absent'}:{})},absence:{...base,method:'GET',statusExpectation:'404'}};
   for(const [phase,config] of Object.entries(configs))await writeFile(join(root,phase+'.json'),JSON.stringify(config));
   await writeFile(join(root,'fixture.json'),JSON.stringify({schemaVersion:1,disposable:true,...Object.fromEntries(Object.keys(configs).map(key=>[key,key+'.json']))}));
   return {root,hits,present:()=>present};
@@ -36,10 +36,13 @@ test('fixture lifecycle requires exact approval, precondition, cleanup and absen
   assert.equal((await invoke(f.root,args(p).filter(x=>x!=='--confirm-cleanup'))).code,4);
   assert.equal((await invoke(f.root,['plan','--config','create.json'])).code,2);
   assert.deepEqual(f.hits,[]);
-  const result=await invoke(f.root,args(p));assert.equal(result.code,0,result.stderr);
+  const result=await invoke(f.root,args(p));assert.equal(result.code,0,result.stderr||result.stdout);
   assert.equal(f.hits.length,5);assert.equal(f.present(),false);
   const report=JSON.parse(result.stdout);assert.equal(report.residue,'absence-observed');assert.ok(!result.stdout.includes('synthetic-65'));
   assert.deepEqual(report.steps.map(x=>x.outcome),Array(5).fill('PASS'));
+  assert.equal(report.steps[3].reason,'cleanupStatusAndAbsenceObserved');
+  assert.equal(report.steps[3].evidence.verdict,'INCONCLUSIVE');
+  assert.deepEqual(report.steps[3].evidence.results.find(row=>row.id==='declared-body'),{id:'declared-body',verdict:'SKIP',reason:'protocolExcluded'});
 });
 test('failed precondition never mutates an existing resource',async t=>{
   const f=await fixture(t,{exists:true}),result=await invoke(f.root,args(await plan(f.root)));
@@ -50,4 +53,20 @@ test('failed creation response still triggers cleanup; cleanup failure exposes u
   const f=await fixture(t,{badCreate:true,badCleanup:true}),result=await invoke(f.root,args(await plan(f.root)));
   assert.equal(result.code,1,result.stderr);assert.equal(f.hits.length,5);assert.equal(f.present(),true);
   assert.equal(JSON.parse(result.stdout).residue,'unknown');assert.equal(JSON.parse(result.stdout).steps[1].outcome,'FAIL');
+});
+
+test('204 without independent absence cannot pass cleanup',async t=>{
+  const f=await fixture(t,{retainAfterCleanup:true}),result=await invoke(f.root,args(await plan(f.root)));
+  assert.equal(result.code,1,result.stderr||result.stdout);assert.equal(f.present(),true);assert.equal(f.hits.length,5);
+  const report=JSON.parse(result.stdout);
+  assert.equal(report.residue,'unknown');assert.equal(report.steps[3].outcome,'INCONCLUSIVE');
+  assert.equal(report.steps[3].reason,'cleanupAwaitingAbsence');assert.equal(report.steps[4].outcome,'FAIL');
+});
+test('204 with explicit unobservable body expectation cannot pass even if absence is observed',async t=>{
+  const f=await fixture(t,{manualBody:true}),result=await invoke(f.root,args(await plan(f.root)));
+  assert.equal(result.code,3,result.stderr||result.stdout);assert.equal(f.present(),false);assert.equal(f.hits.length,5);
+  const report=JSON.parse(result.stdout);
+  assert.equal(report.residue,'absence-observed');assert.equal(report.steps[3].outcome,'INCONCLUSIVE');
+  assert.equal(report.steps[3].reason,'incompleteEvidence');
+  assert.equal(report.steps[3].evidence.results.find(row=>row.id==='manual-body').reason,'protocolSuppressed');
 });
