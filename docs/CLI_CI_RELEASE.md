@@ -99,3 +99,7 @@ Fixture v3: campos v1 más update, verifyUpdated, reject. El runner repite verif
 ### Selective authorization matrix
 
 `matrix-plan/run` accept optional `--role`, `--tenant` and `--identity` actor filters. Filters intersect on denied cases, then include all required preceding owner and authenticated actor controls. A selection without denied cases is invalid. The exact selection and omitted indices are bound to the plan; only selected aliases are resolved. The Control Center accepts one equivalent filter. Selective evidence v2 explicitly lists omitted indices; v1 full-matrix evidence remains readable.
+
+### Publicación autorizada
+
+Workflow `publish.yml` usa Trusted Publishing OIDC en environments `marketplace` y `open-vsx`, con version bump autorizado o dispatch explícito, candidato único, checksum, smoke de VSIX instalado, attestation y GitHub Release. Configuración y procedimiento en [RELEASE.md](RELEASE.md). Publicación real y disponibilidad NOT RUN hasta autorización y configuración.

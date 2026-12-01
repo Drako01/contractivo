@@ -456,3 +456,9 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #69 Quality final PASS: SHA `d245a7a88ff6d99603bb3aad7b6df8306a8d17fe`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46548832113), 286 PASS/0 FAIL/0 SKIP, typecheck/build/Extension Host real trusted/restricted PASS, squash `754d997080baa79d02f5868e8f0dfd526342d192`.
 - RF-07/14/15/16/17/25/26/27/33/38/39: matriz selectiva por rol/tenant/identidad con cierre de controles positivos, hash de selección y revalidación, resolución mínima de secretos y limpieza ante bloqueo/cancelación; evidencia v2 con partición explícita de casos omitidos, export Markdown/JUnit/Vinculivo, v1 compatible. Selector nativo EN/ES/PT-BR; pruebas HTTP reales, privacidad, gates y validación de reporte. CI NOT RUN/PENDING. Sigue limitada a lectura loopback; no acredita mutaciones autenticadas, DNS/TLS externo ni aceptación manual. README/branding intactos.
+
+
+## Continuidad — release y Trusted Publishing
+
+- PR #70 Quality final PASS: SHA `92aa82a237b958e65e6fa844a9380ba61cd1484d`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46549245307), 287 PASS/0 FAIL/0 SKIP, typecheck/build/Extension Host real trusted/restricted PASS; squash `8f808248a168b2f6a98f04030f012fc5777b8f2d`.
+- M8/M9, RF-40, RNF-04/06/10: workflow `publish.yml` basado en Vivativo, OIDC independiente por registro, autorización por cambio de versión vía PR o confirmación manual, candidato único con matriz reutilizable, smoke de VSIX instalado, SHA-256/SBOM/commit y attestation, publicación Marketplace/Open VSX y GitHub Release tras registros solicitados. Tests offline de autorización y huella; docs/RELEASE.md y CHANGELOG.md. Versión sin cambios; candidato/release real, configuración OIDC, disponibilidad y aprobación manual NOT RUN/PENDING. No implica cierre de REST ni publicación. README y branding intactos.

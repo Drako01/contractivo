@@ -1,0 +1,173 @@
+# Contractivo release — same OIDC model as Vivativo; no persistent marketplace tokens.
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: [packages/extension/package.json]
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type PUBLISH_CONTRACTIVO to authorize publishing this commit
+        type: string
+        required: true
+      version:
+        description: Exact extension manifest version
+        type: string
+        required: true
+      registries:
+        description: Both registries or one registry to finish a partial release
+        type: choice
+        options: [both, marketplace, open-vsx]
+        default: both
+permissions: {}
+concurrency:
+  group: contractivo-publish
+  cancel-in-progress: false
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Authorize exact release
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          REQUESTED: ${{ inputs.version }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: node scripts/release-plan.mjs
+      - name: Require merged PR for automatic publication
+        if: github.event_name == 'push' && steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          merged=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | length')
+          [ "$merged" -ge 1 ] || { echo "::error::Release version must arrive through a merged PR."; exit 1; }
+  candidate:
+    needs: authorize
+    if: needs.authorize.outputs.publish == 'true'
+    uses: ./.github/workflows/release-candidate.yml
+    permissions:
+      contents: read
+  attest:
+    needs: [authorize, candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: contractivo-release-candidate
+          path: release-candidate
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: release-candidate/contractivo-${{ needs.authorize.outputs.version }}.vsix
+  marketplace:
+    name: Publish Visual Studio Marketplace
+    needs: [authorize, candidate, attest]
+    if: inputs.registries != 'open-vsx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: contractivo-release-candidate
+          path: release-candidate
+      - name: Verify exact artifact
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: node scripts/release-artifact.mjs "$VERSION" "$GITHUB_SHA"
+      - name: Publish through Trusted Publishing
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: pnpm dlx @vscode/vsce@4.1.0 publish --oidc --packagePath "release-candidate/contractivo-$VERSION.vsix" --skip-duplicate
+  open-vsx:
+    name: Publish Open VSX
+    needs: [authorize, candidate, attest]
+    if: inputs.registries != 'marketplace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: open-vsx
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: contractivo-release-candidate
+          path: release-candidate
+      - name: Verify exact artifact
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: node scripts/release-artifact.mjs "$VERSION" "$GITHUB_SHA"
+      - name: Publish through Trusted Publishing
+        env:
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: node scripts/open-vsx-publish.mjs "release-candidate/contractivo-$VERSION.vsix" "$VERSION"
+  release:
+    name: GitHub Release
+    needs: [authorize, marketplace, open-vsx]
+    if: ${{ !cancelled() && !failure() && (needs.marketplace.result == 'success' || needs.open-vsx.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: contractivo-release-candidate
+          path: release-candidate
+      - name: Publish release once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: |
+          node scripts/release-artifact.mjs "$VERSION" "$GITHUB_SHA"
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "Release already exists; not modifying it."
+            exit 0
+          fi
+          gh release create "v$VERSION" "release-candidate/contractivo-$VERSION.vsix" "release-candidate/contractivo-$VERSION.vsix.sha256" release-candidate/sbom.cdx.json release-candidate/git-sha.txt --target "$GITHUB_SHA" --title "Contractivo $VERSION" --generate-notes
