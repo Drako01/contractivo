@@ -147,3 +147,9 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 
 - PR #75 final [Quality PASS](https://github.com/Drako01/contractivo/actions/runs/46554738152), SHA `ab18a0abf499b221a97ae9a902aa31b800b20f05`, 295 PASS/0 FAIL/0 SKIP, typecheck/build, VSIX 0.1.1 (13 archivos, 162.69 KB), README/changelog/PNG 256px canónico verificados y Extension Host trusted/restricted PASS. Squash `364a8ae189f868198f97e6c34078a0cc0e1f6051`.
 - Owner confirma 0.1.1 publicada en Open VSX y autoriza publicación automática 0.1.2. Cambio acotado: aclarar configuración sin tráfico y persistencia explícita de perfiles en EN/ES/PT-BR; bump manifest y changelog, sin cambios al bridge, motores ni identidad. CI, publicación OIDC de ambas tiendas y GitHub Release PENDING; no se afirma que estén disponibles hasta verificar evidencia.
+
+
+## 0.1.2 — corrección de identidad de archivos en Windows
+
+- PR #76 merge `97fa92e86b5658d8746ba9444adaa3ca96be1e8d`. [publish](https://github.com/Drako01/contractivo/actions/runs/46555598932): autorización PASS, Linux/macOS PASS, Windows job 142329827651 253 PASS/42 FAIL, `SOURCE_CHANGED` en comparación lstat/fstat de workspace-text.ts. Publicaciones y GitHub Release SKIP. Causa probable: dev=0 de lstat Windows frente a serial del volumen fstat en Node 22.16.0; no se midieron los valores originales del job.
+- RF-01/02/03/24/34/39, RNF-03/04/09/10: snapshots bigint con identidad exacta; excepción direccional de dev desconocido únicamente Windows path→handle, confirmación mediante segundo descriptor y comparación estricta path→path/handle→handle; tests positivos/negativos y Quality Windows real sin omitir tests ni packaging. CI PENDING. Versión 0.1.2 sin cambios porque publicación anterior quedó SKIP; requerirá dispatch manual de nuevo SHA tras merge. No se cierran gates sin evidencia.

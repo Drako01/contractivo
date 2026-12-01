@@ -1,11 +1,22 @@
 import { constants } from 'node:fs';
-import type { Stats } from 'node:fs';
+import type { BigIntStats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-function sameFile(a: Stats, b: Stats): boolean {
-  return a.dev === b.dev && a.ino === b.ino && a.size === b.size &&
-    a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
+type FileSnapshot = Pick<BigIntStats, 'dev' | 'ino' | 'size' | 'mtimeNs' | 'ctimeNs'>;
+
+/**
+ * Windows Node/libuv can return dev=0 for a path lstat, but the real volume
+ * serial for fstat. Only tolerate that exact directional mismatch between
+ * a path and an opened handle; never ignore a real device or inode change.
+ */
+export function sameWorkspaceFile(
+  path: FileSnapshot, handle: FileSnapshot, windowsPathToHandle = false,
+): boolean {
+  const deviceMatches = path.dev === handle.dev ||
+    (windowsPathToHandle && path.dev === 0n && handle.dev !== 0n && path.ino !== 0n);
+  return deviceMatches && path.ino === handle.ino && path.size === handle.size &&
+    path.mtimeNs === handle.mtimeNs && path.ctimeNs === handle.ctimeNs;
 }
 
 function inside(root: string, candidate: string): string {
@@ -34,14 +45,16 @@ export async function readWorkspaceText(rootPath: string, filePath: string, maxB
   }
   const target = await realpath(cursor);
   inside(canonicalRoot, target);
-  const before = await lstat(target);
+  const before = await lstat(target, { bigint: true });
   if (!before.isFile()) throw new Error('UNSAFE_SOURCE');
-  if (before.size > maxBytes) throw new Error('DOCUMENT_LIMIT');
+  if (before.size > BigInt(maxBytes)) throw new Error('DOCUMENT_LIMIT');
 
-  const handle = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  const windows = process.platform === 'win32';
+  const handle = await open(target, flags);
   try {
-    const opened = await handle.stat();
-    if (!opened.isFile() || !sameFile(before, opened) || await realpath(cursor) !== target) {
+    const opened = await handle.stat({ bigint: true });
+    if (!opened.isFile() || !sameWorkspaceFile(before, opened, windows) || await realpath(cursor) !== target) {
       throw new Error('SOURCE_CHANGED');
     }
     const buffer = Buffer.alloc(maxBytes + 1);
@@ -52,11 +65,26 @@ export async function readWorkspaceText(rootPath: string, filePath: string, maxB
       count += result.bytesRead;
     }
     if (count > maxBytes) throw new Error('DOCUMENT_LIMIT');
-    const after = await handle.stat();
-    const final = await lstat(target);
-    if (count !== opened.size || !sameFile(opened, after) || !sameFile(opened, final) ||
-        final.isSymbolicLink() || await realpath(cursor) !== target) {
+    const after = await handle.stat({ bigint: true });
+    const final = await lstat(target, { bigint: true });
+    if (BigInt(count) !== opened.size || !sameWorkspaceFile(opened, after) ||
+        !sameWorkspaceFile(before, final) || !sameWorkspaceFile(final, opened, windows) ||
+        !final.isFile() || final.isSymbolicLink() || await realpath(cursor) !== target) {
       throw new Error('SOURCE_CHANGED');
+    }
+    if (windows && before.dev !== opened.dev) {
+      // Recover a trustworthy volume identity via a second descriptor instead
+      // of accepting a device-less path snapshot as proof of identity.
+      const confirmation = await open(target, flags);
+      try {
+        const confirmed = await confirmation.stat({ bigint: true });
+        const latest = await lstat(target, { bigint: true });
+        if (!confirmed.isFile() || !sameWorkspaceFile(opened, confirmed) ||
+            !latest.isFile() || latest.isSymbolicLink() ||
+            !sameWorkspaceFile(final, latest) || await realpath(cursor) !== target) {
+          throw new Error('SOURCE_CHANGED');
+        }
+      } finally { await confirmation.close(); }
     }
     let input: string;
     try {

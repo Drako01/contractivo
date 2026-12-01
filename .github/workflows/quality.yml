@@ -41,3 +41,20 @@ jobs:
       - name: Real Extension Host smoke (minimum VS Code)
         if: github.event_name == 'pull_request'
         run: xvfb-run -a node tests/extension-host/run.mjs
+
+  windows-quality:
+    name: Windows quality
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm package:vsix
