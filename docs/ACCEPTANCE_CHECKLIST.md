@@ -32,7 +32,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-26 Control Center | Parcial: panel central, launcher, smoke de comandos/lifecycle y escenario nativo candidato | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
 | RF-27 CLI | Parcial: validate/plan/run/report/gate; escenarios candidatos | Paridad, validación y exit codes | M6 |
 | RF-28 CI gates | Parcial: strict individual, agregado candidato | Strict y regression-only con unknown bloqueante | M6 |
-| RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
+| RF-29 Integración | Parcial: envelope Vinculivo schema real candidato | Schema real, opt-in y procedencia | M7 |
 | RF-30 Formatos | Parcial: importación offline Postman/Bruno candidato | Import parcial sin scripts y pérdidas visibles | M6 |
 | RF-31 Generación | Parcial: candidatos positivos literales por seed y máximo | Seed, máximos y revisión | M4 |
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
@@ -425,3 +425,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-20/21/31: lifecycle v3 con transición PUT/PATCH positiva, observación de cambio de estado tipado, rechazo 400/409/422, lectura posterior idéntica y cleanup; flag confirm-transition. Config negativa v3 exclusiva del paso reject, x-contractivo-negative-test:true + disposable y schema cerrado, solo JSON seguro cuya violación esté demostrada, error body con expectativa explícita. Generador offline seed elimina un campo requerido de config válida; salida candidata sin autorización. CI NOT RUN/PENDING.
 
 - RF-05/27/33: perfiles descartables persistentes por raíz explícita (máximo 16), almacenamiento v1, CRUD con lease SHA exacto y escritura atómica, selección nativa invalida plan/sesión previa. CLI profile-init/list/put/delete; EN/ES/PT-BR. Solo loopback sin secretos; política externa DNS/TLS permanece bloqueada. CI NOT RUN/PENDING.
+
+- RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/transition/idempotency/paginación/matriz con motivos allowlist, evidencia individual reconciliada, digest, secuencia, residuo y exit; reportes JSON/Markdown/JUnit, gate estricto offline y catálogo. Comparación escenario v2 solo misma variante observada y consumidor que permita atestar captura no unívoca, bloqueo de no comparable. Vinculivo export opt-in basado en schema real `vinculivo-evidence-v1` de Drako01/vinculivo src/intelligence.ts (normalizeEvidenceReport), sin claims de autenticidad ni SHA Git inferido. CI NOT RUN/PENDING.

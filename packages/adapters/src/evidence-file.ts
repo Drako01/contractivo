@@ -4,6 +4,8 @@ import { isAbsolute, join, resolve } from 'node:path';
 import type { RunEvidence } from '../../core/src/run-evidence.ts';
 import { evidenceFilename, renderEvidence } from './run-evidence.ts';
 import type { EvidenceFormat } from './run-evidence.ts';
+import { renderAdvancedEvidence,vinculivoEnvelope,ADVANCED_LIMIT } from './advanced-evidence.ts';
+import type { AdvancedEvidence,AnyEvidence } from './advanced-evidence.ts';
 import { renderScenarioEvidence, SCENARIO_EVIDENCE_LIMIT } from './scenario-evidence.ts';
 import type { ScenarioEvidence } from './scenario-evidence.ts';
 
@@ -15,8 +17,14 @@ export async function exportScenarioEvidenceFile(rootPath:string, report:Scenari
   const content=renderScenarioEvidence(report,format);
   return writeNewEvidence(rootPath,'contractivo-scenario-'+report.runId+'.'+({json:'json',markdown:'md',junit:'xml'} as const)[format],content,SCENARIO_EVIDENCE_LIMIT,current);
 }
+export async function exportAdvancedEvidenceFile(rootPath:string,report:AdvancedEvidence,format:EvidenceFormat,current:()=>boolean=()=>true):Promise<string>{
+  return writeNewEvidence(rootPath,'contractivo-advanced-'+report.runId+'.'+({json:'json',markdown:'md',junit:'xml'} as const)[format],renderAdvancedEvidence(report,format),ADVANCED_LIMIT,current);
+}
+export async function exportVinculivoFile(rootPath:string,report:AnyEvidence,current:()=>boolean=()=>true):Promise<string>{
+  return writeNewEvidence(rootPath,'contractivo-vinculivo-'+report.runId+'.json',JSON.stringify(vinculivoEnvelope(report),null,2)+'\n',8192,current);
+}
 async function writeNewEvidence(rootPath:string,filename:string,content:string,maxBytes:number,current:()=>boolean):Promise<string>{
-  if (!/^(?:contractivo-run|contractivo-scenario)-[a-f0-9]{32}\.(?:json|md|xml)$/u.test(filename)) throw new Error('UNSAFE_EXPORT_NAME');
+  if (!/^(?:contractivo-run|contractivo-scenario|contractivo-advanced|contractivo-vinculivo)-[a-f0-9]{32}\.(?:json|md|xml)$/u.test(filename)) throw new Error('UNSAFE_EXPORT_NAME');
   if (!isAbsolute(rootPath) || !current()) throw new Error('UNSAFE_EXPORT_ROOT');
   const root = resolve(rootPath);
   const initial = await lstat(root);

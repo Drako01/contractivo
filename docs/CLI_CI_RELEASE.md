@@ -89,3 +89,5 @@ Fixture v2: además de los cinco campos v1, declarar effectBefore/effectFirst/ef
 Fixture v3: campos v1 más update, verifyUpdated, reject. El runner repite verifyUpdated como verifyUnchanged después de reject. `--confirm-transition`; estado inicial y posterior con pointer equals de strings sintéticos distintos, error explícito de estado/validación con expectativa de datos. `generate-negative --config update.json --seed 42 --limit 8` genera candidatos v3, agregar expectativa de error antes de usar. Solo PUT/PATCH descartables con opt-in contractual.
 
 `profile-init --write`, `profile-list`, `profile-put --id demo --base-url http://127.0.0.1:8080 --expect <sha> --write`, `profile-delete --id demo --expect <sha> --write`: perfil local persistido, nunca restaura consentimiento ni habilita red.
+
+`advanced-report --input run.json --format junit|markdown|json`, `advanced-gate --input run.json --trust-report`, `vinculivo-export --input run.json --trust-report` (JSON de resumen para importar explícitamente en Vinculivo). Los digests no autentican procedencia.

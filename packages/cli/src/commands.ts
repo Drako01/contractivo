@@ -6,6 +6,7 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { importAnyEvidence,isAdvancedKind,renderAdvancedEvidence,vinculivoEnvelope } from '../../adapters/src/advanced-evidence.ts';
 import { profileCommand } from '../../application/src/environment-profiles.ts';
 import { generateNegative } from '../../application/src/generate-negative.ts';
 import { importCollection } from '../../application/src/import-collection.ts';
@@ -20,7 +21,7 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'generate-negative' | 'profile-init' | 'profile-list' | 'profile-put' | 'profile-delete';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run' | 'generate-negative' | 'profile-init' | 'profile-list' | 'profile-put' | 'profile-delete' | 'advanced-report' | 'advanced-gate' | 'vinculivo-export';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -28,6 +29,8 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'advanced-report --input <relative.json> --format <json|markdown|junit>; advanced-gate --input <relative.json> --trust-report',
+  'vinculivo-export --input <relative.json> --trust-report',
   'profile-init --write; profile-list; profile-put --id <alias> --base-url <loopback> --expect <sha256> --write; profile-delete --id <alias> --expect <sha256> --write',
   'collection-import --input <relative> --format <postman|bruno> --contract <relative> --base-url <loopback>',
   'consumer-check --input <relative.json> --contract <provider>',
@@ -55,6 +58,7 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'advanced-report':['input','format'],'advanced-gate':['input','trust-report'],'vinculivo-export':['input','trust-report'],
   'profile-init':['write'],'profile-list':[],'profile-put':['id','base-url','expect','write'],'profile-delete':['id','expect','write'],
   'collection-import':['input','format','contract','base-url'],'consumer-check':['input','contract'],
   'consumer-plan':['config'],'consumer-run':['config','created-at','approve','allow-network','json'],
@@ -102,6 +106,18 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
   if (command === 'scenario-plan' || command === 'scenario-run'||command==='consumer-plan'||command==='consumer-run') {
     if ((command === 'scenario-run'||command==='consumer-run') && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
+  }
+  if(command==='advanced-report'||command==='advanced-gate'||command==='vinculivo-export'){
+    const input=values.get('input'),format=evidenceFormats.find(v=>v===values.get('format'));
+    if(!workspaceRelative(input)||command==='advanced-report'&&!format)return fail(2,'INVALID_EVIDENCE_PATH_OR_FORMAT');
+    if(command!=='advanced-report'&&!values.has('trust-report'))return fail(4,'EXPLICIT_REPORT_TRUST_REQUIRED');
+    try{
+      const report=await importAnyEvidence(root,resolve(root,input));if(signal.aborted)return fail(130,'CANCELLED');
+      if(command==='vinculivo-export'){io.stdout(JSON.stringify(vinculivoEnvelope(report),null,2)+'\n');return 0;}
+      if(report.kind==='single-request'||report.kind==='scenario-run')return fail(2,'INVALID_ADVANCED_EVIDENCE');
+      if(command==='advanced-report'&&format){io.stdout(renderAdvancedEvidence(report,format));return 0;}
+      io.stdout(JSON.stringify({gate:'strict',exitCode:report.exitCode,digest:report.digest,provenance:'user-attested; not authenticated'})+'\n');return report.exitCode;
+    }catch{return fail(2,'INVALID_EVIDENCE');}
   }
   if(command.startsWith('profile-'))return profileCommand(command,values,root,io,signal);
   if(command==='collection-import'||command==='consumer-check'){
