@@ -4,6 +4,7 @@ import { resolve, join, basename, isAbsolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { ICON_PATH, verifyMarketplaceIcon } from './marketplace-icon.mjs';
+import { marketplaceReadme, previewPaths } from './marketplace-readme.mjs';
 const root=process.cwd(),extension=join(root,'packages/extension');
 const manifest=JSON.parse(await readFile(join(extension,'package.json'),'utf8'));
 if(manifest.name!=='contractivo'||manifest.publisher!=='armotusitio'||manifest.main!=='./dist/extension.cjs')throw new Error('Unexpected manifest');
@@ -20,8 +21,11 @@ try{
   await copyFile(join(root,'LICENSE'),join(stage,'LICENSE'));
   await copyFile(join(root,'CHANGELOG.md'),join(stage,'changelog.md'));
   const productReadme=await readFile(join(root,'README.md'),'utf8');
-  const marketplaceReadme=productReadme.slice(productReadme.indexOf('Contractivo is a local-first')).replace(/!\[[^\]]*\]\([^)]*\)\n?/gu,'').replace(/^\*Illustrative.*\*\n?/gmu,'').replace(/\]\(docs\//gu,'](https://github.com/Drako01/contractivo/blob/main/docs/').replace(/\]\(LICENSE\)/gu,'](https://github.com/Drako01/contractivo/blob/main/LICENSE)');
-  await writeFile(join(stage,'readme.md'),'# Contractivo\n\n'+marketplaceReadme);
+  for (const path of previewPaths) {
+    const png=await readFile(join(root,path));
+    if (png.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw new Error('Invalid README PNG: '+path);
+  }
+  await writeFile(join(stage,'readme.md'),marketplaceReadme(productReadme));
   const yaml=join(root,'packages/adapters/node_modules/yaml');
   const dependency=JSON.parse(await readFile(join(yaml,'package.json'),'utf8'));
   await copyFile(join(yaml,'LICENSE'),join(stage,'THIRD-PARTY-yaml-LICENSE'));

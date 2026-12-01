@@ -2,6 +2,9 @@
 
 ## 0.1.2 — 2026-11-30
 
+- Fix Windows workspace file identity checks and preserve security validation.
+- Retain dark and light illustrative PNG previews in the packaged README using HTTPS links.
+
 - Clarify environment setup and explicit saved-profile persistence in English, Spanish and Brazilian Portuguese.
 - Preserve the isolated VSIX staging, official 256px icon and packaged changelog validated in Quality.
 

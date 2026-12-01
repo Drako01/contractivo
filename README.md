@@ -10,11 +10,11 @@ Contractivo is a local-first developer tool for reviewing and verifying REST API
 
 ## Control Center
 
-![Contractivo dark theme design preview](branding/assets/previews/control-center-dark.svg)
+![Contractivo dark theme design preview](branding/assets/previews/control-center-dark.png)
 
 *Illustrative design preview, not a runtime screenshot or execution evidence.*
 
-![Contractivo light theme design preview](branding/assets/previews/control-center-light.svg)
+![Contractivo light theme design preview](branding/assets/previews/control-center-light.png)
 
 *Illustrative light theme preview.*
 
