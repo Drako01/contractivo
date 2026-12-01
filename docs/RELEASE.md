@@ -14,7 +14,8 @@ Los entornos y las relaciones OIDC de Vivativo no se heredan. Este PR no verific
 ## Preparar y publicar
 
 - Completar y acreditar el checklist REST, UX manual, seguridad y release; no modificar la versión antes de que el owner apruebe la publicación.
-- Preparar PR de release: cambiar `packages/extension/package.json` a SemVer superior y agregar sección real `## x.y.z — AAAA-MM-DD` en `CHANGELOG.md` (sin Unreleased).
+- Primera publicación 0.1.0: conservar la versión actual del manifest, preparar el changelog y ejecutar manualmente `publish` en `main` con `PUBLISH_CONTRACTIVO`, `0.1.0`, `both`. Si una tienda requiere alta inicial manual, usar el mismo VSIX calificado de Release candidate (manual).
+- Para versiones posteriores, preparar PR de release: cambiar `packages/extension/package.json` a SemVer superior y agregar sección real `## x.y.z — AAAA-MM-DD` en `CHANGELOG.md` (sin Unreleased).
 - La integración aprobada del PR que cambia la versión en main dispara publish; no habilitar AutoMerge para un cambio de versión sin autorización específica de publicación. Una versión idéntica no publica.
 - Alternativa manual: Actions → publish → Run workflow, branch main, `PUBLISH_CONTRACTIVO`, versión exacta y registries both (o una tienda para terminar una publicación parcial).
 - El workflow ejecuta typecheck, tests, build, benchmark strict y Extension Host en tres plataformas. En Linux crea el VSIX, registra SHA-256/SBOM/commit, instala en perfil descartable, prueba el contenido instalado en Extension Host y atestigua el artefacto. Ambos registros descargan el mismo artefacto, revalidan su huella y publican vía OIDC. GitHub Release adjunta VSIX, checksum, SBOM y SHA cuando los registros solicitados finalizan sin fallos.

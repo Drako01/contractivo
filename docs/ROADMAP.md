@@ -120,3 +120,9 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 - RF-26/33/40, RNF-05: sistema visual compartido inspirado en Vivativo, botones con superficies sólidas y borde, iconografía SVG local y decorativa, estados vacíos, títulos localizados, orden contrato → revisión, adaptación responsive y preferencias de contraste/movimiento. README orientado al producto con dos previews vectoriales identificadas como conceptuales. Pruebas de render y bridge; CI PENDING. Capturas reales, contraste medido, foco interactivo, 320px/200% y revisión visual humana pendientes; no cerrar gate visual ni release por este cambio.
 
 - PR #72 Quality inicial [FAIL](https://github.com/Drako01/contractivo/actions/runs/46552525656), 290 PASS/1 suite FAIL: expresión regular mal escapada en el nuevo test visual. Typecheck PASS; se sustituye por dos comprobaciones literales equivalentes sin desactivar cobertura; nuevo CI PENDING.
+
+
+## Preparación de primera distribución 0.1.0
+
+- PR #72 final [Quality PASS](https://github.com/Drako01/contractivo/actions/runs/46552667060), SHA `4b86a7db7598e57b7313938e989e0ec420a2aa3f`, 292 PASS/0 FAIL/0 SKIP, typecheck/build y Extension Host 1.99.0 trusted/restricted PASS; squash `b4c2c7a1521c1ae9fc65f3a0fbd8c2b3051cd29a`.
+- Owner autoriza primera distribución 0.1.0. Manifest sin cambios; changelog preparado y empaquetado, ruta de dispatch manual. CI candidato PENDING; publicación, OIDC, capturas reales y gates manuales no acreditados. No cerrar checklist ni afirmar disponibilidad hasta evidencia real.
