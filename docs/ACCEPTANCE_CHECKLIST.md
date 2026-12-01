@@ -33,13 +33,13 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-27 CLI | Parcial: validate/plan/run/report/gate; escenarios candidatos | Paridad, validación y exit codes | M6 |
 | RF-28 CI gates | Parcial: strict individual, agregado candidato | Strict y regression-only con unknown bloqueante | M6 |
 | RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
-| RF-30 Formatos | Pendiente | Import parcial sin scripts y pérdidas visibles | M6 |
+| RF-30 Formatos | Parcial: importación offline Postman/Bruno candidato | Import parcial sin scripts y pérdidas visibles | M6 |
 | RF-31 Generación | Parcial: candidatos positivos literales por seed y máximo | Seed, máximos y revisión | M4 |
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
 | RF-33 UX/i18n | Parcial: catálogo del panel inicial | EN ES PT-BR, teclado/zoom/contraste | M7 |
 | RF-34 CRUD | Parcial: catálogo CLI durable con CRUD, duplicación y filtros candidato | Escenarios persistidos y validados | M3 |
 | RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
-| RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
+| RF-36 Consumidores | Parcial: compatibilidad wire y verificación explícita candidato | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Parcial: tag, cierre de dependencias y omitidos explícitos en CLI | Filtros y omitidos explícitos | M3 |
 | RF-39 Privacidad | Parcial: reportes redactados, canarios y revisión de exportación | Canary, redaction y export preview | M2/M5 |
@@ -417,3 +417,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-18/13/21: fixture lifecycle v2 candidato: replay exacto una vez, clave sintética declarada x-contractivo-test-idempotency-key, consentimiento reforzado y conteos independientes 0/1/1/0 antes, después de create/replay y cleanup. No inferir efecto por respuesta idéntica. Bloqueo de replay si control falla; cleanup y residuo conservadores. CLI y UI localizadas; CI NOT RUN/PENDING.
 
 - RF-19: paginación verificada sobre dataset sintético explícito de hasta 8 páginas y 32 IDs por página, orden exacto, unicidad global de IDs previstos, filtros y cursor/limit declarados, cadena terminal null, un solo origen/operación/bindings no cursor. Cada página compara respuesta transitoria sin exportar valores y bloquea la siguiente ante fallo. CLI y revisión nativa EN/ES/PT-BR. CI NOT RUN/PENDING.
+
+- RF-30/36: importación offline Postman v2.0/2.1 y .bru individual estricto, solo candidatos GET/HEAD literales compatibles con contrato local, sin copiar origen, credenciales, scripts, headers, cuerpos o ejemplos; exclusiones y pérdidas explícitas. Consumer-check verifica expectativas de wire declaradas (operación, status exacto, media, headers requeridos, entradas) y consumer-plan/run comparte runner v1 con status 2xx exacto y aserciones de datos obligatorias. No subtyping schema ni Pact completo; CI NOT RUN/PENDING.

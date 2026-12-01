@@ -6,6 +6,8 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { importCollection } from '../../application/src/import-collection.ts';
+import { consumerCompatibility } from '../../application/src/consumer-compatibility.ts';
 import { paginationCommand } from '../../application/src/pagination.ts';
 import { matrixCommand } from '../../application/src/authorization-matrix.ts';
 import { catalogCommand } from '../../application/src/catalog.ts';
@@ -16,7 +18,7 @@ import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run' | 'catalog-init' | 'catalog-list' | 'catalog-get' | 'catalog-add' | 'catalog-edit' | 'catalog-duplicate' | 'catalog-delete' | 'catalog-add-report' | 'catalog-baseline' | 'catalog-prune' | 'matrix-plan' | 'matrix-run' | 'pagination-plan' | 'pagination-run' | 'collection-import' | 'consumer-check' | 'consumer-plan' | 'consumer-run';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -24,6 +26,9 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'collection-import --input <relative> --format <postman|bruno> --contract <relative> --base-url <loopback>',
+  'consumer-check --input <relative.json> --contract <provider>',
+  'consumer-plan --config <scenario.json>; consumer-run --config <scenario.json> --created-at <ms> --approve <hash> --allow-network --json',
   'pagination-plan --config <relative.json>',
   'pagination-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --json',
   'matrix-plan --config <relative.json>',
@@ -46,6 +51,8 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'collection-import':['input','format','contract','base-url'],'consumer-check':['input','contract'],
+  'consumer-plan':['config'],'consumer-run':['config','created-at','approve','allow-network','json'],
   'pagination-plan':['config'],'pagination-run':['config','created-at','approve','allow-network','json'],
   'matrix-plan':['config'], 'matrix-run':['config','created-at','approve','allow-network','allow-identities','json'],
   'catalog-init':['catalog','write'], 'catalog-list':['catalog','query','tag'], 'catalog-get':['catalog','id'],
@@ -86,9 +93,20 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
   if (!parsed) return fail(2,'INVALID_ARGUMENTS; use --help');
   const {command,values} = parsed;
   if (signal.aborted) return fail(130,'CANCELLED');
-  if (command === 'scenario-plan' || command === 'scenario-run') {
-    if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
+  if (command === 'scenario-plan' || command === 'scenario-run'||command==='consumer-plan'||command==='consumer-run') {
+    if ((command === 'scenario-run'||command==='consumer-run') && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
+  }
+  if(command==='collection-import'||command==='consumer-check'){
+    const input=values.get('input'),contract=values.get('contract'),format=values.get('format'),baseUrl=values.get('base-url');
+    if(!workspaceRelative(input)||!workspaceRelative(contract))return fail(2,'INVALID_IMPORT_PATH');
+    try{
+      if(command==='collection-import'){
+        if(!format||!baseUrl)return fail(2,'MISSING_ARGUMENT');
+        const report=await importCollection(root,input,format,contract,baseUrl);if(signal.aborted)return fail(130,'CANCELLED');io.stdout(JSON.stringify(report,null,2)+'\n');return 0;
+      }
+      const report=await consumerCompatibility(root,input,contract);if(signal.aborted)return fail(130,'CANCELLED');io.stdout(JSON.stringify(report,null,2)+'\n');return report.exitCode;
+    }catch{return fail(2,'INVALID_IMPORT_OR_CONSUMER');}
   }
   if(command==='pagination-plan'||command==='pagination-run')return paginationCommand(command,values,root,io,signal,now);
   if(command==='matrix-plan'||command==='matrix-run')return matrixCommand(command,values,root,io,signal,now,alias=>process.env['CONTRACTIVO_TEST_TOKEN_'+alias.toUpperCase().replaceAll('-','_')]);

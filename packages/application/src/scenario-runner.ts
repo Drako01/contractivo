@@ -19,10 +19,11 @@ const hash = (text: string): string => createHash('sha256').update(text, 'utf8')
 type PreparedStep = Readonly<{ selected: SelectedStep; prepared: PreparedConfig; plan: ExecutionPlan; variants?:readonly Readonly<{value:string;plan:ExecutionPlan}>[] }>;
 export type PreparedScenario = Readonly<{ schemaVersion:1|2; sha256: string; configSha256: string; steps: readonly PreparedStep[]; omitted: readonly number[]; createdAt: number; expiresAt: number }>;
 type Row = ScenarioEvidenceRow;
-export async function prepareScenario(root: string, path: string, tag: string | undefined, createdAt: number): Promise<PreparedScenario> {
+export async function prepareScenario(root: string, path: string, tag: string | undefined, createdAt: number, consumer=false): Promise<PreparedScenario> {
   if (!workspaceRelative(path) || !path.endsWith('.json')) throw new Error('INVALID_SCENARIO');
   const source = await readWorkspaceText(root, resolve(root, path), 32768);
   const scenario = parseScenario(parseBoundedControlJson(source.text, 32768), workspaceRelative);
+  if(consumer&&scenario.schemaVersion!==1)throw new Error('INVALID_CONSUMER_SCENARIO');
   const selected = selectScenario(scenario, tag);
   const steps: PreparedStep[] = [];
   const captures=new Map<string,ScenarioCapture>();
@@ -30,6 +31,9 @@ export async function prepareScenario(root: string, path: string, tag: string | 
     const prepared = await prepareCliConfig(root, item.step.config);
     if (steps.length && prepared.environment.baseUrl !== steps[0].prepared.environment.baseUrl) throw new Error('MIXED_SCENARIO_TARGETS');
     const plan=cliExecutionPlan(prepared,createdAt);
+    if(consumer&&(!/^2[0-9]{2}$/u.test(plan.request.statusExpectation??'')||!plan.request.pointerExpectations?.length||
+      !prepared.inventory.content[plan.request.operationId]?.responses.some(r=>r.status===plan.request.statusExpectation)||
+      (steps.length>0&&plan.request.contractSha256!==steps[0].plan.request.contractSha256)))throw new Error('INVALID_CONSUMER_EXPECTATIONS');
     let variants:PreparedStep['variants'];
     if(item.step.bind){
       const bind=item.step.bind,rule=captures.get(bind.variable);
@@ -51,7 +55,7 @@ export async function prepareScenario(root: string, path: string, tag: string | 
   const configSha256 = hash(source.text);
   const omitted = scenario.steps.flatMap((_step, index) => selected.some((item) => item.index === index + 1) ? [] : [index + 1]);
   const sha256 = hash(JSON.stringify([scenario.schemaVersion, root, source.source, configSha256, tag ?? null, createdAt, SCENARIO_TIMEOUT_MS,
-    steps.map(({ selected, plan, variants }) => [selected.index, selected.prerequisite, plan.sha256,...(variants?[variants.map(variant=>variant.plan.sha256)]:[])]), omitted]));
+    steps.map(({ selected, plan, variants }) => [selected.index, selected.prerequisite, plan.sha256,...(variants?[variants.map(variant=>variant.plan.sha256)]:[])]), omitted,...(consumer?['consumer-verification']:[])]));
   return Object.freeze({ schemaVersion:scenario.schemaVersion, sha256, configSha256, steps: Object.freeze(steps), omitted: Object.freeze(omitted), createdAt, expiresAt: steps[0].plan.expiresAt });
 }
 export function scenarioReceipt(plan: PreparedScenario) {
@@ -66,12 +70,13 @@ export async function runScenarioCommand(command: string, values: ReadonlyMap<st
   const fail = (code: number, reason: string): number => { io.stderr('Contractivo: ' + reason + '\n'); return code; };
   const path = values.get('config'), tag = values.get('tag');
   if (!workspaceRelative(path)) return fail(2, 'INVALID_SCENARIO_PATH');
-  const running = command === 'scenario-run';
+  const consumer=command.startsWith('consumer-');
+  const running = command === 'scenario-run'||command==='consumer-run';
   const raw = values.get('created-at') ?? '', approval = values.get('approve') ?? '';
   if (running && (!values.has('allow-network') || !/^(?:0|[1-9]\d{0,15})$/u.test(raw) || !/^[a-f0-9]{64}$/u.test(approval))) return fail(4, 'EXPLICIT_PLAN_APPROVAL_REQUIRED');
   const createdAt = running ? Number(raw) : now();
   let plan: PreparedScenario;
-  try { plan = await prepareScenario(root, path, tag, createdAt); } catch { return fail(2, 'INVALID_SCENARIO'); }
+  try { plan = await prepareScenario(root, path, tag, createdAt,consumer); } catch { return fail(2, 'INVALID_SCENARIO'); }
   if (signal.aborted) return fail(130, 'CANCELLED');
   if (!allowed()) return fail(4, 'CONTEXT_CHANGED');
   if (!running) {
