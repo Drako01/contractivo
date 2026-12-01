@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 — 2026-11-30
+
+- Clarify environment setup and explicit saved-profile persistence in English, Spanish and Brazilian Portuguese.
+- Preserve the isolated VSIX staging, official 256px icon and packaged changelog validated in Quality.
+
 ## 0.1.1 — 2026-11-30
 
 - Use the official 256×256 PNG for the extension listing icon, independently of the Activity Bar symbol.
