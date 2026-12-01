@@ -1,8 +1,12 @@
+import { validBindingValue, safeObjectField } from './request-bindings.ts';
+import { pointerTokens } from './pointer-assertion.ts';
+export type ScenarioCapture = Readonly<{name:string;pointer:string;type:'string'|'integer'|'boolean';allowed:readonly string[]}>;
+export type ScenarioBinding = Readonly<{variable:string;in:'path'|'query';name:string}>;
 /** Bounded ordered scenario definitions. References must name earlier steps. */
 export const SCENARIO_LIMIT = 8;
 export const SCENARIO_TIMEOUT_MS = 120_000;
-export type ScenarioStep = Readonly<{ id: string; config: string; dependsOn: readonly string[]; tags: readonly string[] }>;
-export type Scenario = Readonly<{ schemaVersion: 1; steps: readonly ScenarioStep[] }>;
+export type ScenarioStep = Readonly<{ id: string; config: string; dependsOn: readonly string[]; tags: readonly string[]; capture?:ScenarioCapture; bind?:ScenarioBinding }>;
+export type Scenario = Readonly<{ schemaVersion: 1 | 2; steps: readonly ScenarioStep[] }>;
 export type SelectedStep = Readonly<{ index: number; step: ScenarioStep; prerequisite: boolean }>;
 export type StepOutcome = 'PASS' | 'FAIL' | 'INCONCLUSIVE' | 'BLOCKED' | 'CANCELLED';
 const token = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,31}$/u.test(value);
@@ -18,19 +22,39 @@ function tokens(raw: unknown): readonly string[] {
 }
 export function parseScenario(raw: unknown, validPath: (value: unknown) => value is string): Scenario {
   const value = dict(raw);
-  if (Object.keys(value).length !== 2 || value.schemaVersion !== 1 || !Array.isArray(value.steps) ||
+  if (Object.keys(value).length !== 2 || (value.schemaVersion !== 1 && value.schemaVersion !== 2) || !Array.isArray(value.steps) ||
       value.steps.length < 1 || value.steps.length > SCENARIO_LIMIT) return invalid();
   const seen = new Set<string>();
+  const captures=new Map<string,{step:string;capture:ScenarioCapture}>();
   const steps = value.steps.map((entry: unknown): ScenarioStep => {
     const step = dict(entry);
-    if (Object.keys(step).some((key) => !['id', 'config', 'dependsOn', 'tags'].includes(key)) ||
+    if (Object.keys(step).some((key) => !['id', 'config', 'dependsOn', 'tags', ...(value.schemaVersion===2?['capture','bind']:[])].includes(key)) ||
         !token(step.id) || seen.has(step.id) || !validPath(step.config) || !step.config.endsWith('.json')) return invalid();
     const dependsOn = tokens(step.dependsOn), tags = tokens(step.tags);
     if (dependsOn.some((id) => !seen.has(id))) return invalid();
+    let capture:ScenarioCapture|undefined,bind:ScenarioBinding|undefined;
+    if(step.bind!==undefined){
+      const b=dict(step.bind);
+      if(Object.keys(b).length!==3||!token(b.variable)||!safeObjectField(b.name)||(b.in!=='path'&&b.in!=='query'))return invalid();
+      const source=captures.get(b.variable);
+      if(!source||!dependsOn.includes(source.step))return invalid();
+      bind=Object.freeze({variable:b.variable,in:b.in,name:b.name});
+    }
+    if(step.capture!==undefined){
+      const c=dict(step.capture);
+      if(Object.keys(c).length!==4||!token(c.name)||!safeObjectField(c.name)||captures.has(c.name)||
+        typeof c.pointer!=='string'||pointerTokens(c.pointer)===undefined||
+        !pointerTokens(c.pointer)!.every(part=>safeObjectField(part)||/^(?:0|[1-9][0-9]*)$/u.test(part))||
+        (c.type!=='string'&&c.type!=='integer'&&c.type!=='boolean')||!Array.isArray(c.allowed)||c.allowed.length<1||c.allowed.length>4||
+        !c.allowed.every(candidate=>validBindingValue(c.type as ScenarioCapture['type'],candidate))||
+        new Set(c.allowed).size!==c.allowed.length)return invalid();
+      capture=Object.freeze({name:c.name,pointer:c.pointer,type:c.type,allowed:Object.freeze([...c.allowed])});
+      captures.set(capture.name,{step:step.id,capture});
+    }
     seen.add(step.id);
-    return Object.freeze({ id: step.id, config: step.config, dependsOn, tags });
+    return Object.freeze({ id: step.id, config: step.config, dependsOn, tags,...(capture?{capture}:{}),...(bind?{bind}:{}) });
   });
-  return Object.freeze({ schemaVersion: 1, steps: Object.freeze(steps) });
+  return Object.freeze({ schemaVersion: value.schemaVersion, steps: Object.freeze(steps) });
 }
 export function selectScenario(scenario: Scenario, tag?: string): readonly SelectedStep[] {
   if (tag !== undefined && !token(tag)) return invalid();

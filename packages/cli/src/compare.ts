@@ -31,7 +31,7 @@ export async function compareCommand(command: string, values: ReadonlyMap<string
     if(command==='scenario-compare'){
       const [a,b,ap,bp]=await Promise.all([importScenarioEvidence(root,resolve(root,baseline)),importScenarioEvidence(root,resolve(root,current)),
         prepareScenario(root,config,values.get('tag'),beforeAt),prepareScenario(root,config,values.get('tag'),afterAt)]);
-      const equivalent=a.runId!==b.runId && matches(a,ap) && matches(b,bp) &&
+      const equivalent=a.schemaVersion===1&&b.schemaVersion===1&&ap.schemaVersion===1&&bp.schemaVersion===1&&a.runId!==b.runId && matches(a,ap) && matches(b,bp) &&
         ap.configSha256===bp.configSha256 && JSON.stringify(ap.omitted)===JSON.stringify(bp.omitted) &&
         ap.steps.length===bp.steps.length && ap.steps.every((step,i)=>step.selected.index===bp.steps[i].selected.index &&
           step.prepared.configSha256===bp.steps[i].prepared.configSha256 && step.plan.request.contractSha256===bp.steps[i].plan.request.contractSha256);

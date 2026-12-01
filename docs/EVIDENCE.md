@@ -88,3 +88,5 @@ Límite 128 KiB, UTF-8, claves y números canónicos, digest, informes individua
 ## Catálogo durable opt-in
 
 RF-12/22/24/25/27/34/38/39; RNF-08/09: catálogo JSON durable de raíz explícita, CRUD/import de definiciones, duplicación, búsqueda por ID/tag, lectura y retención de informes individuales/agregados redactados y baseline persistido no autenticado. Escritura explícita con lease SHA-256 exacto, lock exclusivo, temp fsync y rename/link atómico, sin sobrescritura inicial ni fallback; rechazo de symlink, conflictos y corrupción. Máximo 32 escenarios/32 reportes/1 MiB y retención 30 días. CLI funcional, no restaura autorización ni claves HMAC; comparación de persistidos exige atestación explícita. UI integrada de catálogo y hardening de filesystem concurrente/plataformas siguen pendientes. Tests NOT RUN/PENDING.
+
+Scenario-run v2 conserva estructura v1 y cambia versión/limitaciones; permite motivos `captureUnavailable`, `capturedReviewedValue` y `variableUnavailable` con semántica reconciliada. No se exporta valor capturado ni índice de variante; hash del request observado no autentica procedencia. Comparación CLI v2 bloqueada conservadoramente.

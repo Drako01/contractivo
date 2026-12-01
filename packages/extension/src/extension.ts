@@ -238,9 +238,9 @@ class ControlCenter implements vscode.Disposable {
       if(!current())return;
       // Exact values remain in the native confirmation only, never in the webview.
       const detail=[labels.planHash+': '+plan.sha256,labels.scenarioOmitted+': '+(plan.omitted.join(', ')||labels.none),
-        ...plan.steps.map(({selected,plan:request})=>[labels.scenarioStep+' '+selected.index+' · '+selected.step.id+' · '+request.request.method+' '+request.request.url,
+        ...plan.steps.map(({selected,plan:request,variants})=>[labels.scenarioStep+' '+selected.index+' · '+selected.step.id+' · '+request.request.method+' '+request.request.url,
           ...Object.entries(serializeRequestHeaders(request.request.bindings??[])??{}).map(([name,value])=>name+': '+value),
-          labels.planHash+': '+request.sha256, 'dependsOn: '+(selected.step.dependsOn.join(', ')||labels.none),labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
+          labels.planHash+': '+request.sha256, 'dependsOn: '+(selected.step.dependsOn.join(', ')||labels.none),...(selected.step.capture?['Capture: '+selected.step.capture.name+' '+selected.step.capture.pointer+' ('+selected.step.capture.type+'): '+selected.step.capture.allowed.join(', ')]:[]),...(variants?variants.map(variant=>'Variant: '+variant.plan.request.url+' · '+variant.plan.sha256):[]),labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
           labels.manualHeadersTitle+': '+headerExpectationsLabel(labels,request.request.headerExpectations),
           labels.manualBodyExpected+': '+bodyExpectationLabel(labels,request.request.bodyExpectation),
           labels.pointerTitle+': '+pointerExpectationsLabel(labels,request.request)].join('\n'))].join('\n\n');
