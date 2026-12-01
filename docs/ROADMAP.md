@@ -112,3 +112,11 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 
 - PR #70 Quality final PASS: SHA `92aa82a237b958e65e6fa844a9380ba61cd1484d`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46549245307), 287 PASS/0 FAIL/0 SKIP, typecheck/build/Extension Host real trusted/restricted PASS; squash `8f808248a168b2f6a98f04030f012fc5777b8f2d`.
 - M8/M9, RF-40, RNF-04/06/10: workflow `publish.yml` basado en Vivativo, OIDC independiente por registro, autorización por cambio de versión vía PR o confirmación manual, candidato único con matriz reutilizable, smoke de VSIX instalado, SHA-256/SBOM/commit y attestation, publicación Marketplace/Open VSX y GitHub Release tras registros solicitados. Tests offline de autorización y huella; docs/RELEASE.md y CHANGELOG.md. Versión sin cambios; candidato/release real, configuración OIDC, disponibilidad y aprobación manual NOT RUN/PENDING. No implica cierre de REST ni publicación. README y branding intactos.
+
+
+## Control Center — refresh visual
+
+- Quality final PR #71: 290 PASS/0 FAIL/0 SKIP, frozen install, typecheck, build y Extension Host trusted/restricted PASS; [Quality](https://github.com/Drako01/contractivo/actions/runs/46549988058), squash `c764a658f2900b23e01b189c9b88fd95de15b2e4`.
+- RF-26/33/40, RNF-05: sistema visual compartido inspirado en Vivativo, botones con superficies sólidas y borde, iconografía SVG local y decorativa, estados vacíos, títulos localizados, orden contrato → revisión, adaptación responsive y preferencias de contraste/movimiento. README orientado al producto con dos previews vectoriales identificadas como conceptuales. Pruebas de render y bridge; CI PENDING. Capturas reales, contraste medido, foco interactivo, 320px/200% y revisión visual humana pendientes; no cerrar gate visual ni release por este cambio.
+
+- PR #72 Quality inicial [FAIL](https://github.com/Drako01/contractivo/actions/runs/46552525656), 290 PASS/1 suite FAIL: expresión regular mal escapada en el nuevo test visual. Typecheck PASS; se sustituye por dos comprobaciones literales equivalentes sin desactivar cobertura; nuevo CI PENDING.
