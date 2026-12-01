@@ -21,6 +21,10 @@ Autor: Alejandro Daniel Di Stefano · [ArmoTuSitio.com.ar](https://armotusitio.c
 
 Un clic en el icono de Contractivo de la Activity Bar abre o enfoca directamente el Control Center en el área central de desarrollo, nunca en la barra lateral. [Vivativo](https://github.com/Drako01/vivativo) es la referencia de diseño y UX/UI.
 
+![Vista conceptual de Contractivo](../branding/assets/previews/control-center-es.svg)
+
+*Vista ilustrativa del diseño, no una captura de ejecución.*
+
 ### Seguridad y disponibilidad
 
 Contractivo se orienta a verificaciones reproducibles en entornos de prueba expresamente autorizados, con límites, consentimiento y evidencia redactada. El alcance de producto no equivale a una certificación de disponibilidad: consultá el [checklist](ACCEPTANCE_CHECKLIST.md) para el estado de publicación y la [guía de desarrollo](DEVELOPMENT.md) para evaluación local.

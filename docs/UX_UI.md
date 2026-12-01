@@ -64,3 +64,8 @@ RF-12/24/25/26/33/35/38/39: Control Center central con selección nativa de esce
 ### Advanced verification
 
 RF-13/14/15/16/17/26/33/34/39: Control Center integra acciones nativas localizadas EN/ES/PT-BR para lifecycle, matriz y CRUD de catálogo; doble confirmación de limpieza, revisión de plan exacto, progreso/cancelación, resultado redactado copiable y guardas de root/trust. Tokens sintéticos por alias en SecretStorage con clave por raíz; se almacenan/eliminan por acción explícita y solo se leen después de aprobación de matriz. Webview recibe únicamente botones sin datos sensibles. CI pendiente; pruebas interactivas reales manuales pendientes.
+
+
+## Refresh visual del Control Center
+
+Referencia: mockup aprobado por owner, con identidad oficial preservada y estilos funcionales inspirados en Vivativo. Botones con superficie y borde inequívocos, iconos locales sin etiquetas duplicadas, tarjetas adaptativas, estados textuales, contraste y foco. Las previews de README son ilustrativas; la aceptación comercial requiere capturas reales. No modificar el bridge ni el consentimiento para mejorar estética.

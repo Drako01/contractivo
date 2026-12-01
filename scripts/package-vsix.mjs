@@ -14,7 +14,9 @@ try{
   for(const name of ['icon.png','activity-bar.svg'])await copyFile(join(extension,'assets',name),join(stage,'assets',name));
   await copyFile(join(extension,'dist/extension.cjs'),join(stage,'dist/extension.cjs'));
   await copyFile(join(root,'LICENSE'),join(stage,'LICENSE'));
-  await writeFile(join(stage,'README.md'),'# Contractivo\n\nLocal-first REST contract verification and redacted evidence for Visual Studio Code. Review exact plans before executing synthetic disposable tests. By [ArmoTuSitio](https://armotusitio.com.ar).\n\n[Source and documentation](https://github.com/Drako01/contractivo).\n');
+  const productReadme=await readFile(join(root,'README.md'),'utf8');
+  const marketplaceReadme=productReadme.slice(productReadme.indexOf('Contractivo is a local-first')).replace(/!\[[^\]]*\]\([^)]*\)\n?/gu,'').replace(/^\*Illustrative.*\*\n?/gmu,'').replace(/\]\(docs\//gu,'](https://github.com/Drako01/contractivo/blob/main/docs/').replace(/\]\(LICENSE\)/gu,'](https://github.com/Drako01/contractivo/blob/main/LICENSE)');
+  await writeFile(join(stage,'README.md'),'# Contractivo\n\n'+marketplaceReadme);
   const yaml=join(root,'packages/adapters/node_modules/yaml');
   const dependency=JSON.parse(await readFile(join(yaml,'package.json'),'utf8'));
   await copyFile(join(yaml,'LICENSE'),join(stage,'THIRD-PARTY-yaml-LICENSE'));
