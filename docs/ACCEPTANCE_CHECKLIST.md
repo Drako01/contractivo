@@ -482,3 +482,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - Owner autoriza incremento 0.1.1 y prueba de publicación por merge. Manifest apunta a PNG canónico 256×256; asset anterior 128×128 tenía cabecera PNG válida, por lo que la ficha Open VSX Deactivated sin latest no demuestra defecto del paquete. Allowlist `files`, verificación de identidad/PNG/dimensiones/bytes canónicos antes de packaging y comprobación en VSIX instalado; tests negativos. CI PENDING.
 - Open VSX: captura owner muestra Deactivated y sin Trusted Publisher. Configurar OIDC cuando exista versión activa; no se acreditó disponibilidad de tiendas ni se cierran gates visuales/manuales. Workflow publish mantiene controles y no usa PAT persistente.
+
+
+## Corrección del empaquetado 0.1.1
+
+- Owner reporta en Windows Node 24.22.3: VSCE 3.2.0 rechaza patrones README.md/CHANGELOG.md por normalización de nombres; el cleanup EBUSY enmascara el error inicial. Se eliminan únicamente esos patrones (VSCE incluye ambos automáticamente), se conservan los documentos en staging, reintentos de limpieza y warning no enmascarante. Quality PR ahora empaqueta VSIX real y verifica presencia de ambos documentos e icono canónico byte por byte; test de regresión de manifest. No se incrementa versión: el fallo reportado no produjo VSIX. CI PENDING; disponibilidad de registros no acreditada.

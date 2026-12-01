@@ -39,4 +39,8 @@ try{
   await writeFile(vsix+'.sha256',sha+'  '+basename(vsix)+'\n');
   await writeFile(join(out,'sbom.cdx.json'),JSON.stringify({bomFormat:'CycloneDX',specVersion:'1.5',version:1,metadata:{component:{type:'application',name:manifest.name,version:manifest.version,licenses:[{license:{id:'MIT'}}],hashes:[{alg:'SHA-256',content:sha}]}},components:[{type:'library',name:'yaml',version:dependency.version,purl:'pkg:npm/yaml@'+dependency.version,licenses:[{license:{id:dependency.license}}]}]},null,2)+'\n');
   console.log('Candidate only; no publish action: '+vsix);
-}finally{await rm(stage,{recursive:true,force:true});}
+}finally{
+  // Windows antivirus and child processes may briefly retain handles. Do not mask the packaging error.
+  try{await rm(stage,{recursive:true,force:true,maxRetries:10,retryDelay:250});}
+  catch(error){console.warn('Temporary VSIX staging cleanup failed:',error.code??'UNKNOWN');}
+}

@@ -19,3 +19,8 @@ test('packaging icon gate rejects missing, wrong, malformed and noncanonical ima
     assert.throws(()=>validateMarketplaceIcon(m,png,master));
   }
 });
+
+// VSCE automatically includes and normalizes these Markdown filenames.
+test('VSCE special documentation files are not duplicated in the explicit include patterns',()=>{
+  for(const name of ['readme.md','changelog.md'])assert.ok(!manifest.files.some(pattern=>pattern.toLowerCase()===name));
+});
