@@ -10,19 +10,21 @@ import { localEnvironment } from '../../core/src/environment.ts';
 import type { LocalEnvironment } from '../../core/src/environment.ts';
 import { normalizeBindings } from '../../core/src/request-bindings.ts';
 import type { RequestBinding } from '../../core/src/request-bindings.ts';
-import { isBodyExpectation, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
-import type { RequestPreview, BodyExpectation } from '../../core/src/request-preview.ts';
+import { isDisposableMutation, isBodyExpectation, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
+import type { RequestPreview, BodyExpectation, RequestMethod } from '../../core/src/request-preview.ts';
 import { isStatusExpectation } from '../../core/src/manual-status-assertion.ts';
 import { isHeaderExpectations } from '../../core/src/manual-header-assertion.ts';
 import type { HeaderExpectation } from '../../core/src/manual-header-assertion.ts';
 import { isPointerExpectation } from '../../core/src/pointer-assertion.ts';
 import type { PointerExpectation } from '../../core/src/pointer-assertion.ts';
+import { validSyntheticJsonBody } from '../../core/src/request-json-body.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 
 const MAX_CONFIG_BYTES = 32768;
 type Dict = Record<string, unknown>;
 export type CliConfig = Readonly<{
-  schemaVersion: 1; contract: string; baseUrl: string; method: 'GET' | 'HEAD'; path: string;
+  schemaVersion: 1 | 2; contract: string; baseUrl: string; method: RequestMethod; path: string;
+  disposable?: true; jsonBody?: string;
   bindings?: readonly RequestBinding[]; statusExpectation?: string; bodyExpectation?: BodyExpectation;
   headerExpectations?: readonly HeaderExpectation[]; pointerExpectations?: readonly PointerExpectation[];
 }>;
@@ -39,15 +41,18 @@ export function workspaceRelative(value: unknown): value is string {
     !/[\\:\u0000-\u001f\u007f]/u.test(value) &&
     value.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..' && !part.endsWith(' ') && !part.endsWith('.'));
 }
-export function parseCliConfig(input: string): CliConfig {
+export function parseCliConfig(input: string, allowMutation = false): CliConfig {
   let raw: unknown;
   try { raw = parseBoundedControlJson(input, MAX_CONFIG_BYTES); } catch { return invalid(); }
   const item = object(raw);
   const required = ['schemaVersion','contract','baseUrl','method','path'];
-  const allowed = [...required,'bindings','statusExpectation','bodyExpectation','headerExpectations','pointerExpectations'];
+  const mutation = isDisposableMutation(item.method);
+  const allowed = [...required,'bindings','statusExpectation','bodyExpectation','headerExpectations','pointerExpectations', ...(mutation ? ['disposable','jsonBody'] : [])];
   if (required.some((key) => !Object.hasOwn(item,key)) || Object.keys(item).some((key) => !allowed.includes(key)) ||
-      item.schemaVersion !== 1 || !workspaceRelative(item.contract) ||
-      typeof item.baseUrl !== 'string' || (item.method !== 'GET' && item.method !== 'HEAD') ||
+      (mutation ? !allowMutation || item.schemaVersion !== 2 || item.disposable !== true ||
+        (item.method === 'DELETE' ? item.jsonBody !== undefined : !validSyntheticJsonBody(item.jsonBody)) :
+        item.schemaVersion !== 1 || (item.method !== 'GET' && item.method !== 'HEAD')) || !workspaceRelative(item.contract) ||
+      typeof item.baseUrl !== 'string' ||
       typeof item.path !== 'string' || !item.path.startsWith('/') || item.path.length > 2048) return invalid();
   let environment: LocalEnvironment;
   try { environment = localEnvironment(item.baseUrl); } catch { return invalid(); }
@@ -63,7 +68,9 @@ export function parseCliConfig(input: string): CliConfig {
     if (new Set(keys).size !== keys.length) return invalid();
   }
   return Object.freeze({
-    schemaVersion: 1, contract: item.contract, baseUrl: environment.baseUrl, method: item.method, path: item.path,
+    schemaVersion: mutation ? 2 : 1, contract: item.contract, baseUrl: environment.baseUrl, method: item.method as RequestMethod, path: item.path,
+    ...(mutation ? { disposable: true as const } : {}),
+    ...(typeof item.jsonBody === 'string' ? {jsonBody:item.jsonBody} : {}),
     ...(bindings === undefined ? {} : { bindings }),
     ...(item.statusExpectation === undefined ? {} : { statusExpectation: item.statusExpectation }),
     ...(item.bodyExpectation === undefined ? {} : { bodyExpectation: item.bodyExpectation }),
@@ -71,18 +78,18 @@ export function parseCliConfig(input: string): CliConfig {
     ...(pointerExpectations === undefined ? {} : { pointerExpectations }),
   });
 }
-export async function prepareCliConfig(root: string, configPath: string): Promise<PreparedConfig> {
+export async function prepareCliConfig(root: string, configPath: string, allowMutation = false): Promise<PreparedConfig> {
   if (!workspaceRelative(configPath) || !configPath.endsWith('.json')) return invalid();
   const source = await readWorkspaceText(root, resolve(root,configPath), MAX_CONFIG_BYTES);
-  const config = parseCliConfig(source.text);
+  const config = parseCliConfig(source.text,allowMutation);
   const inventory = await importWorkspaceContract(root,resolve(root,config.contract));
   if (inventory.diagnostics.length) throw new Error('INCOMPLETE_CONTRACT');
   const environment = localEnvironment(config.baseUrl);
   const operation = inventory.operations.find((op) => op.method === config.method && op.path === config.path);
   if (!operation) return invalid();
-  const preview = config.bindings === undefined
+  const preview = config.bindings === undefined && !isDisposableMutation(config.method)
     ? availableRequestPreviews(inventory,environment).find((candidate) => candidate.operationId === operation.id)
-    : boundRequestPreview(inventory,environment,operation.id,config.bindings);
+    : boundRequestPreview(inventory,environment,operation.id,config.bindings ?? [],config.jsonBody);
   if (!preview || preview.method !== config.method) return invalid();
   const configured: RequestPreview = Object.freeze({
     ...preview,

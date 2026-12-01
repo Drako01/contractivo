@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #64 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #65 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames, dependentSchemas y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Parcial: DSL secuencial GET/HEAD con dependencias y selección, CI pendiente | Variables y dependencias fallidas bloquean | M3 |
-| RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
+| RF-13 Cleanup | Parcial: lifecycle sintético estático con cleanup y observación de ausencia candidato | Solo fixture, cleanup residual reportado | M3 |
 | RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
 | RF-15 RBAC | Pendiente | Controles positivo/negativo y 500 no denegación | M4 |
 | RF-16 Tenant | Pendiente | A/B sintético con propiedad conocida | M4 |
@@ -24,7 +24,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-18 Idempotencia | Pendiente | Replay acotado y efecto único observable | M4 |
 | RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
 | RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
-| RF-21 Invariantes | Pendiente | Transición válida/inválida + lectura posterior | M3 |
+| RF-21 Invariantes | Parcial: precondición y lectura posterior de lifecycle candidato | Transición válida/inválida + lectura posterior | M3 |
 | RF-22 Baseline | Parcial: selección de baseline local volátil | Digest y selección explícita | M5 |
 | RF-23 Compare | Parcial: comparación local GET/HEAD con configuración exacta | Comparables y cambios de expectativa | M5 |
 | RF-24 History | Parcial: historial volátil e importación revisada | Retención, corrupción y proyecto aislado | M5 |
@@ -42,7 +42,7 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Parcial: tag, cierre de dependencias y omitidos explícitos en CLI | Filtros y omitidos explícitos | M3 |
-| RF-39 Privacidad | Pendiente | Canary, redaction y export preview | M2/M5 |
+| RF-39 Privacidad | Parcial: reportes redactados, canarios y revisión de exportación | Canary, redaction y export preview | M2/M5 |
 | RF-40 Onboarding | Pendiente | Guía, demo local, install real | M7 |
 
 ## Control de continuidad
@@ -397,3 +397,8 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-12/24/25/26/33/35/38/39: Control Center central con selección nativa de escenario JSON, tag opcional, revisión exacta de requests y aserciones en modal, consentimiento por hash, cancelación nativa y revalidación de contexto antes de IO. Importación de agregado con revisión de procedencia no autenticada, último reporte por root en memoria, purga por trust/root, resumen sin valores en webview, exportación revisada JSON/Markdown/JUnit o clipboard, textos EN/ES/PT-BR. Motor compartido en application, wrappers CLI compatibles. Gate de UI real interactiva y persistencia siguen pendientes.
 
 - RF-02/06/27/31/35/39: generación offline reproducible por seed uint32 y máximo 8 candidatos GET/HEAD literales con un único status 2xx exacto declarado, sin elegir resultados ambiguos, sin parámetros, sin ejemplos, sin tráfico ni autorización, reporte de elegibles/excluidos y configuraciones revisables. Solo positivos, negativos y fixture generation avanzados pendientes. CI NOT RUN/PENDING para el nuevo SHA.
+
+## Cierre REST — lifecycle y cleanup
+
+- PR #65 Quality PASS, SHA `c4c5610ea6f1a638be807b898e03af84f3378a6d`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46540990816), squash `f5032ab6497cc50b37132187576d75c25fc9f682`.
+- RF-06/07/08/12/13/21/27/35/39: lifecycle CLI separado para fixture sintética estática: precondición GET 404, POST opt-in contractual, lectura 200, DELETE opt-in y observación final GET 404 del mismo recurso, mismo contrato/destino; hash exacto de las cinco configs, opt-in de red/mutación/cleanup, relectura antes de cada IO, cleanup una vez incluso ante fallo de creación, residuo desconocido ante ausencia no verificada. Config v2 de mutación solo habilitada en lifecycle; CLI/escenarios v1 conservan solo lectura. Sin autorización por defecto ni tráfico externo. Pruebas HTTP real NOT RUN/PENDING; no variables dinámicas ni cleanup tras cancelación/contexto inválido.

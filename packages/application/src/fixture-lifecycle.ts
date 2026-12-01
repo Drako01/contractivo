@@ -1,0 +1,99 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+import { parseBoundedControlJson } from '../../adapters/src/bounded-json.ts';
+import { readWorkspaceText } from '../../adapters/src/workspace-text.ts';
+import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts';
+import { recordRun } from '../../adapters/src/run-evidence.ts';
+import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
+import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
+import type { RunEvidence } from '../../core/src/run-evidence.ts';
+import { prepareCliConfig,cliExecutionPlan,workspaceRelative } from './local-request-config.ts';
+import type { PreparedConfig } from './local-request-config.ts';
+
+const phases=['precondition','create','verify','cleanup','absence'] as const;
+type Phase=typeof phases[number];
+type Step=Readonly<{phase:Phase;prepared:PreparedConfig;plan:ExecutionPlan}>;
+type Row=Readonly<{phase:Phase;outcome:'PASS'|'FAIL'|'INCONCLUSIVE'|'BLOCKED'|'CANCELLED';reason:string;evidence?:RunEvidence}>;
+type IO=Readonly<{stdout:(value:string)=>void;stderr:(value:string)=>void}>;
+const hash=(input:string)=>createHash('sha256').update(input,'utf8').digest('hex');
+export async function prepareFixture(root:string,path:string,createdAt:number){
+  if(!workspaceRelative(path)||!path.endsWith('.json'))throw new Error('INVALID_FIXTURE');
+  const source=await readWorkspaceText(root,resolve(root,path),32768);
+  const raw=parseBoundedControlJson(source.text,32768);
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('INVALID_FIXTURE');
+  const item=raw as Record<string,unknown>;
+  if(Object.keys(item).length!==7||item.schemaVersion!==1||item.disposable!==true||
+     Object.keys(item).some(key=>!['schemaVersion','disposable',...phases].includes(key)))throw new Error('INVALID_FIXTURE');
+  const steps:Step[]=[];
+  for(const phase of phases){
+    const config=item[phase];
+    if(!workspaceRelative(config))throw new Error('INVALID_FIXTURE');
+    const prepared=await prepareCliConfig(root,config,true);
+    steps.push(Object.freeze({phase,prepared,plan:cliExecutionPlan(prepared,createdAt)}));
+  }
+  const [pre,create,verify,cleanup,absence]=steps.map(step=>step.plan.request);
+  if(pre.method!=='GET'||pre.statusExpectation!=='404'||create.method!=='POST'||!['200','201'].includes(create.statusExpectation??'')||
+    verify.method!=='GET'||verify.statusExpectation!=='200'||cleanup.method!=='DELETE'||!['204','200','404'].includes(cleanup.statusExpectation??'')||
+    absence.method!=='GET'||absence.statusExpectation!=='404'||pre.url!==verify.url||pre.url!==cleanup.url||pre.url!==absence.url||
+    steps.some(step=>step.plan.baseUrl!==steps[0].plan.baseUrl||step.plan.request.contractSha256!==pre.contractSha256))throw new Error('INVALID_FIXTURE_POLICY');
+  const sha256=hash(JSON.stringify([1,root,source.source,hash(source.text),createdAt,steps.map(step=>[step.phase,step.plan.sha256])]));
+  return Object.freeze({steps:Object.freeze(steps),sha256,createdAt,expiresAt:steps[0].plan.expiresAt});
+}
+export async function fixtureCommand(command:string,values:ReadonlyMap<string,string>,root:string,io:IO,signal:AbortSignal,now:()=>number){
+  const fail=(code:number,reason:string)=>{io.stderr('Contractivo: '+reason+'\n');return code;};
+  const path=values.get('config');
+  if(!workspaceRelative(path))return fail(2,'INVALID_FIXTURE_PATH');
+  const run=command==='fixture-run',raw=values.get('created-at')??'',approved=values.get('approve')??'';
+  if(run&&(!values.has('allow-network')||!values.has('allow-mutation')||!values.has('confirm-cleanup')||
+    !values.has('json')||!/^(?:0|[1-9]\d{0,15})$/u.test(raw)||!(/^[a-f0-9]{64}$/u.test(approved))))return fail(4,'EXPLICIT_FIXTURE_APPROVAL_REQUIRED');
+  let prepared:Awaited<ReturnType<typeof prepareFixture>>;
+  try{prepared=await prepareFixture(root,path,run?Number(raw):now());}catch{return fail(2,'INVALID_FIXTURE');}
+  if(signal.aborted)return fail(130,'CANCELLED');
+  if(!run){
+    io.stdout(JSON.stringify({schemaVersion:1,kind:'fixture-plan-review',planSha256:prepared.sha256,createdAt:prepared.createdAt,expiresAt:prepared.expiresAt,
+      requestCount:5,steps:prepared.steps.map(step=>({phase:step.phase,method:step.plan.request.method,planSha256:step.plan.sha256})),
+      review:'Review all five exact configs and contract. Confirm disposable resource, matching create and cleanup resource, and residual risk.'},null,2)+'\n');
+    return 0;
+  }
+  const current=()=>now()>=prepared.createdAt&&now()<prepared.expiresAt;
+  if(approved!==prepared.sha256||!current())return fail(4,'STALE_OR_ALTERED_APPROVAL');
+  const startedAt=now(),deadline=AbortSignal.timeout(120000),combined=AbortSignal.any([signal,deadline]);
+  const rows:Row[]=[];
+  let attempted=false,blocked=false,precondition=false,absenceConfirmed=false;
+  for(const step of prepared.steps){
+    const phase=step.phase;
+    let row:Row;
+    if(signal.aborted)row={phase,outcome:'CANCELLED',reason:'cancelled'};
+    else if(deadline.aborted||blocked)row={phase,outcome:'BLOCKED',reason:blocked?'staleApproval':'runTimeout'};
+    else if(phase!=='precondition'&&(!precondition||(phase!=='create'&&!attempted)))row={phase,outcome:'BLOCKED',reason:'preconditionNotPassed'};
+    else {
+      let fresh:Awaited<ReturnType<typeof prepareFixture>>|undefined;
+      try{fresh=await prepareFixture(root,path,prepared.createdAt);}catch{/* fail closed */}
+      if(signal.aborted)row={phase,outcome:'CANCELLED',reason:'cancelled'};
+      else if(deadline.aborted)row={phase,outcome:'BLOCKED',reason:'runTimeout'};
+      else if(!fresh||fresh.sha256!==approved||!current()){blocked=true;row={phase,outcome:'BLOCKED',reason:'staleApproval'};}
+      else{
+        const next=fresh.steps.find(candidate=>candidate.phase===phase)!;
+        if(phase==='create')attempted=true;
+        const start=now();
+        try{
+          const result=await executeDeclaredAssertions(next.prepared.inventory,step.plan,combined);
+          const evidence=recordRun(step.plan,result,start,Math.max(start,now()),randomBytes(32)).report;
+          const gate=strictEvidenceGate(evidence);
+          if(gate.exitCode===4)blocked=true;
+          const outcome=signal.aborted?'CANCELLED':deadline.aborted?'INCONCLUSIVE':gate.exitCode===0?'PASS':gate.exitCode===1?'FAIL':gate.exitCode===4?'BLOCKED':'INCONCLUSIVE';
+          row={phase,outcome,reason:signal.aborted?'cancelled':deadline.aborted?'runTimeout':gate.reason,evidence};
+        }catch{row={phase,outcome:'INCONCLUSIVE',reason:'operationalError'};}
+      }
+    }
+    if(phase==='precondition')precondition=row.outcome==='PASS';
+    if(phase==='absence')absenceConfirmed=row.outcome==='PASS';
+    rows.push(row);
+  }
+  const residue=attempted?(absenceConfirmed?'absence-observed':'unknown'):'not-created-by-run';
+  const exitCode=signal.aborted?130:blocked?4:rows.some(row=>row.outcome==='FAIL')?1:rows.every(row=>row.outcome==='PASS')&&absenceConfirmed?0:3;
+  const body={schemaVersion:1,kind:'fixture-lifecycle',runId:randomBytes(16).toString('hex'),planSha256:prepared.sha256,startedAt,finishedAt:Math.max(startedAt,now()),
+    steps:rows,residue,exitCode,limitations:['static synthetic resource; matching create and cleanup attested by operator','cleanup attempted once only after create attempt and valid context','absence observation does not prove internal rollback']};
+  io.stdout(JSON.stringify({...body,digest:hash(JSON.stringify(body))},null,2)+'\n');
+  return exitCode;
+}

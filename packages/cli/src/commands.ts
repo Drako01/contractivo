@@ -6,13 +6,14 @@ import { executeDeclaredAssertions } from '../../adapters/src/http-assertions.ts
 import { isCurrentPlan } from '../../adapters/src/execution-plan.ts';
 import { strictEvidenceGate } from '../../core/src/evidence-gate.ts';
 import { importScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { fixtureCommand } from '../../application/src/fixture-lifecycle.ts';
 import { generateCases } from '../../application/src/generate-cases.ts';
 import { compareCommand } from './compare.ts';
 import { runScenarioCommand } from './scenario.ts';
 import { cliExecutionPlan, planReceipt, prepareCliConfig, workspaceRelative } from './config.ts';
 
 export type CliIO = Readonly<{ stdout: (text: string) => void; stderr: (text: string) => void }>;
-type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate';
+type Command = 'validate' | 'plan' | 'run' | 'report' | 'gate' | 'scenario-plan' | 'scenario-run' | 'scenario-report' | 'scenario-gate' | 'compare' | 'scenario-compare' | 'generate' | 'fixture-plan' | 'fixture-run';
 const usage = [
   'Contractivo CLI — single-request local REST verification',
   'validate --config <relative.json>',
@@ -20,6 +21,8 @@ const usage = [
   'run --config <relative.json> --created-at <milliseconds> --approve <planSha256> --allow-network --json',
   'scenario-plan --config <relative.json> [--tag <tag>]',
   'scenario-run --config <relative.json> [--tag <tag>] --created-at <milliseconds> --approve <planSha256> --allow-network --json',
+  'fixture-plan --config <relative.json>',
+  'fixture-run --config <relative.json> --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup --json',
   'generate --contract <relative.json|yaml> --base-url <loopback> --seed <integer> --limit <1-8>',
   'scenario-report --input <relative.json> --format <json|markdown|junit>',
   'scenario-gate --input <relative.json> --trust-report',
@@ -34,13 +37,14 @@ const usage = [
 const options: Record<Command, readonly string[]> = {
   validate:['config'],plan:['config'],run:['config','created-at','approve','allow-network','json'],
   report:['input','format'],gate:['input','trust-report'],
+  'fixture-plan':['config'], 'fixture-run':['config','created-at','approve','allow-network','allow-mutation','confirm-cleanup','json'],
   generate:['contract','base-url','seed','limit'],
   'scenario-report':['input','format'], 'scenario-gate':['input','trust-report'],
   compare:['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture'],
   'scenario-compare':['baseline','current','config','baseline-created-at','current-created-at','trust-report','equivalent-fixture','tag'],
   'scenario-plan':['config','tag'], 'scenario-run':['config','tag','created-at','approve','allow-network','json'],
 };
-const flags = new Set(['allow-network','json','trust-report','equivalent-fixture']);
+const flags = new Set(['allow-network','json','trust-report','equivalent-fixture','allow-mutation','confirm-cleanup']);
 function parseArgs(args: readonly string[]): {command:Command;values:Map<string,string>} | undefined {
   const command = args[0] as Command;
   if (!Object.hasOwn(options,command)) return undefined;
@@ -71,6 +75,7 @@ export async function runCli(args: readonly string[], root: string, io: CliIO, s
     if (command === 'scenario-run' && !values.has('json')) return fail(2,'MISSING_ARGUMENT');
     return runScenarioCommand(command,values,root,io,signal,now);
   }
+  if(command==='fixture-plan'||command==='fixture-run')return fixtureCommand(command,values,root,io,signal,now);
   if(command==='generate'){
     const contract=values.get('contract'),baseUrl=values.get('base-url'),seed=values.get('seed'),limit=values.get('limit');
     if(!workspaceRelative(contract)||!baseUrl||!seed||!limit||!/^(?:0|[1-9]\d*)$/u.test(seed)||!/^[1-8]$/u.test(limit))return fail(2,'INVALID_GENERATION_ARGUMENTS');

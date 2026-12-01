@@ -18,4 +18,4 @@ Actuá como Software Engineer responsable de completar Contractivo de manera pro
 
 ## Siguiente bloque
 
-M1: scaffold del monorepo, core, parser local, workspace trust, Control Center y fixture. No empezar por integraciones ni protocolos post-1.0. No confundir fundación documental con implementación. No trabajar en Persistivo desde este mandato.
+Mandato owner 30/11/2026: consolidar pendientes REST 1.0 en una rama amplia de cierre funcional, commits completos por responsabilidad y un único PR de máximo alcance coherente; no declarar terminado hasta evidencia real y reservar estabilización/release si corresponde. GraphQL/gRPC/AsyncAPI posteriores a REST 1.0. No trabajar en Persistivo.
