@@ -476,3 +476,9 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 
 - PR #72 final [Quality PASS](https://github.com/Drako01/contractivo/actions/runs/46552667060), SHA `4b86a7db7598e57b7313938e989e0ec420a2aa3f`, 292 PASS/0 FAIL/0 SKIP, typecheck/build y Extension Host 1.99.0 trusted/restricted PASS; squash `b4c2c7a1521c1ae9fc65f3a0fbd8c2b3051cd29a`.
 - Owner autoriza primera distribución 0.1.0. Manifest sin cambios; changelog preparado y empaquetado, ruta de dispatch manual. CI candidato PENDING; publicación, OIDC, capturas reales y gates manuales no acreditados. No cerrar checklist ni afirmar disponibilidad hasta evidencia real.
+
+
+## 0.1.1 — icono comercial y publicación automática
+
+- Owner autoriza incremento 0.1.1 y prueba de publicación por merge. Manifest apunta a PNG canónico 256×256; asset anterior 128×128 tenía cabecera PNG válida, por lo que la ficha Open VSX Deactivated sin latest no demuestra defecto del paquete. Allowlist `files`, verificación de identidad/PNG/dimensiones/bytes canónicos antes de packaging y comprobación en VSIX instalado; tests negativos. CI PENDING.
+- Open VSX: captura owner muestra Deactivated y sin Trusted Publisher. Configurar OIDC cuando exista versión activa; no se acreditó disponibilidad de tiendas ni se cierran gates visuales/manuales. Workflow publish mantiene controles y no usa PAT persistente.

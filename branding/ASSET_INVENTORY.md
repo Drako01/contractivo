@@ -6,7 +6,7 @@ All files in assets/ are original programmatically constructed vector or raster 
 | --- | --- | --- |
 | contractivo-icon.svg | SVG 100×100 | Canonical tile |
 | contractivo-icon-128.png | PNG 128×128 | Extension packaging candidate |
-| contractivo-icon-256.png | PNG 256×256 | README and distribution candidate |
+| contractivo-icon-256.png | PNG 256×256 | README and canonical registry icon (copied byte-for-byte into extension assets) |
 | contractivo-icon-512.png | PNG 512×512 | High-resolution icon |
 | contractivo-symbol.svg | SVG 100×100 | Dark surfaces |
 | contractivo-symbol-light.svg | SVG 100×100 | Light surfaces |
@@ -22,6 +22,6 @@ All files in assets/ are original programmatically constructed vector or raster 
 | control-center-concept.svg | SVG 1440×900 | UX concept; synthetic data |
 | ../tokens.json / ../tokens.css | Design tokens | Brand consistency |
 
-PNG icons are generated from the same geometric coordinates and colors as the master, with supersampled coverage; not screenshots. The marketing SVGs are editable source assets, not raster exports. Additional raster exports and visual review of rendered SVGs remain release tasks. Actual product screenshots cannot exist until the UI is implemented.
+PNG icons are generated from the same geometric coordinates and colors as the master, with supersampled coverage; not screenshots. The marketing SVGs are editable source assets, not raster exports. Additional raster exports and visual review of rendered SVGs remain release tasks. Conceptual previews remain labeled; actual product screenshots require capture from the Extension Host.
 
 Before publication: verify raster size/transparency, monochrome rendering and contrast in actual VS Code themes, safe clear space, text fallback, visual fidelity at 24/32/128px, package manifest icon and Activity Bar references; verify that no images violate registry rules. Do not label conceptual assets as live UI.

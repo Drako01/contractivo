@@ -2,7 +2,7 @@
   "name": "contractivo",
   "displayName": "Contractivo",
   "description": "%extension.description%",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "armotusitio",
   "author": {
     "name": "Alejandro Daniel Di Stefano",
@@ -19,7 +19,7 @@
   "categories": [
     "Other"
   ],
-  "icon": "assets/icon.png",
+  "icon": "assets/contractivo-icon-256.png",
   "main": "./dist/extension.cjs",
   "extensionKind": [
     "workspace"
@@ -61,5 +61,15 @@
       ]
     }
   },
-  "type": "module"
+  "type": "module",
+  "files": [
+    "dist/extension.cjs",
+    "assets/contractivo-icon-256.png",
+    "assets/activity-bar.svg",
+    "package.nls*.json",
+    "LICENSE*",
+    "THIRD-PARTY-yaml-LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ]
 }
