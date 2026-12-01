@@ -95,3 +95,7 @@ Fixture v3: campos v1 más update, verifyUpdated, reject. El runner repite verif
 ### Selective scenario and consumer execution
 
 `scenario-plan/run/compare` and `consumer-plan/run/compare` accept optional `--tag <tag>`, `--step <id>` and `--operation "GET /path"` (or HEAD). Filters intersect; the plan includes transitive prerequisites and explicit omitted indices. Operation selection reads bounded request configs offline; selectors are bound to the exact reviewed digest and revalidated before every request. Consumer mode is preserved on revalidation and cannot reuse ordinary scenario approval. `consumer-compare` reconstructs consumer-mode plans using the same timestamps/selectors and explicit report/fixture attestation, without network. Consumer verification remains explicit read-only synthetic loopback, not full Pact/schema-subtyping support.
+
+### Selective authorization matrix
+
+`matrix-plan/run` accept optional `--role`, `--tenant` and `--identity` actor filters. Filters intersect on denied cases, then include all required preceding owner and authenticated actor controls. A selection without denied cases is invalid. The exact selection and omitted indices are bound to the plan; only selected aliases are resolved. The Control Center accepts one equivalent filter. Selective evidence v2 explicitly lists omitted indices; v1 full-matrix evidence remains readable.

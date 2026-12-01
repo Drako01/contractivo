@@ -100,3 +100,9 @@ RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/tr
 
 - PR #68 Quality final PASS: SHA `15884b6bdbd5e15f61705fdd11be798f534085f5`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46548300599), 284 PASS/0 FAIL/0 SKIP, typecheck/build/Extension Host real trusted/restricted PASS, squash `da33122eddbe52999d9ac7f10809ada2f1d8d880`.
 - RF-07/12/26/27/28/33/36/38/39: selección intersecada por tag, ID de paso y operación GET/HEAD exacta; dependencias transitivas y omitidos explícitos; hash liga filtros y se revalida antes de cada IO. Selector nativo EN/ES/PT-BR en escenarios y consumidores. Corrección de revalidación consumer-mode, comando consumer-compare con reconstrucción offline y atestación explícita. Tests HTTP real de PASS, FAIL, regresión, aprobación cruzada bloqueada, selección y cero tráfico offline. CI NOT RUN/PENDING. No se acredita selección por rol en escenario autenticado, Pact completo, schema subtyping, DNS/TLS externo ni validación visual manual. README/branding intactos.
+
+
+## Continuidad REST — matriz de autorización selectiva
+
+- PR #69 Quality final PASS: SHA `d245a7a88ff6d99603bb3aad7b6df8306a8d17fe`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46548832113), 286 PASS/0 FAIL/0 SKIP, typecheck/build/Extension Host real trusted/restricted PASS, squash `754d997080baa79d02f5868e8f0dfd526342d192`.
+- RF-07/14/15/16/17/25/26/27/33/38/39: matriz selectiva por rol/tenant/identidad con cierre de controles positivos, hash de selección y revalidación, resolución mínima de secretos y limpieza ante bloqueo/cancelación; evidencia v2 con partición explícita de casos omitidos, export Markdown/JUnit/Vinculivo, v1 compatible. Selector nativo EN/ES/PT-BR; pruebas HTTP reales, privacidad, gates y validación de reporte. CI NOT RUN/PENDING. Sigue limitada a lectura loopback; no acredita mutaciones autenticadas, DNS/TLS externo ni aceptación manual. README/branding intactos.

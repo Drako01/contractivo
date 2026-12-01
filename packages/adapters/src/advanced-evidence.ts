@@ -19,8 +19,8 @@ const specifications={
 } as const;
 export type AdvancedKind=keyof typeof specifications;
 type Row=Readonly<{phase?:string;index?:number;kind?:string;outcome:string;reason:string;evidence?:RunEvidence}>;
-export type AdvancedEvidence=Readonly<{schemaVersion:1;kind:AdvancedKind;runId:string;planSha256:string;startedAt:number;finishedAt:number;
-  steps?:readonly Row[];pages?:readonly Row[];cases?:readonly Row[];residue?:string;expectedCount?:number;exitCode:0|1|3|4|130;limitations:readonly string[];digest:string}>;
+export type AdvancedEvidence=Readonly<{schemaVersion:1|2;kind:AdvancedKind;runId:string;planSha256:string;startedAt:number;finishedAt:number;
+  steps?:readonly Row[];pages?:readonly Row[];cases?:readonly Row[];omitted?:readonly number[];residue?:string;expectedCount?:number;exitCode:0|1|3|4|130;limitations:readonly string[];digest:string}>;
 export type AnyEvidence=RunEvidence|ScenarioEvidence|AdvancedEvidence;
 function invalid():never{throw new Error('INVALID_ADVANCED_EVIDENCE');}
 function object(raw:unknown):Record<string,unknown>{if(!raw||typeof raw!=='object'||Array.isArray(raw)||![Object.prototype,null].includes(Object.getPrototypeOf(raw)))return invalid();return raw as Record<string,unknown>;}
@@ -37,20 +37,32 @@ function cleanupEligible(e:RunEvidence){
 export function advancedRows(report:AdvancedEvidence):readonly Row[]{return report.steps??report.pages??report.cases??[];}
 export function validateAdvancedEvidence(raw:unknown):AdvancedEvidence{
   const item=object(raw),kind=item.kind;
-  if(item.schemaVersion!==1||!isAdvancedKind(kind))return invalid();
+  if(!isAdvancedKind(kind)||item.schemaVersion!==1&&!(item.schemaVersion===2&&kind==='authorization-matrix'))return invalid();
+  const selective=item.schemaVersion===2;
   const spec=specifications[kind],fixture=spec.phases.length>0,page=kind==='pagination-verification',key=fixture?'steps':page?'pages':'cases';
-  exact(item,['schemaVersion','kind','runId','planSha256','startedAt','finishedAt',key,...(fixture?['residue']:page?['expectedCount']:[]),'exitCode','limitations','digest']);
-  if(JSON.stringify(item.limitations)!==JSON.stringify(spec.limitations))return invalid();
+  exact(item,['schemaVersion','kind','runId','planSha256','startedAt','finishedAt',key,...(fixture?['residue']:page?['expectedCount']:selective?['omitted']:[]),'exitCode','limitations','digest']);
+  const limitations=selective?[...spec.limitations,'explicit filtered scope; omitted cases are not verified']:spec.limitations;
+  if(JSON.stringify(item.limitations)!==JSON.stringify(limitations))return invalid();
   const startedAt=integer(item.startedAt,0,8640000000000000),finishedAt=integer(item.finishedAt,startedAt,8640000000000000);
   const list=item[key];
-  if(!Array.isArray(list)|| (fixture?list.length!==spec.phases.length:list.length<(page?2:3)||list.length>8))return invalid();
+  if(!Array.isArray(list)|| (fixture?list.length!==spec.phases.length:list.length<(page||selective?2:3)||list.length>8))return invalid();
+  let omitted:readonly number[]|undefined;
+  let indices=list.map((_row,i)=>i+1);
+  if(selective){
+    if(!Array.isArray(item.omitted)||list.length+item.omitted.length<3||list.length+item.omitted.length>8)return invalid();
+    const total=list.length+item.omitted.length;
+    const values=item.omitted.map(value=>integer(value,1,total));
+    if(values.some((value,i)=>i>0&&value<=values[i-1]))return invalid();
+    omitted=Object.freeze(values);
+    indices=Array.from({length:total},(_value,i)=>i+1).filter(index=>!values.includes(index));
+  }
   const rows:readonly Row[]=Object.freeze(list.map((raw,i):Row=>{
     const row=object(raw),has=Object.hasOwn(row,'evidence'),outcome=row.outcome,reason=row.reason;
     exact(row,[...(fixture?['phase']:page?['index']:['index','kind']),'outcome','reason',...(has?['evidence']:[])]);
     if(typeof outcome!=='string'||!['PASS','FAIL','INCONCLUSIVE','BLOCKED','CANCELLED'].includes(outcome)||typeof reason!=='string')return invalid();
-    if(fixture?row.phase!==spec.phases[i]:row.index!==i+1)return invalid();
+    if(fixture?row.phase!==spec.phases[i]:row.index!==indices[i])return invalid();
     if(!fixture&&!page&&(typeof row.kind!=='string'||!['owner','rbac','crossTenant','anonymous','crossOwner'].includes(row.kind)))return invalid();
-    const label=fixture?{phase:row.phase as string}:page?{index:i+1}:{index:i+1,kind:row.kind as string};
+    const label=fixture?{phase:row.phase as string}:page?{index:indices[i]}:{index:indices[i],kind:row.kind as string};
     if(!has){
       const reasons:Record<string,string>={cancelled:'CANCELLED',staleApproval:'BLOCKED',runTimeout:'BLOCKED',operationalError:'INCONCLUSIVE',
         ...(fixture?{preconditionNotPassed:'BLOCKED'}:page?{previousPageNotPassed:'BLOCKED'}:{controlNotPassed:'BLOCKED'})};
@@ -77,6 +89,7 @@ export function validateAdvancedEvidence(raw:unknown):AdvancedEvidence{
     }
     return Object.freeze({...label,outcome,reason,evidence});
   }));
+  if(selective&&(!rows.some(row=>row.kind!=='owner')||rows.some((row,i)=>row.kind!=='owner'&&row.evidence&&rows.slice(0,i).filter(previous=>previous.kind==='owner'&&previous.outcome==='PASS').length<(row.kind==='anonymous'?1:2))))return invalid();
   const nested=rows.flatMap(row=>row.evidence?[row.evidence]:[]);
   if(new Set(nested.map(r=>r.runId)).size!==nested.length||nested.some((r,i)=>i>0&&r.startedAt<nested[i-1].finishedAt))return invalid();
   let residue:string|undefined,expectedCount:number|undefined;
@@ -98,8 +111,8 @@ export function validateAdvancedEvidence(raw:unknown):AdvancedEvidence{
   const expected=rows.some(r=>r.outcome==='CANCELLED')?130:blocked?4:rows.some(r=>r.outcome==='FAIL')?1:
     rows.every(r=>r.outcome==='PASS')&&(!fixture||residue==='absence-observed')?0:3;
   if(item.exitCode!==expected&&item.exitCode!==130)return invalid();
-  const body={schemaVersion:1 as const,kind,runId:hex(item.runId,32),planSha256:hex(item.planSha256,64),startedAt,finishedAt,
-    ...(fixture?{steps:rows,residue}:page?{pages:rows,expectedCount}:{cases:rows}),exitCode:item.exitCode as AdvancedEvidence['exitCode'],limitations:spec.limitations};
+  const body={schemaVersion:(selective?2:1) as 1|2,kind,runId:hex(item.runId,32),planSha256:hex(item.planSha256,64),startedAt,finishedAt,
+    ...(fixture?{steps:rows,residue}:page?{pages:rows,expectedCount}:{cases:rows,...(selective?{omitted}: {})}),exitCode:item.exitCode as AdvancedEvidence['exitCode'],limitations};
   const digest=hex(item.digest,64);
   if(createHash('sha256').update(JSON.stringify(body),'utf8').digest('hex')!==digest)return invalid();
   return Object.freeze({...body,digest});
@@ -116,21 +129,22 @@ export async function importAnyEvidence(root:string,path:string):Promise<AnyEvid
 export function renderAdvancedEvidence(input:AdvancedEvidence,format:EvidenceFormat):string{
   const report=validateAdvancedEvidence(input),rows=advancedRows(report);
   if(format==='json')return JSON.stringify(report,null,2)+'\n';
-  const names=rows.map((r,i)=>r.phase??'step-'+(i+1));
+  const names=rows.map((r,i)=>r.phase??'step-'+(r.index??i+1));
   if(format==='markdown')return ['# Contractivo — '+report.kind,'','Digest: '+report.digest,'Exit: '+report.exitCode,
-    ...(report.residue?['Residue: '+report.residue]:[]),'','| Step | Outcome | Reason |','| --- | --- | --- |',...rows.map((r,i)=>'| '+names[i]+' | '+r.outcome+' | '+r.reason+' |'),'','Limitations: '+report.limitations.join('; '),''].join('\n');
+    ...(report.residue?['Residue: '+report.residue]:[]),...(report.omitted?['Omitted cases: '+(report.omitted.join(', ')||'none')]:[]),'','| Step | Outcome | Reason |','| --- | --- | --- |',...rows.map((r,i)=>'| '+names[i]+' | '+r.outcome+' | '+r.reason+' |'),'','Limitations: '+report.limitations.join('; '),''].join('\n');
   if(format!=='junit')return invalid();
   const failures=rows.filter(r=>r.outcome==='FAIL').length,errors=rows.filter(r=>!['PASS','FAIL'].includes(r.outcome)).length;
   const terminal=report.exitCode!==0&&failures===0&&errors===0?1:0;
   const cases=rows.map((r,i)=>'<testcase classname="contractivo.advanced" name="'+names[i]+'">'+(r.outcome==='PASS'?'':r.outcome==='FAIL'?'<failure message="'+r.reason+'"/>':'<error message="'+r.reason+'"/>')+'</testcase>');
+  for(const index of report.omitted??[])cases.push('<testcase classname="contractivo.advanced" name="step-'+index+'"><skipped message="not selected"/></testcase>');
   if(terminal)cases.push('<testcase classname="contractivo.advanced" name="termination"><error message="nonzero exit"/></testcase>');
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="contractivo-advanced" tests="'+cases.length+'" failures="'+failures+'" errors="'+(errors+terminal)+'" skipped="0">\n'+cases.join('\n')+'\n</testsuite>\n';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="contractivo-advanced" tests="'+cases.length+'" failures="'+failures+'" errors="'+(errors+terminal)+'" skipped="'+(report.omitted?.length??0)+'">\n'+cases.join('\n')+'\n</testsuite>\n';
 }
 /** Exact envelope schema accepted by Vinculivo's normalizeEvidenceReport. No Git SHA inferred from digest. */
 export function vinculivoEnvelope(input:AnyEvidence){
   const report=validateAnyEvidence(input);
   const exit=report.kind==='single-request'?strictEvidenceGate(report).exitCode:report.exitCode;
-  const outcomes=report.kind==='single-request'?report.results.map(r=>r.verdict):report.kind==='scenario-run'?report.steps.map(r=>r.outcome):advancedRows(report).map(r=>r.outcome);
+  const outcomes=report.kind==='single-request'?report.results.map(r=>r.verdict):report.kind==='scenario-run'?report.steps.map(r=>r.outcome):[...advancedRows(report).map(r=>r.outcome),...(report.omitted??[]).map(()=> 'SKIP')];
   const counts=['PASS','FAIL','INCONCLUSIVE','BLOCKED','CANCELLED','SKIP','UNSUPPORTED'].map(v=>v+'='+outcomes.filter(o=>o===v).length).join(', ');
   return Object.freeze({schema:'vinculivo-evidence-v1',provider:'Contractivo',title:'Contractivo '+report.kind,
     summary:'Operator-provided report; not independently authenticated. Strict exit '+exit+'. '+counts+'. Report digest '+report.digest+'. Plan SHA-256 '+report.planSha256+'. Synthetic reviewed scope only; not a certification.'});
