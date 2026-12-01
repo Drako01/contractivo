@@ -491,3 +491,9 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - PR #75 Quality [FAIL](https://github.com/Drako01/contractivo/actions/runs/46554310529): 295 PASS/0 FAIL, typecheck/build PASS, VSIX generado (161.91 KB), gate de inspección detectó changelog ausente. VSCE incluye readme.md automáticamente pero changelog requiere patrón explícito en minúsculas. Se normaliza staging de ambos documentos y se incluye changelog.md explícitamente; gate real permanece intacto. Nuevo CI PENDING.
 
 - PR #75 job 142326005316: 295 PASS/0 FAIL, VSCE todavía rechazó changelog.md como patrón no usado. Se elimina `files` del manifest y se usa `.vscodeignore` en el staging aislado que ya copia exclusivamente los archivos de distribución; se conserva el changelog, el PNG canónico y el gate de inspección ZIP sin `--allow-unused-files-pattern`. Se ajusta el test de manifest; CI PENDING. No se afirma empaquetado exitoso hasta nuevo CI.
+
+
+## 0.1.2 — validación de publicación automática
+
+- PR #75 final [Quality PASS](https://github.com/Drako01/contractivo/actions/runs/46554738152), SHA `ab18a0abf499b221a97ae9a902aa31b800b20f05`, 295 PASS/0 FAIL/0 SKIP, typecheck/build, VSIX 0.1.1 (13 archivos, 162.69 KB), README/changelog/PNG 256px canónico verificados y Extension Host trusted/restricted PASS. Squash `364a8ae189f868198f97e6c34078a0cc0e1f6051`.
+- Owner confirma 0.1.1 publicada en Open VSX y autoriza publicación automática 0.1.2. Cambio acotado: aclarar configuración sin tráfico y persistencia explícita de perfiles en EN/ES/PT-BR; bump manifest y changelog, sin cambios al bridge, motores ni identidad. CI, publicación OIDC de ambas tiendas y GitHub Release PENDING; no se afirma que estén disponibles hasta verificar evidencia.
