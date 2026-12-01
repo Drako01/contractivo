@@ -18,6 +18,7 @@ import type { HeaderExpectation } from '../../core/src/manual-header-assertion.t
 import { isPointerExpectation } from '../../core/src/pointer-assertion.ts';
 import type { PointerExpectation } from '../../core/src/pointer-assertion.ts';
 import { validSyntheticJsonBody } from '../../core/src/request-json-body.ts';
+import type { TestIdentity } from '../../core/src/test-identity.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 
 const MAX_CONFIG_BYTES = 32768;
@@ -78,7 +79,7 @@ export function parseCliConfig(input: string, allowMutation = false): CliConfig 
     ...(pointerExpectations === undefined ? {} : { pointerExpectations }),
   });
 }
-export async function prepareCliConfig(root: string, configPath: string, allowMutation = false): Promise<PreparedConfig> {
+export async function prepareCliConfig(root: string, configPath: string, allowMutation = false,identity?:TestIdentity): Promise<PreparedConfig> {
   if (!workspaceRelative(configPath) || !configPath.endsWith('.json')) return invalid();
   const source = await readWorkspaceText(root, resolve(root,configPath), MAX_CONFIG_BYTES);
   const config = parseCliConfig(source.text,allowMutation);
@@ -88,8 +89,8 @@ export async function prepareCliConfig(root: string, configPath: string, allowMu
   const operation = inventory.operations.find((op) => op.method === config.method && op.path === config.path);
   if (!operation) return invalid();
   const preview = config.bindings === undefined && !isDisposableMutation(config.method)
-    ? availableRequestPreviews(inventory,environment).find((candidate) => candidate.operationId === operation.id)
-    : boundRequestPreview(inventory,environment,operation.id,config.bindings ?? [],config.jsonBody);
+    ? availableRequestPreviews(inventory,environment,identity).find((candidate) => candidate.operationId === operation.id)
+    : boundRequestPreview(inventory,environment,operation.id,config.bindings ?? [],config.jsonBody,identity);
   if (!preview || preview.method !== config.method) return invalid();
   const configured: RequestPreview = Object.freeze({
     ...preview,

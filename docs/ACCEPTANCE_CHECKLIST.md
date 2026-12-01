@@ -17,10 +17,10 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Parcial: DSL secuencial GET/HEAD con dependencias y selección, CI pendiente | Variables y dependencias fallidas bloquean | M3 |
 | RF-13 Cleanup | Parcial: lifecycle sintético estático con cleanup y observación de ausencia candidato | Solo fixture, cleanup residual reportado | M3 |
-| RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
-| RF-15 RBAC | Pendiente | Controles positivo/negativo y 500 no denegación | M4 |
-| RF-16 Tenant | Pendiente | A/B sintético con propiedad conocida | M4 |
-| RF-17 Ownership | Pendiente | Lectura/mutación autorizada según policy | M4 |
+| RF-14 Identidades | Parcial: bearer por alias CLI candidato | Tokens no llegan a webview/report | M4 |
+| RF-15 RBAC | Parcial: matriz de controles positivos y negativos explícitos candidato | Controles positivo/negativo y 500 no denegación | M4 |
+| RF-16 Tenant | Parcial: lectura cruzada de recurso conocido y controles candidato | A/B sintético con propiedad conocida | M4 |
+| RF-17 Ownership | Parcial: lectura owner/cross-owner y controles candidato | Lectura/mutación autorizada según policy | M4 |
 | RF-18 Idempotencia | Pendiente | Replay acotado y efecto único observable | M4 |
 | RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
 | RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
@@ -406,3 +406,5 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-12/22/24/25/27/34/38/39; RNF-08/09: catálogo JSON durable de raíz explícita, CRUD/import de definiciones, duplicación, búsqueda por ID/tag, lectura y retención de informes individuales/agregados redactados y baseline persistido no autenticado. Escritura explícita con lease SHA-256 exacto, lock exclusivo, temp fsync y rename/link atómico, sin sobrescritura inicial ni fallback; rechazo de symlink, conflictos y corrupción. Máximo 32 escenarios/32 reportes/1 MiB y retención 30 días. CLI funcional, no restaura autorización ni claves HMAC; comparación de persistidos exige atestación explícita. UI integrada de catálogo y hardening de filesystem concurrente/plataformas siguen pendientes. Tests NOT RUN/PENDING.
 
 - RF-06/07/12/21/26/27/33/35/38/39: DSL escenario v2 con captura tipada de un valor JSON Pointer entre hasta cuatro candidatos sintéticos preautorizados, dependencia directa obligatoria, binding escalar path/query de tipo contractual idéntico, precompilación de todas las variantes y hash conjunto. Captura transitoria únicamente tras PASS; valor ausente/no permitido genera INCONCLUSIVE y bloquea consumidores. UI nativa revisa variantes exactas; webview/evidencia no contienen valores. Evidencia v2 validada, comparación externa fail-closed por ahora. V1 y catálogo compatibles. Sin interpolación arbitraria, secretos, extracción libre ni mutaciones dinámicas. CI NOT RUN/PENDING.
+
+- RF-05/07/08/14/15/16/17/27/35/39: matriz read-only bearer en loopback, solo operación con x-contractivo-auth-test true y único HTTP bearer declarado; identidades/roles/tenants etiquetados, casos positivos owner, denegación explícita 403/404 o anónimo 401/403/404 con controles positivos previos de owner/recurso y actor. Tokens resueltos únicamente después de aprobación, env aliases en CLI, distintos y sintácticamente seguros; no retención en plan/reporte/webview, no redirects/retries ni 500 como denegación. Hash exacto, relectura antes de cada IO. UI SecretStorage y TLS externo pendientes. CI NOT RUN/PENDING.
