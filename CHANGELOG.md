@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-11-30
+
+- Use the official 256×256 PNG for the extension listing icon, independently of the Activity Bar symbol.
+- Explicit VSIX file allowlist, canonical asset validation before packaging and installed-package icon verification in release CI.
+- Automatic version-change publishing via the existing Trusted Publishing workflow, subject to registry authorization and activation.
+
 ## 0.1.0 — 2026-11-30
 
 Initial distribution of Contractivo for Visual Studio Code.

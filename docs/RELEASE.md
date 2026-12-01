@@ -7,7 +7,7 @@ Modelo de [Vivativo](https://github.com/Drako01/vivativo/blob/main/.github/workf
 1. En [Settings → Environments](https://github.com/Drako01/contractivo/settings/environments) crear `marketplace` y `open-vsx`, limitar deployments a `main` y configurar aprobación del owner donde esté disponible.
 2. En [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage), publisher `armotusitio`, comprobar nombre `contractivo` y configurar Trusted Publishing: owner `Drako01`, repo `contractivo`, workflow `publish.yml`, environment `marketplace`.
 3. En [Open VSX](https://open-vsx.org/user-settings/extensions), namespace `armotusitio`, registrar publicador de confianza para el mismo owner/repo/workflow y environment `open-vsx`.
-4. Si una tienda exige primera publicación manual antes de habilitar OIDC, subir el VSIX calificado desde el workflow **Release candidate (manual)** después de aprobación. No agregar PAT como fallback automático.
+4. Open VSX exige namespace verificado, acuerdo firmado y al menos una versión activa para registrar Trusted Publishing. Si 0.1.0 está Deactivated, revisar el estado de procesamiento/scan/propiedad y resolverlo antes de esperar éxito OIDC. Una ficha sin versión activa puede mostrar un icono genérico aun con un VSIX válido. Si una tienda exige primera publicación manual, subir el VSIX calificado desde **Release candidate (manual)** después de aprobación. No agregar PAT como fallback automático.
 
 Los entornos y las relaciones OIDC de Vivativo no se heredan. Este PR no verifica acceso administrativo ni configura las tiendas.
 
@@ -26,3 +26,7 @@ Los entornos y las relaciones OIDC de Vivativo no se heredan. Este PR no verific
 Los comandos usan skip-duplicate; una ejecución manual nueva reconstruye el VSIX, por lo que su huella puede diferir de una ejecución anterior. Si se necesita igualdad exacta entre publicaciones parciales, usar el VSIX conservado en el artefacto de la primera ejecución y completar la tienda manualmente. No reemplazar versiones ya publicadas; corregir mediante una versión superior. El workflow nunca modifica un GitHub Release existente. El tooling de publicación usa versiones directas fijadas vía pnpm dlx, no lockfile transitivo propio (igual limitación del empaquetador existente).
 
 No se ha ejecutado una publicación real ni se ha acreditado todavía la configuración de OIDC, el nombre disponible o la instalación multiplataforma del paquete.
+
+## Icono comercial
+
+El manifest usa `assets/contractivo-icon-256.png`, copia exacta del PNG canónico de branding de 256×256. Se incluye explícitamente en `files`, se verifica antes del empaquetado y se valida nuevamente tras instalar el VSIX candidato. El SVG monocromo de Activity Bar sigue independiente. La disponibilidad del icono servido por cada registry requiere versión activa y verificación externa; el gate local no acredita la moderación del registry.
