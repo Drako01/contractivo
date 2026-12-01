@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 const version = '1.99.0';
 const executable = await downloadAndUnzipVSCode(version);
-const extension = resolve('packages/extension');
+const extension = resolve(process.env.CONTRACTIVO_EXTENSION_PATH ?? 'packages/extension');
 const suite = resolve('tests/extension-host/suite.cjs');
 
 function launch(folder, profile, extensions, trusted) {
