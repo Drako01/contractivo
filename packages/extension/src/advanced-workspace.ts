@@ -129,7 +129,7 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
       await ctx.progress(l.matrixReview,async signal=>{
         const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['allow-identities','true'],['json','true']]);
         let stdout='';const code=await matrixCommand('matrix-run',values,root,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,
-          alias=>ctx.current()?ctx.secrets.get(identityKey(ctx.root,alias)):undefined,ctx.current);
+          async alias=>ctx.current()?await ctx.secrets.get(identityKey(ctx.root,alias)):undefined,ctx.current);
         await resultDialog(ctx,code,stdout);
       });
     }
