@@ -33,6 +33,7 @@ export async function prepareScenario(root: string, path: string, tag: string | 
   const scenario = parseScenario(parseBoundedControlJson(source.text, 32768), workspaceRelative);
   if(consumer&&scenario.schemaVersion!==1)throw new Error('INVALID_CONSUMER_SCENARIO');
   let matchedIds: Set<string> | undefined;
+  const inspectedConfigHashes = new Map<string,string>();
   if (filter.step !== undefined || filter.operation !== undefined) {
     if (filter.step !== undefined && !/^[a-z][a-z0-9-]{0,31}$/u.test(filter.step)) throw new Error('INVALID_SCENARIO_SELECTION');
     if (filter.operation !== undefined && !validOperationSelector(filter.operation)) throw new Error('INVALID_SCENARIO_SELECTION');
@@ -43,6 +44,7 @@ export async function prepareScenario(root: string, path: string, tag: string | 
         const source = await readWorkspaceText(root, resolve(root, candidate.config), 32768);
         const config = parseCliConfig(source.text);
         if (config.method + ' ' + config.path !== filter.operation) continue;
+        inspectedConfigHashes.set(candidate.id,hash(source.text));
       }
       matchedIds.add(candidate.id);
     }
@@ -52,6 +54,8 @@ export async function prepareScenario(root: string, path: string, tag: string | 
   const captures=new Map<string,ScenarioCapture>();
   for (const item of selected) {
     const prepared = await prepareCliConfig(root, item.step.config);
+    const inspectedHash = inspectedConfigHashes.get(item.step.id);
+    if (inspectedHash !== undefined && prepared.configSha256 !== inspectedHash) throw new Error('STALE_SCENARIO_SELECTION');
     if (steps.length && prepared.environment.baseUrl !== steps[0].prepared.environment.baseUrl) throw new Error('MIXED_SCENARIO_TARGETS');
     const plan=cliExecutionPlan(prepared,createdAt);
     if(consumer&&(!/^2[0-9]{2}$/u.test(plan.request.statusExpectation??'')||!plan.request.pointerExpectations?.length||
