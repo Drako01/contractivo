@@ -46,9 +46,10 @@ export async function compareCommand(command: string, values: ReadonlyMap<string
   let rows: readonly RegressionRow[];
   try {
     const beforeAt=timestamp(values.get('baseline-created-at')), afterAt=timestamp(values.get('current-created-at'));
-    if(command==='scenario-compare'){
+    if(command==='scenario-compare'||command==='consumer-compare'){
+      const consumer=command==='consumer-compare', filter={step:values.get('step'),operation:values.get('operation')};
       const [a,b,ap,bp]=await Promise.all([importScenarioEvidence(root,resolve(root,baseline)),importScenarioEvidence(root,resolve(root,current)),
-        prepareScenario(root,config,values.get('tag'),beforeAt),prepareScenario(root,config,values.get('tag'),afterAt)]);
+        prepareScenario(root,config,values.get('tag'),beforeAt,consumer,filter),prepareScenario(root,config,values.get('tag'),afterAt,consumer,filter)]);
       const equivalent=a.runId!==b.runId && matches(a,ap) && matches(b,bp) &&
         ap.configSha256===bp.configSha256 && JSON.stringify(ap.omitted)===JSON.stringify(bp.omitted) &&
         ap.steps.length===bp.steps.length && dynamicEquivalent(a,b,ap,bp) && ap.steps.every((step,i)=>step.selected.index===bp.steps[i].selected.index &&

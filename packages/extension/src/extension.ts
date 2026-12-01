@@ -17,7 +17,7 @@ import type { RequestPreview } from '../../core/src/request-preview.ts';
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
-import { prepareScenario, runScenarioCommand } from '../../application/src/scenario-runner.ts';
+import { prepareScenario, runScenarioCommand, scenarioSelectionInput } from '../../application/src/scenario-runner.ts';
 import { importScenarioEvidence, parseScenarioEvidence, renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
 import type { ScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
 import { exportScenarioEvidenceFile } from '../../adapters/src/evidence-file.ts';
@@ -252,7 +252,10 @@ class ControlCenter implements vscode.Disposable {
       const tagInput=await vscode.window.showInputBox({prompt:labels.scenarioTag,ignoreFocusOut:true});
       if(tagInput===undefined||!current())return;
       const tag=tagInput===''?undefined:tagInput;
-      const plan=await prepareScenario(folder.uri.fsPath,path,tag,Date.now());
+      const selectionInput=await vscode.window.showInputBox({prompt:labels.scenarioSelection,ignoreFocusOut:true});
+      if(selectionInput===undefined||!current())return;
+      const filter=scenarioSelectionInput(selectionInput);
+      const plan=await prepareScenario(folder.uri.fsPath,path,tag,Date.now(),false,filter);
       if(!current())return;
       // Exact values remain in the native confirmation only, never in the webview.
       const detail=[labels.planHash+': '+plan.sha256,labels.scenarioOmitted+': '+(plan.omitted.join(', ')||labels.none),
@@ -273,6 +276,8 @@ class ControlCenter implements vscode.Disposable {
         try{
           const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
           if(tag!==undefined)values.set('tag',tag);
+          if(filter.step!==undefined)values.set('step',filter.step);
+          if(filter.operation!==undefined)values.set('operation',filter.operation);
           await runScenarioCommand('scenario-run',values,folder.uri.fsPath,{stdout:value=>{output+=value;},stderr:()=>{}},controller.signal,Date.now,current);
           if(current()&&output)this.scenarioReports.set(root,{report:parseScenarioEvidence(output),imported:false});
           else if(current()&&!controller.signal.aborted)await vscode.window.showWarningMessage(labels.scenarioFailed);

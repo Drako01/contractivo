@@ -56,9 +56,10 @@ export function parseScenario(raw: unknown, validPath: (value: unknown) => value
   });
   return Object.freeze({ schemaVersion: value.schemaVersion, steps: Object.freeze(steps) });
 }
-export function selectScenario(scenario: Scenario, tag?: string): readonly SelectedStep[] {
+export function selectScenario(scenario: Scenario, tag?: string, matchedIds?: ReadonlySet<string>): readonly SelectedStep[] {
   if (tag !== undefined && !token(tag)) return invalid();
-  const matched = new Set(scenario.steps.filter((step) => tag === undefined || step.tags.includes(tag)).map((step) => step.id));
+  if (matchedIds && [...matchedIds].some(id => !scenario.steps.some(step => step.id === id))) return invalid();
+  const matched = new Set(scenario.steps.filter(step => (tag === undefined || step.tags.includes(tag)) && (!matchedIds || matchedIds.has(step.id))).map(step => step.id));
   if (matched.size === 0) return invalid();
   const selected = new Set(matched);
   // Reverse topological order closes the selection over transitive prerequisites.

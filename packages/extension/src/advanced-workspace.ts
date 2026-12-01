@@ -6,7 +6,7 @@ import { workspaceRelative } from '../../application/src/local-request-config.ts
 import { importCollection } from '../../application/src/import-collection.ts';
 import { consumerCompatibility } from '../../application/src/consumer-compatibility.ts';
 import { generateNegative } from '../../application/src/generate-negative.ts';
-import { prepareScenario,runScenarioCommand } from '../../application/src/scenario-runner.ts';
+import { prepareScenario,runScenarioCommand,scenarioSelectionInput } from '../../application/src/scenario-runner.ts';
 import { importAnyEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../../adapters/src/advanced-evidence.ts';
 import { renderEvidence } from '../../adapters/src/run-evidence.ts';
 import { renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
@@ -136,10 +136,19 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
     }
     if(action==='consumer-review'){
       const path=await fileInput(ctx,l.consumerReview);if(!path)return;
-      const plan=await prepareScenario(workspaceRoot,path,undefined,Date.now(),true);
-      if(!ctx.current()||!await confirm(ctx,l.consumerWarning,l.planHash+': '+plan.sha256+'\n\n'+plan.steps.map(step=>reviewPlan(l,step.plan)).join('\n\n'),l.runStart))return;
+      const tagInput=await vscode.window.showInputBox({prompt:l.scenarioTag,ignoreFocusOut:true});
+      if(tagInput===undefined||!ctx.current())return;
+      const tag=tagInput||undefined;
+      const selectionInput=await vscode.window.showInputBox({prompt:l.scenarioSelection,ignoreFocusOut:true});
+      if(selectionInput===undefined||!ctx.current())return;
+      const filter=scenarioSelectionInput(selectionInput);
+      const plan=await prepareScenario(workspaceRoot,path,tag,Date.now(),true,filter);
+      if(!ctx.current()||!await confirm(ctx,l.consumerWarning,l.planHash+': '+plan.sha256+'\n'+l.scenarioOmitted+': '+(plan.omitted.join(', ')||l.none)+'\n\n'+plan.steps.map(step=>reviewPlan(l,step.plan)).join('\n\n'),l.runStart))return;
       await ctx.progress(l.consumerReview,async signal=>{
         const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
+        if(tag!==undefined)values.set('tag',tag);
+        if(filter.step!==undefined)values.set('step',filter.step);
+        if(filter.operation!==undefined)values.set('operation',filter.operation);
         let stdout='';const code=await runScenarioCommand('consumer-run',values,workspaceRoot,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,ctx.current);
         await resultDialog(ctx,code,stdout);
       });return;
