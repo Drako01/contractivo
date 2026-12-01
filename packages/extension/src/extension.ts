@@ -40,6 +40,8 @@ import { classifyImportFailure } from './import-failure.ts';
 import type { ImportFailure } from './import-failure.ts';
 import { panelAction, renderPanel } from './panel-html.ts';
 import { ProjectSessions } from './project-sessions.ts';
+import { isAdvancedAction } from './advanced-panel.ts';
+import { runAdvancedAction } from './advanced-workspace.ts';
 import { inventoryPage } from './inventory-page.ts';
 
 function localFolders(): readonly vscode.WorkspaceFolder[] {
@@ -48,6 +50,7 @@ function localFolders(): readonly vscode.WorkspaceFolder[] {
 }
 
 class ControlCenter implements vscode.Disposable {
+  constructor(private readonly secrets:vscode.SecretStorage){}
   private panel?: vscode.WebviewPanel;
   private readonly sessions = new ProjectSessions();
   private busy = false;
@@ -86,6 +89,18 @@ class ControlCenter implements vscode.Disposable {
         else if (action === 'add-manual') await this.addManual(panel);
         else if (action === 'edit-manual' || action === 'remove-manual') await this.changeManual(panel, action === 'remove-manual');
         else if (action === 'run-plan') await this.runPlan(panel);
+        else if(isAdvancedAction(action)){
+          const root=this.selected,folder=localFolders().find(item=>item.uri.toString()===root);
+          if(root&&folder&&this.isCurrent(panel,root))await runAdvancedAction(action,{root,folder,labels,secrets:this.secrets,current:()=>this.isCurrent(panel,root),
+            progress:async(title,work)=>{
+              await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title,cancellable:true},async(_progress,token)=>{
+                if(token.isCancellationRequested||!this.isCurrent(panel,root))return;
+                const controller=new AbortController();this.runAbort=controller;
+                const cancellation=token.onCancellationRequested(()=>controller.abort());
+                try{await work(controller.signal);}finally{cancellation.dispose();if(this.runAbort===controller)this.runAbort=undefined;}
+              });
+            }});
+        }
         else if (action === 'scenario-review' || action === 'scenario-import' || action === 'scenario-export' || action === 'scenario-clear') await this.manageScenario(panel, action);
         else if (action === 'evidence-baseline' || action === 'evidence-compare' || action === 'evidence-clear-baseline' || action === 'evidence-clear' || action === 'evidence-export' || action === 'evidence-import') await this.manageEvidence(panel, action);
         else if (action === 'approve-plan') await this.approvePlan(panel);
@@ -238,9 +253,9 @@ class ControlCenter implements vscode.Disposable {
       if(!current())return;
       // Exact values remain in the native confirmation only, never in the webview.
       const detail=[labels.planHash+': '+plan.sha256,labels.scenarioOmitted+': '+(plan.omitted.join(', ')||labels.none),
-        ...plan.steps.map(({selected,plan:request})=>[labels.scenarioStep+' '+selected.index+' · '+selected.step.id+' · '+request.request.method+' '+request.request.url,
+        ...plan.steps.map(({selected,plan:request,variants})=>[labels.scenarioStep+' '+selected.index+' · '+selected.step.id+' · '+request.request.method+' '+request.request.url,
           ...Object.entries(serializeRequestHeaders(request.request.bindings??[])??{}).map(([name,value])=>name+': '+value),
-          labels.planHash+': '+request.sha256, 'dependsOn: '+(selected.step.dependsOn.join(', ')||labels.none),labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
+          labels.planHash+': '+request.sha256, 'dependsOn: '+(selected.step.dependsOn.join(', ')||labels.none),...(selected.step.capture?['Capture: '+selected.step.capture.name+' '+selected.step.capture.pointer+' ('+selected.step.capture.type+'): '+selected.step.capture.allowed.join(', ')]:[]),...(variants?variants.map(variant=>'Variant: '+variant.plan.request.url+' · '+variant.plan.sha256):[]),labels.manualStatusTitle+': '+(request.request.statusExpectation??labels.none),
           labels.manualHeadersTitle+': '+headerExpectationsLabel(labels,request.request.headerExpectations),
           labels.manualBodyExpected+': '+bodyExpectationLabel(labels,request.request.bodyExpectation),
           labels.pointerTitle+': '+pointerExpectationsLabel(labels,request.request)].join('\n'))].join('\n\n');
@@ -769,7 +784,7 @@ class ControlCenter implements vscode.Disposable {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
-  const center = new ControlCenter();
+  const center = new ControlCenter(context.secrets);
   const launcher = vscode.window.createTreeView('contractivo.launcher', {
     treeDataProvider: {
       getTreeItem: (item: vscode.TreeItem) => item,

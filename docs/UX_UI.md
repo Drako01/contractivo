@@ -60,3 +60,7 @@ Ver [branding](../branding/README.md). Icono Activity Bar monocromo; assets de p
 ## Escenarios locales implementados parcialmente
 
 RF-12/24/25/26/33/35/38/39: Control Center central con selección nativa de escenario JSON, tag opcional, revisión exacta de requests y aserciones en modal, consentimiento por hash, cancelación nativa y revalidación de contexto antes de IO. Importación de agregado con revisión de procedencia no autenticada, último reporte por root en memoria, purga por trust/root, resumen sin valores en webview, exportación revisada JSON/Markdown/JUnit o clipboard, textos EN/ES/PT-BR. Motor compartido en application, wrappers CLI compatibles. Gate de UI real interactiva y persistencia siguen pendientes.
+
+### Advanced verification
+
+RF-13/14/15/16/17/26/33/34/39: Control Center integra acciones nativas localizadas EN/ES/PT-BR para lifecycle, matriz y CRUD de catálogo; doble confirmación de limpieza, revisión de plan exacto, progreso/cancelación, resultado redactado copiable y guardas de root/trust. Tokens sintéticos por alias en SecretStorage con clave por raíz; se almacenan/eliminan por acción explícita y solo se leen después de aprobación de matriz. Webview recibe únicamente botones sin datos sensibles. CI pendiente; pruebas interactivas reales manuales pendientes.

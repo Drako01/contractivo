@@ -11,8 +11,9 @@ import type { EvidenceFormat } from './run-evidence.ts';
 
 export const SCENARIO_EVIDENCE_LIMIT = 131072;
 export const SCENARIO_LIMITATIONS = Object.freeze(['read-only synthetic loopback', 'no dynamic variables or cleanup', 'digest does not authenticate provenance']);
+export const DYNAMIC_SCENARIO_LIMITATIONS=Object.freeze(['read-only synthetic loopback','finite reviewed variable candidates; values not retained','no cleanup or arbitrary interpolation','digest does not authenticate provenance']);
 export type ScenarioEvidenceRow = Readonly<{ index: number; outcome: StepOutcome; reason: string; evidence?: RunEvidence }>;
-export type ScenarioEvidence = Readonly<{ schemaVersion: 1; kind: 'scenario-run'; runId: string; planSha256: string; startedAt: number; finishedAt: number;
+export type ScenarioEvidence = Readonly<{ schemaVersion: 1 | 2; kind: 'scenario-run'; runId: string; planSha256: string; startedAt: number; finishedAt: number;
   omitted: readonly number[]; steps: readonly ScenarioEvidenceRow[]; exitCode: 0 | 1 | 3 | 4 | 130; limitations: readonly string[]; digest: string }>;
 type Dict = Record<string, unknown>;
 function invalid(): never { throw new Error('INVALID_SCENARIO_EVIDENCE'); }
@@ -35,14 +36,14 @@ export function scenarioDigest(body: Omit<ScenarioEvidence, 'digest'>): string {
   return createHash('sha256').update(JSON.stringify(body),'utf8').digest('hex');
 }
 const outcomes: readonly StepOutcome[] = ['PASS','FAIL','INCONCLUSIVE','BLOCKED','CANCELLED'];
-function rowOf(raw: unknown, started: number, finished: number): ScenarioEvidenceRow {
+function rowOf(raw: unknown, started: number, finished: number, dynamic:boolean): ScenarioEvidenceRow {
   const item = object(raw), hasEvidence = Object.hasOwn(item,'evidence');
   exact(item, hasEvidence ? ['index','outcome','reason','evidence'] : ['index','outcome','reason']);
   const index = integer(item.index,1,SCENARIO_LIMIT);
   if (typeof item.outcome !== 'string' || !(outcomes as readonly string[]).includes(item.outcome) || typeof item.reason !== 'string') return invalid();
   const outcome = item.outcome as StepOutcome, reason = item.reason;
   if (!hasEvidence) {
-    const allowed: Record<string, readonly StepOutcome[]> = { cancelled:['CANCELLED'], runTimeout:['BLOCKED'], staleApproval:['BLOCKED'], dependencyNotPassed:['BLOCKED'], operationalError:['INCONCLUSIVE'] };
+    const allowed: Record<string, readonly StepOutcome[]> = { cancelled:['CANCELLED'], runTimeout:['BLOCKED'], staleApproval:['BLOCKED'], dependencyNotPassed:['BLOCKED'], operationalError:['INCONCLUSIVE'],...(dynamic?{variableUnavailable:['BLOCKED'] as const}:{}) };
     if (!Object.hasOwn(allowed,reason) || !allowed[reason].includes(outcome)) return invalid();
     return Object.freeze({index,outcome,reason});
   }
@@ -51,18 +52,18 @@ function rowOf(raw: unknown, started: number, finished: number): ScenarioEvidenc
   const gate = strictEvidenceGate(evidence);
   const expected: StepOutcome = gate.exitCode === 0 ? 'PASS' : gate.exitCode === 1 ? 'FAIL' : gate.exitCode === 4 ? 'BLOCKED' : 'INCONCLUSIVE';
   if (!((reason === gate.reason && outcome === expected) || (reason === 'cancelled' && outcome === 'CANCELLED') ||
-        (reason === 'runTimeout' && outcome === 'INCONCLUSIVE'))) return invalid();
+        (reason === 'runTimeout' && outcome === 'INCONCLUSIVE') || (dynamic&&gate.exitCode===0&&((reason==='captureUnavailable'&&outcome==='INCONCLUSIVE')||(reason==='capturedReviewedValue'&&outcome==='PASS'))))) return invalid();
   return Object.freeze({index,outcome,reason,evidence});
 }
 /** Validate canonical nested reports, index partition, ordering, digest and conservative aggregate status. */
 export function validateScenarioEvidence(raw: unknown): ScenarioEvidence {
   const item = object(raw);
   exact(item,['schemaVersion','kind','runId','planSha256','startedAt','finishedAt','omitted','steps','exitCode','limitations','digest']);
-  if (item.schemaVersion !== 1 || item.kind !== 'scenario-run' || !Array.isArray(item.steps) || !item.steps.length ||
+  if ((item.schemaVersion !== 1 && item.schemaVersion !== 2) || item.kind !== 'scenario-run' || !Array.isArray(item.steps) || !item.steps.length ||
       item.steps.length > SCENARIO_LIMIT || !Array.isArray(item.omitted) || item.omitted.length > SCENARIO_LIMIT ||
-      JSON.stringify(item.limitations) !== JSON.stringify(SCENARIO_LIMITATIONS)) return invalid();
+      JSON.stringify(item.limitations) !== JSON.stringify(item.schemaVersion===2?DYNAMIC_SCENARIO_LIMITATIONS:SCENARIO_LIMITATIONS)) return invalid();
   const startedAt = integer(item.startedAt,0,8640000000000000), finishedAt = integer(item.finishedAt,startedAt,8640000000000000);
-  const steps = Object.freeze(item.steps.map((raw: unknown) => rowOf(raw,startedAt,finishedAt)));
+  const steps = Object.freeze(item.steps.map((raw: unknown) => rowOf(raw,startedAt,finishedAt,item.schemaVersion===2)));
   const omitted = Object.freeze(item.omitted.map((raw: unknown) => integer(raw,1,SCENARIO_LIMIT)));
   const ids = [...steps.map(row=>row.index),...omitted].sort((a,b)=>a-b);
   if (ids.length > SCENARIO_LIMIT || ids.some((id,index)=>id!==index+1) ||
@@ -76,8 +77,8 @@ export function validateScenarioEvidence(raw: unknown): ScenarioEvidence {
   // Cancellation may arrive after the final step; it must never upgrade a gate to PASS.
   if (item.exitCode !== expected && item.exitCode !== 130) return invalid();
   const exitCode = item.exitCode as ScenarioEvidence['exitCode'];
-  const body: Omit<ScenarioEvidence,'digest'> = Object.freeze({schemaVersion:1,kind:'scenario-run',runId:hex(item.runId,32),
-    planSha256:hex(item.planSha256,64),startedAt,finishedAt,omitted,steps,exitCode,limitations:SCENARIO_LIMITATIONS});
+  const body: Omit<ScenarioEvidence,'digest'> = Object.freeze({schemaVersion:item.schemaVersion,kind:'scenario-run',runId:hex(item.runId,32),
+    planSha256:hex(item.planSha256,64),startedAt,finishedAt,omitted,steps,exitCode,limitations:item.schemaVersion===2?DYNAMIC_SCENARIO_LIMITATIONS:SCENARIO_LIMITATIONS});
   const digest = hex(item.digest,64);
   if (scenarioDigest(body)!==digest) return invalid();
   return Object.freeze({...body,digest});

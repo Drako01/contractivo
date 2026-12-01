@@ -20,6 +20,8 @@ export function evaluateDeclaredStatus(inventory: Inventory, plan: ExecutionPlan
 
 import { assertDeclaredMedia } from '../../core/src/media-assertion.ts';
 import type { MediaAssertion } from '../../core/src/media-assertion.ts';
+import type { TestSecretResolver } from '../../core/src/test-identity.ts';
+import type { ScenarioCapture } from '../../core/src/scenario.ts';
 import { evaluatePointer } from './response-pointer.ts';
 import { requestPointerExpectations, validRequestPointerExpectations } from '../../core/src/request-preview.ts';
 import type { PointerAssertion } from '../../core/src/pointer-assertion.ts';
@@ -33,7 +35,7 @@ import { assertDeclaredBody } from '../../core/src/body-assertion.ts';
 import { assertRequiredHeaders } from '../../core/src/header-assertion.ts';
 import type { HeaderAssertion } from '../../core/src/header-assertion.ts';
 
-export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal) {
+export async function executeDeclaredAssertions(inventory: Inventory, plan: ExecutionPlan, signal: AbortSignal, capture?: Readonly<{rule:ScenarioCapture;accept:(value:string)=>void}>,resolveSecret?:TestSecretResolver) {
   let schema: SchemaAssertion | undefined;
   let pointers: readonly PointerAssertion[] | undefined;
   const validPointers = validRequestPointerExpectations(plan.request);
@@ -61,7 +63,7 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
   const hasSchema = inventory.content[plan.request.operationId]?.responses.some((response) => response.schemaRules?.length);
   // Revalidate bound plans against the current declared contract before any network IO.
   let current = true;
-  if (plan.request.bindings !== undefined) {
+  if (plan.request.bindings !== undefined||plan.request.identity!==undefined) {
     try { current = isCurrentPlan(plan, plan.projectId, inventory, localEnvironment(plan.baseUrl), plan.request, Date.now()); }
     catch { current = false; }
   }
@@ -69,10 +71,17 @@ export async function executeDeclaredAssertions(inventory: Inventory, plan: Exec
     media = evaluateMedia(observed, values);
     headers = evaluateHeaders(observed, names);
     manualHeaders = assertManualHeaders(plan.request.headerExpectations, observed, selected);
-  }, hasSchema || expectations.length ? (observed, values, body) => {
+  }, hasSchema || expectations.length || capture ? (observed, values, body) => {
     if (hasSchema) schema = evaluateResponseSchema(inventory, plan, evaluateDeclaredStatus(inventory, plan, observed), observed, values, body);
     pointers = evaluatePointers(observed, values, body);
-  } : undefined, inventory);
+    if(capture){
+      const matched=capture.rule.allowed.filter(candidate=>{
+        const operand=capture.rule.type==='string'?JSON.stringify(candidate):candidate;
+        return evaluatePointer({pointer:capture.rule.pointer,operator:'equals',operand},plan.request.method,observed,values,body).verdict==='PASS';
+      });
+      if(matched.length===1)capture.accept(matched[0]);
+    }
+  } : undefined, inventory,resolveSecret);
   const assertion = evaluateDeclaredStatus(inventory, plan, observation);
   const declared = inventory.content[plan.request.operationId]?.responses.find(
     (response) => response.status === assertion.matched,

@@ -202,7 +202,17 @@ export function inventoryOpenApi(root: unknown, input: string, sourcePath: strin
       const operationSecurity = Object.hasOwn(rawOperation, 'security')
         ? declaredSecurity(rawOperation.security, root.components, dialect, 'operation', pointer(location, key) + '/security', diagnostics, resolveMetadata)
         : inheritedSecurity;
-      if (operationSecurity) security[operation.id] = operationSecurity;
+      if (operationSecurity) {
+        let bearerTestScheme:string|undefined;
+        if(rawOperation['x-contractivo-auth-test']===true&&operationSecurity.complete&&operationSecurity.alternatives.length===1&&operationSecurity.alternatives[0].length===1){
+          const scheme=operationSecurity.alternatives[0][0];
+          const definitions=record(root.components)&&record(root.components.securitySchemes)?root.components.securitySchemes:undefined;
+          const definition=resolveMetadata(definitions&&Object.hasOwn(definitions,scheme.name)?definitions[scheme.name]:undefined);
+          if(scheme.type==='http'&&!scheme.scopesOrRoles.length&&definition.ok&&record(definition.value)&&
+             typeof definition.value.scheme==='string'&&definition.value.scheme.toLowerCase()==='bearer')bearerTestScheme=scheme.name;
+        }
+        security[operation.id] = bearerTestScheme?Object.freeze({...operationSecurity,bearerTestScheme}):operationSecurity;
+      }
     }
   }
   return Object.freeze({

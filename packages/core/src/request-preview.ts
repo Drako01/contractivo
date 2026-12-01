@@ -1,3 +1,4 @@
+import type { TestIdentity } from './test-identity.ts';
 import { isPointerExpectation } from './pointer-assertion.ts';
 import type { HeaderExpectation } from './manual-header-assertion.ts';
 import type { PointerExpectation } from './pointer-assertion.ts';
@@ -37,6 +38,7 @@ export type RequestPreview = Readonly<{
   pointerExpectations?: readonly PointerExpectation[];
   bindings?: readonly RequestBinding[];
   jsonBody?: string;
+  identity?: TestIdentity;
 }>;
 
 export const MAX_POINTER_EXPECTATIONS = 4;

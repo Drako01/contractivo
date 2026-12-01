@@ -69,3 +69,13 @@ Config JSON v1: `{"schemaVersion":1,"steps":[{"id":"read","config":"read.json"},
 ## Generación de candidatos
 
 `generate --contract api.json --base-url http://127.0.0.1:8080 --seed 42 --limit 8` genera configuraciones individuales de solo lectura, sin escribir archivos ni realizar tráfico. Se excluyen operaciones no elegibles, con parámetros no resueltos o estados de éxito ambiguos; el resultado no es plan autorizado. Revisar y guardar explícitamente los candidatos seleccionados antes de validate/plan/run. No se generan pruebas negativas o reglas de negocio inferidas.
+
+## Lifecycle descartable estático
+
+`fixture-plan --config fixture.json` revisa cinco configs. JSON descriptor: `{"schemaVersion":1,"disposable":true,"precondition":"pre.json","create":"create.json","verify":"verify.json","cleanup":"cleanup.json","absence":"absence.json"}`. Configs GET v1; POST y DELETE v2 requieren `disposable:true` y opt-in OpenAPI. Ejecutar `fixture-run --config fixture.json --created-at <ms> --approve <hash> --allow-network --allow-mutation --confirm-cleanup --json` solo tras revisar recurso sintético, coincidencia create/cleanup, body y efectos. No retry; limpieza únicamente tras intento de create y contexto vigente; cancelación o fuente alterada impide nueva IO, residuo unknown si no se observó ausencia. El reporte agregado lifecycle no es el formato scenario-run.
+
+## Catálogo persistente
+
+`catalog-init --catalog demo --write` crea `contractivo-catalog-demo.json` en raíz local. `catalog-list --catalog demo [--query alpha] [--tag smoke]` devuelve revision y SHA actual; `catalog-get --catalog demo --id alpha` extrae la definición JSON (revisar y guardar explícitamente para plan). Comandos de escritura requieren `--catalog demo --expect <sha actual> --write`: `catalog-add/edit --id alpha --input scenario.json`, `catalog-duplicate --id alpha --new-id beta`, `catalog-delete --id beta`, `catalog-add-report --input report.json`, `catalog-baseline --id <runId>`, `catalog-prune`. Cada escritura usa lock exclusivo y lease exacto, no reintenta; si un proceso termina dejando lock, inspeccionar manualmente antes de retirarlo. No se persisten secretos/consentimientos ni se autentican informes. Retención 32 informes/30 días, 32 escenarios y 1 MiB; lectura aplica filtro, prune persistente requiere autorización de escritura.
+
+DELETE 204 esperado: el gate individual conserva INCONCLUSIVE por cuerpo protocolExcluded. El lifecycle concluye cleanup únicamente si todos los demás checks requeridos pasan y el GET 404 independiente confirma ausencia; una expectativa explícita de cuerpo no observable sigue bloqueando el éxito. No prueba ausencia de bytes en wire.

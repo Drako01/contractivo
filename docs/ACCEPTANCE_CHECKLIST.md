@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #64 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #65 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -16,15 +16,15 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-10 Schema | Parcial: validación JSON estructural acotada, propiedades, required, additionalProperties booleano o schema acotado, items, composición allOf/anyOf/oneOf y not, referencias locales, booleanos y condicionales 3.1, enum/const estructurales acotados, uniqueItems, prefixItems/contains/dependentRequired/propertyNames, dependentSchemas y formatos date/date-time/time/uuid/ipv4/ipv6/hostname/int32/int64/json-pointer/relative-json-pointer/byte, dialectos 3.0/3.1 | Dialectos y unsupported no PASS | M2 |
 | RF-11 Datos | Parcial: JSON Pointer, existencia/ausencia, tipos estrictos, igualdad estructural, contains, rango decimal y cardinalidad, longitud y uniqueBy, hasta cuatro expectativas, configuración manual ligada al plan | Pointer, ausencia/null y tipos sin coerción | M2 |
 | RF-12 Scenarios | Parcial: DSL secuencial GET/HEAD con dependencias y selección, CI pendiente | Variables y dependencias fallidas bloquean | M3 |
-| RF-13 Cleanup | Pendiente | Solo fixture, cleanup residual reportado | M3 |
-| RF-14 Identidades | Pendiente | Tokens no llegan a webview/report | M4 |
-| RF-15 RBAC | Pendiente | Controles positivo/negativo y 500 no denegación | M4 |
-| RF-16 Tenant | Pendiente | A/B sintético con propiedad conocida | M4 |
-| RF-17 Ownership | Pendiente | Lectura/mutación autorizada según policy | M4 |
+| RF-13 Cleanup | Parcial: lifecycle sintético estático con cleanup y observación de ausencia candidato | Solo fixture, cleanup residual reportado | M3 |
+| RF-14 Identidades | Parcial: bearer por alias CLI candidato | Tokens no llegan a webview/report | M4 |
+| RF-15 RBAC | Parcial: matriz de controles positivos y negativos explícitos candidato | Controles positivo/negativo y 500 no denegación | M4 |
+| RF-16 Tenant | Parcial: lectura cruzada de recurso conocido y controles candidato | A/B sintético con propiedad conocida | M4 |
+| RF-17 Ownership | Parcial: lectura owner/cross-owner y controles candidato | Lectura/mutación autorizada según policy | M4 |
 | RF-18 Idempotencia | Pendiente | Replay acotado y efecto único observable | M4 |
 | RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
 | RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
-| RF-21 Invariantes | Pendiente | Transición válida/inválida + lectura posterior | M3 |
+| RF-21 Invariantes | Parcial: precondición y lectura posterior de lifecycle candidato | Transición válida/inválida + lectura posterior | M3 |
 | RF-22 Baseline | Parcial: selección de baseline local volátil | Digest y selección explícita | M5 |
 | RF-23 Compare | Parcial: comparación local GET/HEAD con configuración exacta | Comparables y cambios de expectativa | M5 |
 | RF-24 History | Parcial: historial volátil e importación revisada | Retención, corrupción y proyecto aislado | M5 |
@@ -37,12 +37,12 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-31 Generación | Parcial: candidatos positivos literales por seed y máximo | Seed, máximos y revisión | M4 |
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
 | RF-33 UX/i18n | Parcial: catálogo del panel inicial | EN ES PT-BR, teclado/zoom/contraste | M7 |
-| RF-34 CRUD | Pendiente | Escenarios persistidos y validados | M3 |
+| RF-34 CRUD | Parcial: catálogo CLI durable con CRUD, duplicación y filtros candidato | Escenarios persistidos y validados | M3 |
 | RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
 | RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Parcial: tag, cierre de dependencias y omitidos explícitos en CLI | Filtros y omitidos explícitos | M3 |
-| RF-39 Privacidad | Pendiente | Canary, redaction y export preview | M2/M5 |
+| RF-39 Privacidad | Parcial: reportes redactados, canarios y revisión de exportación | Canary, redaction y export preview | M2/M5 |
 | RF-40 Onboarding | Pendiente | Guía, demo local, install real | M7 |
 
 ## Control de continuidad
@@ -397,3 +397,18 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-12/24/25/26/33/35/38/39: Control Center central con selección nativa de escenario JSON, tag opcional, revisión exacta de requests y aserciones en modal, consentimiento por hash, cancelación nativa y revalidación de contexto antes de IO. Importación de agregado con revisión de procedencia no autenticada, último reporte por root en memoria, purga por trust/root, resumen sin valores en webview, exportación revisada JSON/Markdown/JUnit o clipboard, textos EN/ES/PT-BR. Motor compartido en application, wrappers CLI compatibles. Gate de UI real interactiva y persistencia siguen pendientes.
 
 - RF-02/06/27/31/35/39: generación offline reproducible por seed uint32 y máximo 8 candidatos GET/HEAD literales con un único status 2xx exacto declarado, sin elegir resultados ambiguos, sin parámetros, sin ejemplos, sin tráfico ni autorización, reporte de elegibles/excluidos y configuraciones revisables. Solo positivos, negativos y fixture generation avanzados pendientes. CI NOT RUN/PENDING para el nuevo SHA.
+
+## Cierre REST — lifecycle y cleanup
+
+- PR #65 Quality PASS, SHA `c4c5610ea6f1a638be807b898e03af84f3378a6d`, [Quality](https://github.com/Drako01/contractivo/actions/runs/46540990816), squash `f5032ab6497cc50b37132187576d75c25fc9f682`.
+- RF-06/07/08/12/13/21/27/35/39: lifecycle CLI separado para fixture sintética estática: precondición GET 404, POST opt-in contractual, lectura 200, DELETE opt-in y observación final GET 404 del mismo recurso, mismo contrato/destino; hash exacto de las cinco configs, opt-in de red/mutación/cleanup, relectura antes de cada IO, cleanup una vez incluso ante fallo de creación, residuo desconocido ante ausencia no verificada. Config v2 de mutación solo habilitada en lifecycle; CLI/escenarios v1 conservan solo lectura. Sin autorización por defecto ni tráfico externo. Pruebas HTTP real NOT RUN/PENDING; no variables dinámicas ni cleanup tras cancelación/contexto inválido.
+
+- RF-12/22/24/25/27/34/38/39; RNF-08/09: catálogo JSON durable de raíz explícita, CRUD/import de definiciones, duplicación, búsqueda por ID/tag, lectura y retención de informes individuales/agregados redactados y baseline persistido no autenticado. Escritura explícita con lease SHA-256 exacto, lock exclusivo, temp fsync y rename/link atómico, sin sobrescritura inicial ni fallback; rechazo de symlink, conflictos y corrupción. Máximo 32 escenarios/32 reportes/1 MiB y retención 30 días. CLI funcional, no restaura autorización ni claves HMAC; comparación de persistidos exige atestación explícita. UI integrada de catálogo y hardening de filesystem concurrente/plataformas siguen pendientes. Tests NOT RUN/PENDING.
+
+- RF-06/07/12/21/26/27/33/35/38/39: DSL escenario v2 con captura tipada de un valor JSON Pointer entre hasta cuatro candidatos sintéticos preautorizados, dependencia directa obligatoria, binding escalar path/query de tipo contractual idéntico, precompilación de todas las variantes y hash conjunto. Captura transitoria únicamente tras PASS; valor ausente/no permitido genera INCONCLUSIVE y bloquea consumidores. UI nativa revisa variantes exactas; webview/evidencia no contienen valores. Evidencia v2 validada, comparación externa fail-closed por ahora. V1 y catálogo compatibles. Sin interpolación arbitraria, secretos, extracción libre ni mutaciones dinámicas. CI NOT RUN/PENDING.
+
+- RF-05/07/08/14/15/16/17/27/35/39: matriz read-only bearer en loopback, solo operación con x-contractivo-auth-test true y único HTTP bearer declarado; identidades/roles/tenants etiquetados, casos positivos owner, denegación explícita 403/404 o anónimo 401/403/404 con controles positivos previos de owner/recurso y actor. Tokens resueltos únicamente después de aprobación, env aliases en CLI, distintos y sintácticamente seguros; no retención en plan/reporte/webview, no redirects/retries ni 500 como denegación. Hash exacto, relectura antes de cada IO. UI SecretStorage y TLS externo pendientes. CI NOT RUN/PENDING.
+
+- RF-13/14/15/16/17/26/33/34/39: Control Center integra acciones nativas localizadas EN/ES/PT-BR para lifecycle, matriz y CRUD de catálogo; doble confirmación de limpieza, revisión de plan exacto, progreso/cancelación, resultado redactado copiable y guardas de root/trust. Tokens sintéticos por alias en SecretStorage con clave por raíz; se almacenan/eliminan por acción explícita y solo se leen después de aprobación de matriz. Webview recibe únicamente botones sin datos sensibles. CI pendiente; pruebas interactivas reales manuales pendientes.
+
+- PR #66: Quality #133 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46543798083) por TS2322 (Thenable de SecretStorage), corregido en `fad3effedf585d57b8709998e9d0fa56250376ab`. Quality #134 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46543906450): typecheck PASS, 267 PASS/1 FAIL; cleanup DELETE 204 correctamente SKIP protocolExcluded en evidencia individual. Política específica lifecycle: solo se concluye cleanup PASS con 204 esperado y observado, status declarado/manual PASS, ningún otro incumplimiento y GET 404 posterior independiente PASS. Evidencia individual queda INCONCLUSIVE, gate strict intacto; no se acredita cuerpo en wire. Regresiones 204 sin ausencia y con expectativa manual no observable. CI candidato pendiente.

@@ -11,6 +11,7 @@ export type DeclaredSecurity = Readonly<{
   source: 'contract' | 'operation';
   complete: boolean;
   alternatives: readonly (readonly SecurityScheme[])[];
+  bearerTestScheme?:string;
 }>;
 
 const schemeTypes = new Set(['apiKey', 'http', 'oauth2', 'openIdConnect', 'mutualTLS']);

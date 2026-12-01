@@ -1,3 +1,5 @@
+import { validTestIdentity,validTestToken } from '../../core/src/test-identity.ts';
+import type { TestSecretResolver } from '../../core/src/test-identity.ts';
 import { isHeaderExpectations } from '../../core/src/manual-header-assertion.ts';
 import { isStatusExpectation } from '../../core/src/manual-status-assertion.ts';
 import { request } from 'node:http';
@@ -15,7 +17,7 @@ import type { Inventory } from './openapi-json.ts';
 
 /** One literal loopback request only. Host must consume explicit consent before calling. */
 export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal, inspectHeaders?: (observation: HttpObservation, contentTypes: readonly string[], names: readonly string[], selected: ReadonlyMap<string, readonly string[]>) => void,
-  inspectBody?: (observation: HttpObservation, contentTypes: readonly string[], body: Uint8Array) => void, inventory?: Inventory): Promise<HttpObservation> {
+  inspectBody?: (observation: HttpObservation, contentTypes: readonly string[], body: Uint8Array) => void, inventory?: Inventory, resolveSecret?:TestSecretResolver): Promise<HttpObservation> {
   const result = (outcome: Exclude<HttpObservation['outcome'], 'observed' | 'redirect'>): HttpObservation => Object.freeze({ outcome });
   const now = Date.now();
   let target: URL;
@@ -38,6 +40,10 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
         !/^[a-f0-9]{32}$/u.test(plan.projectId) || !/^[a-f0-9]{64}$/u.test(r.contractSha256) ||
         now < plan.createdAt || now >= plan.expiresAt ||
         createHash('sha256').update(canonicalPlan(plan), 'utf8').digest('hex') !== plan.sha256) return result('blocked');
+    if(r.identity!==undefined&&(!validTestIdentity(r.identity)||!inventory||!isCurrentPlan(plan,plan.projectId,inventory,env,r,now)||
+       !['GET','HEAD'].includes(r.method)))return result('blocked');
+    // A declared protected operation cannot be sent through this adapter without its reviewed identity.
+    if(inventory&&r.identity===undefined&&inventory.security[r.operationId]?.bearerTestScheme)return result('blocked');
     const outbound = serializeRequestHeaders(r.bindings ?? []);
     if (outbound === undefined) return result('blocked');
     headers = outbound;
@@ -46,6 +52,17 @@ export async function executeLocalPlan(plan: ExecutionPlan, signal: AbortSignal,
     deadline = Math.min(r.requestTimeoutMs, plan.runTimeoutMs, plan.expiresAt - now);
   } catch { return result('blocked'); }
   if (signal.aborted) return result('cancelled');
+  const identity=plan.request.identity;
+  if(identity&&identity.alias!=='anonymous'){
+    try{
+      const secret=await resolveSecret?.(identity.alias);
+      if(!validTestToken(secret))return result('blocked');
+      headers=Object.freeze({...headers,authorization:'Bearer '+secret});
+    }catch{return result('blocked');}
+    if(signal.aborted)return result('cancelled');
+    if(Date.now()>=plan.expiresAt)return result('blocked');
+    deadline=Math.min(deadline,plan.expiresAt-Date.now());
+  }
   const max = plan.request.maxResponseBytes;
   return new Promise((resolve) => {
     let req: ClientRequest | undefined;
