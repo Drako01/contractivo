@@ -8,7 +8,7 @@ import { consumerCompatibility } from '../../application/src/consumer-compatibil
 import { generateNegative } from '../../application/src/generate-negative.ts';
 import { prepareScenario,runScenarioCommand } from '../../application/src/scenario-runner.ts';
 import { importAnyEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../../adapters/src/advanced-evidence.ts';
-import { renderRunEvidence } from '../../adapters/src/run-evidence.ts';
+import { renderEvidence } from '../../adapters/src/run-evidence.ts';
 import { renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
 import { exportEvidenceFile,exportScenarioEvidenceFile,exportAdvancedEvidenceFile,exportVinculivoFile } from '../../adapters/src/evidence-file.ts';
 import { localEnvironment } from '../../core/src/environment.ts';
@@ -148,7 +148,7 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
       const path=await fileInput(ctx,l.evidenceExchange);if(!path)return;
       const report=await importAnyEvidence(workspaceRoot,resolve(workspaceRoot,path));if(!ctx.current())return;
       const format=await vscode.window.showQuickPick(['json','markdown','junit','Vinculivo'] as const,{placeHolder:l.reportFormat});if(!format||!ctx.current())return;
-      const output=format==='Vinculivo'?JSON.stringify(vinculivoEnvelope(report),null,2):report.kind==='single-request'?renderRunEvidence(report,format):report.kind==='scenario-run'?renderScenarioEvidence(report,format):renderAdvancedEvidence(report,format);
+      const output=format==='Vinculivo'?JSON.stringify(vinculivoEnvelope(report),null,2):report.kind==='single-request'?renderEvidence(report,format):report.kind==='scenario-run'?renderScenarioEvidence(report,format):renderAdvancedEvidence(report,format);
       if(!await confirm(ctx,l.catalogWriteWarning,output,l.evidenceConfirm))return;
       if(format==='Vinculivo')await exportVinculivoFile(workspaceRoot,report,ctx.current);
       else if(report.kind==='single-request')await exportEvidenceFile(workspaceRoot,report,format,ctx.current);
