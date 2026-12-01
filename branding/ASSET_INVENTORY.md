@@ -25,3 +25,5 @@ All files in assets/ are original programmatically constructed vector or raster 
 PNG icons are generated from the same geometric coordinates and colors as the master, with supersampled coverage; not screenshots. The marketing SVGs are editable source assets, not raster exports. Additional raster exports and visual review of rendered SVGs remain release tasks. Conceptual previews remain labeled; actual product screenshots require capture from the Extension Host.
 
 Before publication: verify raster size/transparency, monochrome rendering and contrast in actual VS Code themes, safe clear space, text fallback, visual fidelity at 24/32/128px, package manifest icon and Activity Bar references; verify that no images violate registry rules. Do not label conceptual assets as live UI.
+
+- `assets/previews/control-center-dark.png` and `control-center-light.png`: 1160×860 raster exports of the existing SVG design concepts; not runtime screenshots. Used by the HTTPS Marketplace README links. Editable SVGs remain canonical; regenerate with `rsvg-convert -o target.png source.svg`.

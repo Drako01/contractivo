@@ -38,6 +38,9 @@ jobs:
           grep -Fix 'extension/changelog.md' /tmp/contractivo-vsix-files.txt
           grep -Fx 'extension/assets/contractivo-icon-256.png' /tmp/contractivo-vsix-files.txt
           unzip -p "$VSIX" extension/assets/contractivo-icon-256.png | cmp - branding/assets/contractivo-icon-256.png
+          unzip -p "$VSIX" extension/readme.md > /tmp/contractivo-vsix-readme.md
+          grep -F 'https://raw.githubusercontent.com/Drako01/contractivo/main/branding/assets/previews/control-center-dark.png' /tmp/contractivo-vsix-readme.md
+          grep -F 'https://raw.githubusercontent.com/Drako01/contractivo/main/branding/assets/previews/control-center-light.png' /tmp/contractivo-vsix-readme.md
       - name: Real Extension Host smoke (minimum VS Code)
         if: github.event_name == 'pull_request'
         run: xvfb-run -a node tests/extension-host/run.mjs
