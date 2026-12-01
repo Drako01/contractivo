@@ -97,7 +97,7 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
   if(!run){
     io.stdout(JSON.stringify({schemaVersion:1,kind:'fixture-plan-review',planSha256:prepared.sha256,createdAt:prepared.createdAt,expiresAt:prepared.expiresAt,
       requestCount:prepared.steps.length,steps:prepared.steps.map(step=>({phase:step.phase,method:step.plan.request.method,planSha256:step.plan.sha256})),
-      review:'Review all five exact configs and contract. Confirm disposable resource, matching create and cleanup resource, and residual risk.'},null,2)+'\n');
+      review:'Review all exact configs and contract. Confirm disposable resource, matching create and cleanup resource, and residual risk.'},null,2)+'\n');
     return 0;
   }
   const current=()=>allowed()&&now()>=prepared.createdAt&&now()<prepared.expiresAt;

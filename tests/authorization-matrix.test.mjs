@@ -1,3 +1,4 @@
+import { validateAdvancedEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../packages/adapters/src/advanced-evidence.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp,writeFile,rm } from 'node:fs/promises';
@@ -33,7 +34,7 @@ test('authorization matrix verifies owner controls, cross-tenant and anonymous d
   const plan=JSON.parse(p.stdout);
   assert.equal((await invoke(f.root,'matrix-run',approval(plan).filter(x=>x[0]!=='allow-identities'))).code,4);
   assert.equal((await invoke(f.root,'matrix-run',approval(plan),()=>tokens.alice)).code,4);assert.deepEqual(f.hits,[]);
-  const result=await invoke(f.root,'matrix-run',approval(plan));assert.equal(result.code,0,result.stderr);assert.equal(f.hits.length,4);
+  const result=await invoke(f.root,'matrix-run',approval(plan));assert.equal(result.code,0,result.stderr);assert.equal(validateAdvancedEvidence(JSON.parse(result.stdout)).exitCode,0);assert.equal(f.hits.length,4);
   assert.deepEqual(JSON.parse(result.stdout).cases.map(row=>row.kind),['owner','owner','crossTenant','anonymous']);
   for(const secret of Object.values(tokens))assert.ok(!result.stdout.includes(secret));
   assert.ok(!result.stdout.includes('tenant-a'));assert.ok(!result.stdout.includes('/items'));

@@ -1,3 +1,4 @@
+import { validateAdvancedEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../packages/adapters/src/advanced-evidence.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp,writeFile,rm } from 'node:fs/promises';
@@ -51,7 +52,7 @@ test('generated negative candidate is deterministic and transitions require inde
   assert.deepEqual(f.hits,[]);const review=await invoke(f.root,planArgs);assert.equal(review.code,0,review.stderr);
   const p=JSON.parse(review.stdout);assert.equal(p.requestCount,9);
   assert.equal((await invoke(f.root,args(p).filter(x=>x!=='--confirm-transition'))).code,4);
-  const result=await invoke(f.root,args(p));assert.equal(result.code,0,result.stderr||result.stdout);assert.equal(f.hits.length,9);assert.equal(f.state(),null);
+  const result=await invoke(f.root,args(p));assert.equal(result.code,0,result.stderr||result.stdout);assert.equal(validateAdvancedEvidence(JSON.parse(result.stdout)).exitCode,0);assert.equal(f.hits.length,9);assert.equal(f.state(),null);
   assert.ok(!result.stdout.includes('synthetic-item'));
 });
 test('a 400 response is not enough when rejected mutation changes state',async t=>{

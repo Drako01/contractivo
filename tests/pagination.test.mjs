@@ -1,3 +1,4 @@
+import { validateAdvancedEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../packages/adapters/src/advanced-evidence.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp,writeFile,rm } from 'node:fs/promises';
@@ -31,7 +32,7 @@ const args=p=>['pagination-run','--config','pages.json','--created-at',String(p.
 test('pagination proves exact ordered filtered pages, reviewed cursors and terminal page without retaining values',async t=>{
   const f=await setup(t),p=await plan(f.root);assert.deepEqual(f.hits,[]);
   assert.equal((await invoke(f.root,args(p).filter(x=>x!=='--allow-network'))).code,4);
-  const r=await invoke(f.root,args(p));assert.equal(r.code,0,r.stderr||r.stdout);assert.equal(f.hits.length,2);
+  const r=await invoke(f.root,args(p));assert.equal(r.code,0,r.stderr||r.stdout);assert.equal(validateAdvancedEvidence(JSON.parse(r.stdout)).exitCode,0);assert.equal(f.hits.length,2);
   assert.equal(JSON.parse(r.stdout).expectedCount,3);assert.ok(!r.stdout.includes('fixture-cursor'));assert.ok(!r.stdout.includes('fixture-a'));
 });
 test('duplicate IDs and changed cursors fail closed; failed page blocks consumers',async t=>{

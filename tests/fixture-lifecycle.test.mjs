@@ -1,3 +1,4 @@
+import { validateAdvancedEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../packages/adapters/src/advanced-evidence.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp,writeFile,rm } from 'node:fs/promises';
@@ -40,7 +41,7 @@ test('fixture lifecycle requires exact approval, precondition, cleanup and absen
   assert.deepEqual(f.hits,[]);
   const result=await invoke(f.root,args(p));assert.equal(result.code,0,result.stderr||result.stdout);
   assert.equal(f.hits.length,5);assert.equal(f.present(),false);
-  const report=JSON.parse(result.stdout);assert.equal(report.residue,'absence-observed');assert.ok(!result.stdout.includes('synthetic-65'));
+  const report=validateAdvancedEvidence(JSON.parse(result.stdout));assert.equal(report.residue,'absence-observed');assert.ok(!result.stdout.includes('synthetic-65'));
   assert.deepEqual(report.steps.map(x=>x.outcome),Array(5).fill('PASS'));
   assert.equal(report.steps[3].reason,'cleanupStatusAndAbsenceObserved');
   assert.equal(report.steps[3].evidence.verdict,'INCONCLUSIVE');
@@ -60,14 +61,14 @@ test('failed creation response still triggers cleanup; cleanup failure exposes u
 test('204 without independent absence cannot pass cleanup',async t=>{
   const f=await fixture(t,{retainAfterCleanup:true}),result=await invoke(f.root,args(await plan(f.root)));
   assert.equal(result.code,1,result.stderr||result.stdout);assert.equal(f.present(),true);assert.equal(f.hits.length,5);
-  const report=JSON.parse(result.stdout);
+  const report=validateAdvancedEvidence(JSON.parse(result.stdout));
   assert.equal(report.residue,'unknown');assert.equal(report.steps[3].outcome,'INCONCLUSIVE');
   assert.equal(report.steps[3].reason,'cleanupAwaitingAbsence');assert.equal(report.steps[4].outcome,'FAIL');
 });
 test('204 with explicit unobservable body expectation cannot pass even if absence is observed',async t=>{
   const f=await fixture(t,{manualBody:true}),result=await invoke(f.root,args(await plan(f.root)));
   assert.equal(result.code,3,result.stderr||result.stdout);assert.equal(f.present(),false);assert.equal(f.hits.length,5);
-  const report=JSON.parse(result.stdout);
+  const report=validateAdvancedEvidence(JSON.parse(result.stdout));
   assert.equal(report.residue,'absence-observed');assert.equal(report.steps[3].outcome,'INCONCLUSIVE');
   assert.equal(report.steps[3].reason,'incompleteEvidence');
   assert.equal(report.steps[3].evidence.results.find(row=>row.id==='manual-body').reason,'protocolSuppressed');
@@ -80,13 +81,13 @@ test('idempotency lifecycle requires explicit replay and independently observes 
   const result=await invoke(f.root,[...args(p),'--confirm-replay']);
   assert.equal(result.code,0,result.stderr||result.stdout);assert.equal(f.hits.length,10);
   assert.deepEqual(f.keys,['synthetic-key','synthetic-key']);assert.equal(f.present(),false);
-  const report=JSON.parse(result.stdout);assert.equal(report.kind,'idempotency-lifecycle');
+  const report=validateAdvancedEvidence(JSON.parse(result.stdout));assert.equal(report.kind,'idempotency-lifecycle');assert.equal(vinculivoEnvelope(report).schema,'vinculivo-evidence-v1');assert.match(renderAdvancedEvidence(report,'junit'),/<testsuite/);assert.throws(()=>validateAdvancedEvidence({...report,residue:'unknown'}));
   assert.equal(report.residue,'absence-observed');assert.ok(!result.stdout.includes('synthetic-key'));
 });
 test('identical POST responses do not establish idempotency when effect is duplicated',async t=>{
   const f=await fixture(t,{replay:true,duplicateEffect:true}),p=await plan(f.root);
   const result=await invoke(f.root,[...args(p),'--confirm-replay']);
   assert.equal(result.code,1,result.stderr||result.stdout);assert.equal(f.hits.length,10);
-  const report=JSON.parse(result.stdout);assert.equal(report.steps.find(row=>row.phase==='effectAfter').outcome,'FAIL');
+  const report=validateAdvancedEvidence(JSON.parse(result.stdout));assert.equal(report.steps.find(row=>row.phase==='effectAfter').outcome,'FAIL');
   assert.equal(report.residue,'absence-observed');assert.equal(f.present(),false);
 });
