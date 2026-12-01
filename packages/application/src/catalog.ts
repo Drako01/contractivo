@@ -56,18 +56,20 @@ export function pruneCatalog(catalog:Catalog,now:number):Catalog{
   const reports=catalog.reports.filter(row=>row.finishedAt<=now&&now-row.finishedAt<=HISTORY_RETENTION_MS);
   return parseCatalog({...catalog,reports,baselineId:reports.some(row=>row.runId===catalog.baselineId)?catalog.baselineId:null});
 }
-export async function catalogCommand(command:string,values:ReadonlyMap<string,string>,root:string,io:IO,signal:AbortSignal,now:()=>number){
+export async function catalogCommand(command:string,values:ReadonlyMap<string,string>,root:string,io:IO,signal:AbortSignal,now:()=>number,allowed:()=>boolean=()=>true){
   const fail=(code:number,reason:string)=>{io.stderr('Contractivo: '+reason+'\n');return code;};
   const name=values.get('catalog');
   if(!name||!token(name))return fail(2,'INVALID_CATALOG_NAME');
+  if(!allowed())return fail(4,'CONTEXT_CHANGED');
   try{
     if(command==='catalog-init'){
       if(!values.has('write'))return fail(4,'EXPLICIT_WRITE_REQUIRED');
-      const catalog=empty(),sha256=await writeCatalog(root,catalogFilename(name),encode(catalog),undefined,()=>!signal.aborted);
+      const catalog=empty(),sha256=await writeCatalog(root,catalogFilename(name),encode(catalog),undefined,()=>!signal.aborted&&allowed());
       io.stdout(JSON.stringify({schemaVersion:1,revision:0,sha256})+'\n');return 0;
     }
     const read=await readCatalog(root,name),catalog=pruneCatalog(read.catalog,now());
     if(signal.aborted)return fail(130,'CANCELLED');
+    if(!allowed())return fail(4,'CONTEXT_CHANGED');
     if(command==='catalog-list'){
       const query=values.get('query'),tag=values.get('tag');
       if(query!==undefined&&!token(query)||tag!==undefined&&!token(tag))return fail(2,'INVALID_FILTER');
@@ -117,7 +119,7 @@ export async function catalogCommand(command:string,values:ReadonlyMap<string,st
       // Prune was performed above; persisted only after the exact write lease.
     }else return fail(2,'INVALID_CATALOG_COMMAND');
     const next=parseCatalog({schemaVersion:1,revision:catalog.revision+1,scenarios,reports,baselineId});
-    const sha256=await writeCatalog(root,catalogFilename(name),encode(next),read.sha256,()=>!signal.aborted);
+    const sha256=await writeCatalog(root,catalogFilename(name),encode(next),read.sha256,()=>!signal.aborted&&allowed());
     io.stdout(JSON.stringify({schemaVersion:1,revision:next.revision,sha256})+'\n');return 0;
   }catch{return signal.aborted?fail(130,'CANCELLED'):fail(2,'INVALID_OR_STALE_CATALOG');}
 }

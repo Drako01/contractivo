@@ -39,7 +39,7 @@ export async function prepareFixture(root:string,path:string,createdAt:number){
   const sha256=hash(JSON.stringify([1,root,source.source,hash(source.text),createdAt,steps.map(step=>[step.phase,step.plan.sha256])]));
   return Object.freeze({steps:Object.freeze(steps),sha256,createdAt,expiresAt:steps[0].plan.expiresAt});
 }
-export async function fixtureCommand(command:string,values:ReadonlyMap<string,string>,root:string,io:IO,signal:AbortSignal,now:()=>number){
+export async function fixtureCommand(command:string,values:ReadonlyMap<string,string>,root:string,io:IO,signal:AbortSignal,now:()=>number,allowed:()=>boolean=()=>true){
   const fail=(code:number,reason:string)=>{io.stderr('Contractivo: '+reason+'\n');return code;};
   const path=values.get('config');
   if(!workspaceRelative(path))return fail(2,'INVALID_FIXTURE_PATH');
@@ -49,13 +49,14 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
   let prepared:Awaited<ReturnType<typeof prepareFixture>>;
   try{prepared=await prepareFixture(root,path,run?Number(raw):now());}catch{return fail(2,'INVALID_FIXTURE');}
   if(signal.aborted)return fail(130,'CANCELLED');
+  if(!allowed())return fail(4,'CONTEXT_CHANGED');
   if(!run){
     io.stdout(JSON.stringify({schemaVersion:1,kind:'fixture-plan-review',planSha256:prepared.sha256,createdAt:prepared.createdAt,expiresAt:prepared.expiresAt,
       requestCount:5,steps:prepared.steps.map(step=>({phase:step.phase,method:step.plan.request.method,planSha256:step.plan.sha256})),
       review:'Review all five exact configs and contract. Confirm disposable resource, matching create and cleanup resource, and residual risk.'},null,2)+'\n');
     return 0;
   }
-  const current=()=>now()>=prepared.createdAt&&now()<prepared.expiresAt;
+  const current=()=>allowed()&&now()>=prepared.createdAt&&now()<prepared.expiresAt;
   if(approved!==prepared.sha256||!current())return fail(4,'STALE_OR_ALTERED_APPROVAL');
   const startedAt=now(),deadline=AbortSignal.timeout(120000),combined=AbortSignal.any([signal,deadline]);
   const rows:Row[]=[];
@@ -64,7 +65,8 @@ export async function fixtureCommand(command:string,values:ReadonlyMap<string,st
     const phase=step.phase;
     let row:Row;
     if(signal.aborted)row={phase,outcome:'CANCELLED',reason:'cancelled'};
-    else if(deadline.aborted||blocked)row={phase,outcome:'BLOCKED',reason:blocked?'staleApproval':'runTimeout'};
+    else if(blocked||!current()){blocked=true;row={phase,outcome:'BLOCKED',reason:'staleApproval'};}
+    else if(deadline.aborted)row={phase,outcome:'BLOCKED',reason:'runTimeout'};
     else if(phase!=='precondition'&&(!precondition||(phase!=='create'&&!attempted)))row={phase,outcome:'BLOCKED',reason:'preconditionNotPassed'};
     else {
       let fresh:Awaited<ReturnType<typeof prepareFixture>>|undefined;
