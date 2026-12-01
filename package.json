@@ -14,7 +14,9 @@
     "format": "prettier --write packages tests fixtures package.json tsconfig.json",
     "format:check": "prettier --check packages tests fixtures package.json tsconfig.json",
     "build": "node scripts/build.mjs",
-    "test:extension": "pnpm build && node tests/extension-host/run.mjs"
+    "test:extension": "pnpm build && node tests/extension-host/run.mjs",
+    "benchmark": "node --experimental-strip-types scripts/benchmark.mjs",
+    "package:vsix": "node scripts/package-vsix.mjs"
   },
   "devDependencies": {
     "@types/node": "22.15.30",

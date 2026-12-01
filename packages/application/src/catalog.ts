@@ -2,10 +2,8 @@ import { resolve, join } from 'node:path';
 import { parseBoundedControlJson } from '../../adapters/src/bounded-json.ts';
 import { readWorkspaceText } from '../../adapters/src/workspace-text.ts';
 import { sha256Text,writeCatalog } from '../../adapters/src/workspace-atomic.ts';
-import { importEvidenceFile,validateEvidence } from '../../adapters/src/evidence-validation.ts';
-import { importScenarioEvidence,validateScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
-import type { ScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
-import type { RunEvidence } from '../../core/src/run-evidence.ts';
+import { validateAnyEvidence,ADVANCED_LIMIT } from '../../adapters/src/advanced-evidence.ts';
+import type { AnyEvidence } from '../../adapters/src/advanced-evidence.ts';
 import { parseScenario } from '../../core/src/scenario.ts';
 import type { Scenario } from '../../core/src/scenario.ts';
 import { HISTORY_RETENTION_MS } from '../../core/src/run-evidence.ts';
@@ -13,7 +11,7 @@ import { workspaceRelative } from './local-request-config.ts';
 
 const MAX_SCENARIOS=32,MAX_REPORTS=32;
 export type CatalogScenario=Readonly<{id:string;definition:Scenario}>;
-type Report=RunEvidence|ScenarioEvidence;
+type Report=AnyEvidence;
 export type Catalog=Readonly<{schemaVersion:1;revision:number;scenarios:readonly CatalogScenario[];reports:readonly Report[];baselineId:string|null}>;
 type IO=Readonly<{stdout:(value:string)=>void;stderr:(value:string)=>void}>;
 const token=(value:unknown):value is string=>typeof value==='string'&&/^[a-z][a-z0-9-]{0,31}$/u.test(value);
@@ -26,8 +24,7 @@ function exact(raw:Record<string,unknown>,keys:readonly string[]){
   if(Object.keys(raw).length!==keys.length||keys.some(key=>!Object.hasOwn(raw,key)))invalid();
 }
 function validateReport(raw:unknown):Report{
-  const item=obj(raw);
-  return item.kind==='scenario-run'?validateScenarioEvidence(item):validateEvidence(item);
+  return validateAnyEvidence(raw);
 }
 export function parseCatalog(raw:unknown):Catalog{
   const item=obj(raw);exact(item,['schemaVersion','revision','scenarios','reports','baselineId']);
@@ -103,8 +100,8 @@ export async function catalogCommand(command:string,values:ReadonlyMap<string,st
       scenarios=scenarios.filter(row=>row.id!==id);
     }else if(command==='catalog-add-report'){
       if(!workspaceRelative(input)||!input.endsWith('.json'))return fail(2,'INVALID_REPORT_INPUT');
-      const source=await readWorkspaceText(root,resolve(root,input),131072);
-      const report=validateReport(parseBoundedControlJson(source.text,131072));
+      const source=await readWorkspaceText(root,resolve(root,input),ADVANCED_LIMIT);
+      const report=validateReport(parseBoundedControlJson(source.text,ADVANCED_LIMIT));
       if(report.finishedAt>now()||now()-report.finishedAt>HISTORY_RETENTION_MS)return fail(2,'REPORT_OUTSIDE_RETENTION');
       const old=reports.find(row=>row.runId===report.runId);
       if(old&&old.digest!==report.digest)return fail(2,'REPORT_ID_CONFLICT');

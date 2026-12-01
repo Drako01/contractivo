@@ -26,8 +26,8 @@ export function createExecutionPlan(
   const target = localEnvironment(environment.baseUrl);
   const request = preview.bindings === undefined
     ? availableRequestPreviews(inventory, target,preview.identity).find((item) => item.operationId === preview.operationId)
-    : boundRequestPreview(inventory, target, preview.operationId, preview.bindings, preview.jsonBody,preview.identity);
-  if (!request || request.jsonBody !== preview.jsonBody || !isBodyExpectation(preview.bodyExpectation) || !isStatusExpectation(preview.statusExpectation) || !isHeaderExpectations(preview.headerExpectations) || !validRequestPointerExpectations(preview) || request.contractSha256 !== preview.contractSha256 ||
+    : boundRequestPreview(inventory, target, preview.operationId, preview.bindings, preview.jsonBody,preview.identity,preview.negative===true);
+  if (!request || request.negative!==preview.negative || (request.negative===true&&(!['400','422'].includes(preview.statusExpectation??'')||!preview.pointerExpectations?.length)) || request.jsonBody !== preview.jsonBody || !isBodyExpectation(preview.bodyExpectation) || !isStatusExpectation(preview.statusExpectation) || !isHeaderExpectations(preview.headerExpectations) || !validRequestPointerExpectations(preview) || request.contractSha256 !== preview.contractSha256 ||
       request.method !== preview.method || request.url !== preview.url ||
       request.requestCount !== preview.requestCount || request.requestTimeoutMs !== preview.requestTimeoutMs ||
       request.maxResponseBytes !== preview.maxResponseBytes) throw new Error('STALE_REQUEST_PREVIEW');

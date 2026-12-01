@@ -5,7 +5,7 @@ import { readWorkspaceText } from './workspace-text.ts';
 export const sha256Text=(value:string)=>createHash('sha256').update(value,'utf8').digest('hex');
 /** Root-only, explicitly named catalog. Exclusive lock + optimistic exact-byte lease; no symlink following. */
 export async function writeCatalog(rootPath:string,filename:string,content:string,expected:string|undefined,current:()=>boolean=()=>true):Promise<string>{
-  if(!isAbsolute(rootPath)||!/^contractivo-catalog-[a-z][a-z0-9-]{0,31}\.json$/u.test(filename)||
+  if(!isAbsolute(rootPath)||!/^contractivo-(?:catalog-[a-z][a-z0-9-]{0,31}|environments)\.json$/u.test(filename)||
       Buffer.byteLength(content,'utf8')>1048576||!current())throw new Error('UNSAFE_CATALOG');
   const root=resolve(rootPath),initial=await lstat(root),canonical=await realpath(root);
   if(!initial.isDirectory()||initial.isSymbolicLink())throw new Error('UNSAFE_CATALOG');

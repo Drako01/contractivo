@@ -24,8 +24,8 @@ import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
 const MAX_CONFIG_BYTES = 32768;
 type Dict = Record<string, unknown>;
 export type CliConfig = Readonly<{
-  schemaVersion: 1 | 2; contract: string; baseUrl: string; method: RequestMethod; path: string;
-  disposable?: true; jsonBody?: string;
+  schemaVersion: 1 | 2 | 3; contract: string; baseUrl: string; method: RequestMethod; path: string;
+  disposable?: true; jsonBody?: string; negative?: true;
   bindings?: readonly RequestBinding[]; statusExpectation?: string; bodyExpectation?: BodyExpectation;
   headerExpectations?: readonly HeaderExpectation[]; pointerExpectations?: readonly PointerExpectation[];
 }>;
@@ -42,15 +42,16 @@ export function workspaceRelative(value: unknown): value is string {
     !/[\\:\u0000-\u001f\u007f]/u.test(value) &&
     value.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..' && !part.endsWith(' ') && !part.endsWith('.'));
 }
-export function parseCliConfig(input: string, allowMutation = false): CliConfig {
+export function parseCliConfig(input: string, allowMutation = false,allowNegative=false): CliConfig {
   let raw: unknown;
   try { raw = parseBoundedControlJson(input, MAX_CONFIG_BYTES); } catch { return invalid(); }
   const item = object(raw);
   const required = ['schemaVersion','contract','baseUrl','method','path'];
-  const mutation = isDisposableMutation(item.method);
-  const allowed = [...required,'bindings','statusExpectation','bodyExpectation','headerExpectations','pointerExpectations', ...(mutation ? ['disposable','jsonBody'] : [])];
+  const mutation = isDisposableMutation(item.method),negative=item.schemaVersion===3;
+  if(negative&&(!allowNegative||item.negative!==true||!['PUT','PATCH'].includes(String(item.method))||!['400','422'].includes(String(item.statusExpectation))))return invalid();
+  const allowed = [...required,'bindings','statusExpectation','bodyExpectation','headerExpectations','pointerExpectations', ...(mutation ? ['disposable','jsonBody',...(negative?['negative']:[])] : [])];
   if (required.some((key) => !Object.hasOwn(item,key)) || Object.keys(item).some((key) => !allowed.includes(key)) ||
-      (mutation ? !allowMutation || item.schemaVersion !== 2 || item.disposable !== true ||
+      (mutation ? !allowMutation || (!negative&&item.schemaVersion !== 2) || item.disposable !== true ||
         (item.method === 'DELETE' ? item.jsonBody !== undefined : !validSyntheticJsonBody(item.jsonBody)) :
         item.schemaVersion !== 1 || (item.method !== 'GET' && item.method !== 'HEAD')) || !workspaceRelative(item.contract) ||
       typeof item.baseUrl !== 'string' ||
@@ -69,8 +70,8 @@ export function parseCliConfig(input: string, allowMutation = false): CliConfig 
     if (new Set(keys).size !== keys.length) return invalid();
   }
   return Object.freeze({
-    schemaVersion: mutation ? 2 : 1, contract: item.contract, baseUrl: environment.baseUrl, method: item.method as RequestMethod, path: item.path,
-    ...(mutation ? { disposable: true as const } : {}),
+    schemaVersion: negative?3:mutation ? 2 : 1, contract: item.contract, baseUrl: environment.baseUrl, method: item.method as RequestMethod, path: item.path,
+    ...(mutation ? { disposable: true as const } : {}),...(negative?{negative:true as const}:{}),
     ...(typeof item.jsonBody === 'string' ? {jsonBody:item.jsonBody} : {}),
     ...(bindings === undefined ? {} : { bindings }),
     ...(item.statusExpectation === undefined ? {} : { statusExpectation: item.statusExpectation }),
@@ -79,10 +80,10 @@ export function parseCliConfig(input: string, allowMutation = false): CliConfig 
     ...(pointerExpectations === undefined ? {} : { pointerExpectations }),
   });
 }
-export async function prepareCliConfig(root: string, configPath: string, allowMutation = false,identity?:TestIdentity): Promise<PreparedConfig> {
+export async function prepareCliConfig(root: string, configPath: string, allowMutation = false,identity?:TestIdentity,allowNegative=false): Promise<PreparedConfig> {
   if (!workspaceRelative(configPath) || !configPath.endsWith('.json')) return invalid();
   const source = await readWorkspaceText(root, resolve(root,configPath), MAX_CONFIG_BYTES);
-  const config = parseCliConfig(source.text,allowMutation);
+  const config = parseCliConfig(source.text,allowMutation,allowNegative);
   const inventory = await importWorkspaceContract(root,resolve(root,config.contract));
   if (inventory.diagnostics.length) throw new Error('INCOMPLETE_CONTRACT');
   const environment = localEnvironment(config.baseUrl);
@@ -90,7 +91,7 @@ export async function prepareCliConfig(root: string, configPath: string, allowMu
   if (!operation) return invalid();
   const preview = config.bindings === undefined && !isDisposableMutation(config.method)
     ? availableRequestPreviews(inventory,environment,identity).find((candidate) => candidate.operationId === operation.id)
-    : boundRequestPreview(inventory,environment,operation.id,config.bindings ?? [],config.jsonBody,identity);
+    : boundRequestPreview(inventory,environment,operation.id,config.bindings ?? [],config.jsonBody,identity,config.negative===true);
   if (!preview || preview.method !== config.method) return invalid();
   const configured: RequestPreview = Object.freeze({
     ...preview,

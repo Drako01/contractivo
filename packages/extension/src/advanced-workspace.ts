@@ -1,8 +1,18 @@
 import * as vscode from 'vscode';
 import { createHash } from 'node:crypto';
-import { relative,sep } from 'node:path';
+import { relative,sep,resolve } from 'node:path';
 import { validAlias,validTestToken } from '../../core/src/test-identity.ts';
 import { workspaceRelative } from '../../application/src/local-request-config.ts';
+import { importCollection } from '../../application/src/import-collection.ts';
+import { consumerCompatibility } from '../../application/src/consumer-compatibility.ts';
+import { generateNegative } from '../../application/src/generate-negative.ts';
+import { prepareScenario,runScenarioCommand } from '../../application/src/scenario-runner.ts';
+import { importAnyEvidence,renderAdvancedEvidence,vinculivoEnvelope } from '../../adapters/src/advanced-evidence.ts';
+import { renderEvidence } from '../../adapters/src/run-evidence.ts';
+import { renderScenarioEvidence } from '../../adapters/src/scenario-evidence.ts';
+import { exportEvidenceFile,exportScenarioEvidenceFile,exportAdvancedEvidenceFile,exportVinculivoFile } from '../../adapters/src/evidence-file.ts';
+import { localEnvironment } from '../../core/src/environment.ts';
+import { preparePagination,paginationCommand } from '../../application/src/pagination.ts';
 import { prepareFixture,fixtureCommand } from '../../application/src/fixture-lifecycle.ts';
 import { prepareAuthorizationMatrix,matrixCommand } from '../../application/src/authorization-matrix.ts';
 import { readCatalog,pruneCatalog,catalogCommand,catalogFilename } from '../../application/src/catalog.ts';
@@ -18,8 +28,8 @@ export function identityKey(root:string,alias:string):string{
   if(!validAlias(alias)||alias==='anonymous')throw new Error('INVALID_ALIAS');
   return 'contractivo.test.'+createHash('sha256').update(root,'utf8').digest('hex')+'.'+alias;
 }
-async function fileInput(ctx:Context,label:string):Promise<string|undefined>{
-  const picked=await vscode.window.showOpenDialog({defaultUri:ctx.folder.uri,canSelectFiles:true,canSelectFolders:false,canSelectMany:false,filters:{JSON:['json']},openLabel:label});
+async function fileInput(ctx:Context,label:string,filters:Record<string,string[]>={JSON:['json']}):Promise<string|undefined>{
+  const picked=await vscode.window.showOpenDialog({defaultUri:ctx.folder.uri,canSelectFiles:true,canSelectFolders:false,canSelectMany:false,filters,openLabel:label});
   if(!ctx.current()||!picked?.length||picked[0].scheme!=='file')return;
   const path=relative(ctx.folder.uri.fsPath,picked[0].fsPath).split(sep).join('/');
   if(!workspaceRelative(path))throw new Error('INVALID_SOURCE');return path;
@@ -105,8 +115,60 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
   if(!ctx.current())return;
   const l=ctx.labels;
   try{
+    const workspaceRoot=ctx.folder.uri.fsPath;
+    if(action==='collection-import'||action==='consumer-check'){
+      const input=await fileInput(ctx,action==='collection-import'?l.collectionImport:l.consumerCheck,action==='collection-import'?{Collection:['json','bru']}:{JSON:['json']});if(!input)return;
+      const contract=await fileInput(ctx,l.contract,{OpenAPI:['json','yaml','yml']});if(!contract)return;
+      if(action==='consumer-check'){
+        const report=await consumerCompatibility(workspaceRoot,input,contract);
+        await resultDialog(ctx,report.exitCode,JSON.stringify(report,null,2));return;
+      }
+      const format=input.endsWith('.bru')?'bruno':'postman';
+      const base=await vscode.window.showInputBox({title:l.environmentTitle,value:'http://127.0.0.1:8080',ignoreFocusOut:true,validateInput:value=>{try{localEnvironment(value);return undefined;}catch{return l.advancedFailed;}}});
+      if(!base||!ctx.current())return;
+      const report=await importCollection(workspaceRoot,input,format,contract,base);
+      await resultDialog(ctx,0,JSON.stringify(report,null,2));return;
+    }
+    if(action==='negative-generate'){
+      const input=await fileInput(ctx,l.negativeGenerate);if(!input)return;
+      const report=await generateNegative(workspaceRoot,input,42,8);
+      await resultDialog(ctx,0,JSON.stringify(report,null,2));return;
+    }
+    if(action==='consumer-review'){
+      const path=await fileInput(ctx,l.consumerReview);if(!path)return;
+      const plan=await prepareScenario(workspaceRoot,path,undefined,Date.now(),true);
+      if(!ctx.current()||!await confirm(ctx,l.consumerWarning,l.planHash+': '+plan.sha256+'\n\n'+plan.steps.map(step=>reviewPlan(l,step.plan)).join('\n\n'),l.runStart))return;
+      await ctx.progress(l.consumerReview,async signal=>{
+        const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
+        let stdout='';const code=await runScenarioCommand('consumer-run',values,workspaceRoot,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,ctx.current);
+        await resultDialog(ctx,code,stdout);
+      });return;
+    }
+    if(action==='evidence-exchange'){
+      const path=await fileInput(ctx,l.evidenceExchange);if(!path)return;
+      const report=await importAnyEvidence(workspaceRoot,resolve(workspaceRoot,path));if(!ctx.current())return;
+      const format=await vscode.window.showQuickPick(['json','markdown','junit','Vinculivo'] as const,{placeHolder:l.reportFormat});if(!ctx.current()||(format!=='json'&&format!=='markdown'&&format!=='junit'&&format!=='Vinculivo'))return;
+      const output=format==='Vinculivo'?JSON.stringify(vinculivoEnvelope(report),null,2):report.kind==='single-request'?renderEvidence(report,format):report.kind==='scenario-run'?renderScenarioEvidence(report,format):renderAdvancedEvidence(report,format);
+      if(!await confirm(ctx,l.catalogWriteWarning,output,l.evidenceConfirm))return;
+      if(format==='Vinculivo')await exportVinculivoFile(workspaceRoot,report,ctx.current);
+      else if(report.kind==='single-request')await exportEvidenceFile(workspaceRoot,report,format,ctx.current);
+      else if(report.kind==='scenario-run')await exportScenarioEvidenceFile(workspaceRoot,report,format,ctx.current);
+      else await exportAdvancedEvidenceFile(workspaceRoot,report,format,ctx.current);
+      await resultDialog(ctx,0,output);return;
+    }
     if(action==='identity-manage'){await manageIdentity(ctx);return;}
     if(action==='catalog-manage'){await manageCatalog(ctx);return;}
+    if(action==='pagination-review'){
+      const path=await fileInput(ctx,l.paginationReview);if(!path)return;
+      const root=ctx.folder.uri.fsPath,plan=await preparePagination(root,path,Date.now());if(!ctx.current())return;
+      const detail=l.planHash+': '+plan.sha256+'\n\n'+plan.steps.map(step=>reviewPlan(l,step.plan)+'\n'+JSON.stringify(step.rule)).join('\n\n');
+      if(!await confirm(ctx,l.paginationWarning,detail,l.runStart))return;
+      await ctx.progress(l.paginationReview,async signal=>{
+        const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['json','true']]);
+        let stdout='';const code=await paginationCommand('pagination-run',values,root,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,ctx.current);
+        await resultDialog(ctx,code,stdout);
+      });return;
+    }
     const fixture=action==='fixture-review',path=await fileInput(ctx,fixture?l.fixtureReview:l.matrixReview);
     if(!path)return;
     const root=ctx.folder.uri.fsPath;
@@ -116,8 +178,12 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
       const detail=l.planHash+': '+plan.sha256+'\n\n'+plan.steps.map(step=>step.phase+'\n'+reviewPlan(l,step.plan)).join('\n\n');
       if(!await confirm(ctx,l.fixtureWarning,detail,l.evidenceConfirm))return;
       if(!await confirm(ctx,l.cleanupWarning,l.planHash+': '+plan.sha256,l.runStart))return;
+      if(plan.replay&&!await confirm(ctx,l.replayWarning,l.planHash+': '+plan.sha256,l.runStart))return;
+      if(plan.transition&&!await confirm(ctx,l.transitionWarning,l.planHash+': '+plan.sha256,l.runStart))return;
       await ctx.progress(l.fixtureReview,async signal=>{
         const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['allow-mutation','true'],['confirm-cleanup','true'],['json','true']]);
+        if(plan.replay)values.set('confirm-replay','true');
+        if(plan.transition)values.set('confirm-transition','true');
         let stdout='';const code=await fixtureCommand('fixture-run',values,root,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,ctx.current);
         await resultDialog(ctx,code,stdout);
       });

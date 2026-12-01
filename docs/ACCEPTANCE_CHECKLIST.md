@@ -1,6 +1,6 @@
 # Checklist de aceptación
 
-M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #65 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
+M1 en implementación; ningún gate se declara aprobado sin evidencia. Último incremento integrado: PR #66 (2026-11-30 UTC). Registrar SHA, comando, entorno, resultado y enlace a evidencia al completar. No marcar por documentación ni por mocks. Un requisito multi-hito se completa al cerrar el último gate.
 
 | RF | Estado | Gate mínimo | Hito |
 | --- | --- | --- | --- |
@@ -21,9 +21,9 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-15 RBAC | Parcial: matriz de controles positivos y negativos explícitos candidato | Controles positivo/negativo y 500 no denegación | M4 |
 | RF-16 Tenant | Parcial: lectura cruzada de recurso conocido y controles candidato | A/B sintético con propiedad conocida | M4 |
 | RF-17 Ownership | Parcial: lectura owner/cross-owner y controles candidato | Lectura/mutación autorizada según policy | M4 |
-| RF-18 Idempotencia | Pendiente | Replay acotado y efecto único observable | M4 |
-| RF-19 Paginación | Pendiente | Orden, unicidad y límite de páginas | M4 |
-| RF-20 Errores | Pendiente | Seed y límites, body de error | M4 |
+| RF-18 Idempotencia | Parcial: replay exacto y conteos independientes candidato | Replay acotado y efecto único observable | M4 |
+| RF-19 Paginación | Parcial: cadena cursor, orden, unicidad y filtro candidato | Orden, unicidad y límite de páginas | M4 |
+| RF-20 Errores | Parcial: generación negativa y aserción de error candidata | Seed y límites, body de error | M4 |
 | RF-21 Invariantes | Parcial: precondición y lectura posterior de lifecycle candidato | Transición válida/inválida + lectura posterior | M3 |
 | RF-22 Baseline | Parcial: selección de baseline local volátil | Digest y selección explícita | M5 |
 | RF-23 Compare | Parcial: comparación local GET/HEAD con configuración exacta | Comparables y cambios de expectativa | M5 |
@@ -32,14 +32,14 @@ M1 en implementación; ningún gate se declara aprobado sin evidencia. Último i
 | RF-26 Control Center | Parcial: panel central, launcher, smoke de comandos/lifecycle y escenario nativo candidato | Un clic Activity Bar abre/revela tab central; nunca sidebar; instancia única, UX Vivativo y lifecycle | M1/M7 |
 | RF-27 CLI | Parcial: validate/plan/run/report/gate; escenarios candidatos | Paridad, validación y exit codes | M6 |
 | RF-28 CI gates | Parcial: strict individual, agregado candidato | Strict y regression-only con unknown bloqueante | M6 |
-| RF-29 Integración | Pendiente | Schema real, opt-in y procedencia | M7 |
-| RF-30 Formatos | Pendiente | Import parcial sin scripts y pérdidas visibles | M6 |
+| RF-29 Integración | Parcial: envelope Vinculivo schema real candidato | Schema real, opt-in y procedencia | M7 |
+| RF-30 Formatos | Parcial: importación offline Postman/Bruno candidato | Import parcial sin scripts y pérdidas visibles | M6 |
 | RF-31 Generación | Parcial: candidatos positivos literales por seed y máximo | Seed, máximos y revisión | M4 |
 | RF-32 Protocolos | Pendiente | Módulos GraphQL/gRPC/eventos independientes | M10 |
 | RF-33 UX/i18n | Parcial: catálogo del panel inicial | EN ES PT-BR, teclado/zoom/contraste | M7 |
 | RF-34 CRUD | Parcial: catálogo CLI durable con CRUD, duplicación y filtros candidato | Escenarios persistidos y validados | M3 |
 | RF-35 Trazabilidad | Parcial: origen, ID y SHA-256 visible | Fuente, scope y versiones | M1/M5 |
-| RF-36 Consumidores | Pendiente | Expectativas comparables, fixture provider | M7 |
+| RF-36 Consumidores | Parcial: compatibilidad wire y verificación explícita candidato | Expectativas comparables, fixture provider | M7 |
 | RF-37 Mocks | Parcial: fixture HTTP sintético read-only | Servidor local etiquetado synthetic | M6 |
 | RF-38 Selectiva | Parcial: tag, cierre de dependencias y omitidos explícitos en CLI | Filtros y omitidos explícitos | M3 |
 | RF-39 Privacidad | Parcial: reportes redactados, canarios y revisión de exportación | Canary, redaction y export preview | M2/M5 |
@@ -412,3 +412,26 @@ Formato por requisito: fecha UTC | SHA | entorno | comando | resultado | enlace/
 - RF-13/14/15/16/17/26/33/34/39: Control Center integra acciones nativas localizadas EN/ES/PT-BR para lifecycle, matriz y CRUD de catálogo; doble confirmación de limpieza, revisión de plan exacto, progreso/cancelación, resultado redactado copiable y guardas de root/trust. Tokens sintéticos por alias en SecretStorage con clave por raíz; se almacenan/eliminan por acción explícita y solo se leen después de aprobación de matriz. Webview recibe únicamente botones sin datos sensibles. CI pendiente; pruebas interactivas reales manuales pendientes.
 
 - PR #66: Quality #133 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46543798083) por TS2322 (Thenable de SecretStorage), corregido en `fad3effedf585d57b8709998e9d0fa56250376ab`. Quality #134 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46543906450): typecheck PASS, 267 PASS/1 FAIL; cleanup DELETE 204 correctamente SKIP protocolExcluded en evidencia individual. Política específica lifecycle: solo se concluye cleanup PASS con 204 esperado y observado, status declarado/manual PASS, ningún otro incumplimiento y GET 404 posterior independiente PASS. Evidencia individual queda INCONCLUSIVE, gate strict intacto; no se acredita cuerpo en wire. Regresiones 204 sin ausencia y con expectativa manual no observable. CI candidato pendiente.
+
+- PR #66 Quality #135 PASS (typecheck, test, build, Extension Host real Linux), SHA `7c487dcb02a07c97ab12d6291f1e1e55af6d6908`, [CI](https://github.com/Drako01/contractivo/actions/runs/46544242248), squash `60d2eb18a30e8684d51dc565baa0efa89a209fe0`.
+- RF-18/13/21: fixture lifecycle v2 candidato: replay exacto una vez, clave sintética declarada x-contractivo-test-idempotency-key, consentimiento reforzado y conteos independientes 0/1/1/0 antes, después de create/replay y cleanup. No inferir efecto por respuesta idéntica. Bloqueo de replay si control falla; cleanup y residuo conservadores. CLI y UI localizadas; CI NOT RUN/PENDING.
+
+- RF-19: paginación verificada sobre dataset sintético explícito de hasta 8 páginas y 32 IDs por página, orden exacto, unicidad global de IDs previstos, filtros y cursor/limit declarados, cadena terminal null, un solo origen/operación/bindings no cursor. Cada página compara respuesta transitoria sin exportar valores y bloquea la siguiente ante fallo. CLI y revisión nativa EN/ES/PT-BR. CI NOT RUN/PENDING.
+
+- RF-30/36: importación offline Postman v2.0/2.1 y .bru individual estricto, solo candidatos GET/HEAD literales compatibles con contrato local, sin copiar origen, credenciales, scripts, headers, cuerpos o ejemplos; exclusiones y pérdidas explícitas. Consumer-check verifica expectativas de wire declaradas (operación, status exacto, media, headers requeridos, entradas) y consumer-plan/run comparte runner v1 con status 2xx exacto y aserciones de datos obligatorias. No subtyping schema ni Pact completo; CI NOT RUN/PENDING.
+
+- RF-03/07/35: referencias JSON locales entre archivos mediante opt-in raíz x-contractivo-local-references:true, expansión pura con fragmentos contextuales, hasta 16 documentos/1 MiB/1000 refs, hash compuesto de bytes y grafo, sin red, traversal, symlinks, ciclos ni rebasing de recursos JSON Schema. Conserva comportamiento previo sin opt-in; YAML multiarchivo y números control no canónicos quedan fuera. CI NOT RUN/PENDING.
+
+- RF-20/21/31: lifecycle v3 con transición PUT/PATCH positiva, observación de cambio de estado tipado, rechazo 400/409/422, lectura posterior idéntica y cleanup; flag confirm-transition. Config negativa v3 exclusiva del paso reject, x-contractivo-negative-test:true + disposable y schema cerrado, solo JSON seguro cuya violación esté demostrada, error body con expectativa explícita. Generador offline seed elimina un campo requerido de config válida; salida candidata sin autorización. CI NOT RUN/PENDING.
+
+- RF-05/27/33: perfiles descartables persistentes por raíz explícita (máximo 16), almacenamiento v1, CRUD con lease SHA exacto y escritura atómica, selección nativa invalida plan/sesión previa. CLI profile-init/list/put/delete; EN/ES/PT-BR. Solo loopback sin secretos; política externa DNS/TLS permanece bloqueada. CI NOT RUN/PENDING.
+
+- RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/transition/idempotency/paginación/matriz con motivos allowlist, evidencia individual reconciliada, digest, secuencia, residuo y exit; reportes JSON/Markdown/JUnit, gate estricto offline y catálogo. Comparación escenario v2 solo misma variante observada y consumidor que permita atestar captura no unívoca, bloqueo de no comparable. Vinculivo export opt-in basado en schema real `vinculivo-evidence-v1` de Drako01/vinculivo src/intelligence.ts (normalizeEvidenceReport), sin claims de autenticidad ni SHA Git inferido. CI NOT RUN/PENDING.
+
+- RF-26/29/30/33/36/39/40: Control Center incorpora navegación por secciones, onboarding localizado, importación de colección, chequeo y ejecución de consumidor, candidatos negativos y exportación de evidencia validada/Vinculivo con revisión y guardas de raíz. Pruebas de roundtrip de agregados en lifecycle/matriz/paginación/transición. CI NOT RUN/PENDING; interacción visual real pendiente.
+
+- RNF-01/04/10, RF-40: benchmark sintético de 500 operaciones, script de empaquetado VSIX con licencia, checksum y SBOM CycloneDX de dependencia runtime YAML, workflow manual con tres plataformas y Extension Host; sin publicación. Guía docs/RELEASE_CANDIDATE.md. Tooling VSCE fijado, dependencias transitivas de herramienta no congeladas. CI de release y verificación visual NOT RUN/PENDING.
+
+- PR #67 Quality #137 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46547118629), SHA `4097b2f16f06f3d9c470896981eed5bd28204819`: frozen install PASS; typecheck TS2345 por inferencia string de QuickPick; guardia explícita de formatos aplicada, revalidación pendiente.
+
+- PR #67 Quality #138 [FAIL](https://github.com/Drako01/contractivo/actions/runs/46547227784), SHA `631460b0cefe2c5a589acc5a0f1ae60040c43247`, job 142301063945: typecheck PASS; 274 PASS, 1 suite FAIL por SyntaxError en fixture-lifecycle.test.mjs (contrato /effects). Se separó el schema de efectos y se corrigió la estructura del objeto; validación sintáctica del cuerpo JS PASS, suite completa PENDING. Sin desactivar pruebas ni alterar expectativas.
