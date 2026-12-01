@@ -22,5 +22,6 @@ test('visual refresh preserves real native action intents and localized accessib
 });
 test('visual tokens provide clear buttons, focus, narrow layouts and high contrast without remote resources',()=>{
  for(const fragment of ['min-height:44px','button.secondary','--primary:#6250b8','border:1px solid var(--line)','focus-visible','max-width:480px','prefers-reduced-motion','vscode-high-contrast-light'])assert.ok(CONTROL_CENTER_STYLE.includes(fragment));
- assert.doesNotMatch(CONTROL_CENTER_STYLE,/url\\(|@import/);
+ assert.ok(!CONTROL_CENTER_STYLE.includes('url('));
+ assert.ok(!CONTROL_CENTER_STYLE.includes('@import'));
 });
