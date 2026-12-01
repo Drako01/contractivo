@@ -47,3 +47,35 @@ test('HTTP 500 never passes a denial; missing owner controls or missing contract
   await writeFile(join(f.root,'matrix.json'),JSON.stringify(original));delete f.contract.paths['/items/{id}'].get['x-contractivo-auth-test'];
   await writeFile(join(f.root,'api.json'),JSON.stringify(f.contract));assert.equal((await invoke(f.root,'matrix-plan')).code,2);
 });
+
+test('filtered matrix binds actor selection, preserves necessary positive controls and records omitted indices',async t=>{
+  const f=await setup(t);
+  const filter=[['tenant','tenant-b']];
+  const result=await invoke(f.root,'matrix-plan',filter,()=>{throw Error('offline plan');});
+  assert.equal(result.code,0,result.stderr);
+  const plan=JSON.parse(result.stdout);
+  assert.equal(plan.schemaVersion,2);
+  assert.deepEqual(plan.cases.map(row=>[row.index,row.kind]),[[1,'owner'],[2,'owner'],[3,'crossTenant']]);
+  assert.deepEqual(plan.omitted,[4]);
+  assert.equal((await invoke(f.root,'matrix-plan',[['role','missing']])).code,2);
+  assert.equal((await invoke(f.root,'matrix-run',approval(plan))).code,4);
+  assert.deepEqual(f.hits,[]);
+  const run=await invoke(f.root,'matrix-run',[...approval(plan),...filter]);
+  assert.equal(run.code,0,run.stderr);
+  const report=validateAdvancedEvidence(JSON.parse(run.stdout));
+  assert.deepEqual(report.omitted,[4]);assert.equal(report.schemaVersion,2);
+  assert.equal(f.hits.length,3);
+  assert.ok(renderAdvancedEvidence(report,'markdown').includes('Omitted cases: 4'));
+  assert.ok(renderAdvancedEvidence(report,'junit').includes('skipped="1"'));
+  assert.ok(vinculivoEnvelope(report).summary.includes('SKIP=1'));
+  assert.throws(()=>validateAdvancedEvidence({...report,omitted:[3]}));
+  const anonymous=JSON.parse((await invoke(f.root,'matrix-plan',[['identity','anonymous']])).stdout);
+  assert.deepEqual(anonymous.cases.map(row=>row.index),[1,4]);
+  assert.deepEqual(anonymous.omitted,[2,3]);
+  const requested=[];
+  const anonymousRun=await invoke(f.root,'matrix-run',[...approval(anonymous),['identity','anonymous']],alias=>{requested.push(alias);return tokens[alias];});
+  assert.equal(anonymousRun.code,0,anonymousRun.stderr);
+  assert.deepEqual(requested,['alice']);
+  assert.deepEqual(validateAdvancedEvidence(JSON.parse(anonymousRun.stdout)).cases.map(row=>row.index),[1,4]);
+  for(const secret of Object.values(tokens))assert.ok(!anonymousRun.stdout.includes(secret));
+});

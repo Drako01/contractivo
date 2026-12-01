@@ -92,3 +92,7 @@ RF-12/22/24/25/27/34/38/39; RNF-08/09: catálogo JSON durable de raíz explícit
 Scenario-run v2 conserva estructura v1 y cambia versión/limitaciones; permite motivos `captureUnavailable`, `capturedReviewedValue` y `variableUnavailable` con semántica reconciliada. No se exporta valor capturado ni índice de variante; hash del request observado no autentica procedencia. Comparación CLI v2 bloqueada conservadoramente.
 
 RF-22/23/24/25/28/29/39: validación canónica acotada de agregados lifecycle/transition/idempotency/paginación/matriz con motivos allowlist, evidencia individual reconciliada, digest, secuencia, residuo y exit; reportes JSON/Markdown/JUnit, gate estricto offline y catálogo. Comparación escenario v2 solo misma variante observada y consumidor que permita atestar captura no unívoca, bloqueo de no comparable. Vinculivo export opt-in basado en schema real `vinculivo-evidence-v1` de Drako01/vinculivo src/intelligence.ts (normalizeEvidenceReport), sin claims de autenticidad ni SHA Git inferido. CI NOT RUN/PENDING.
+
+### Authorization matrix selective evidence v2
+
+When a reviewed actor filter is present, authorization-matrix evidence uses schemaVersion 2 with original case indices and a sorted omitted index array forming an exact partition of the configured matrix. Selected cases retain positive controls. Omitted cases are not verified or counted as PASS; Markdown and JUnit expose omissions, and Vinculivo projection counts them as SKIP. Full matrices retain the existing v1 schema.

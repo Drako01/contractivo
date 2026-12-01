@@ -14,7 +14,7 @@ import { exportEvidenceFile,exportScenarioEvidenceFile,exportAdvancedEvidenceFil
 import { localEnvironment } from '../../core/src/environment.ts';
 import { preparePagination,paginationCommand } from '../../application/src/pagination.ts';
 import { prepareFixture,fixtureCommand } from '../../application/src/fixture-lifecycle.ts';
-import { prepareAuthorizationMatrix,matrixCommand } from '../../application/src/authorization-matrix.ts';
+import { prepareAuthorizationMatrix,matrixCommand,matrixSelectionInput } from '../../application/src/authorization-matrix.ts';
 import { readCatalog,pruneCatalog,catalogCommand,catalogFilename } from '../../application/src/catalog.ts';
 import { serializeRequestHeaders } from '../../core/src/request-bindings.ts';
 import type { ExecutionPlan } from '../../core/src/execution-plan.ts';
@@ -197,12 +197,18 @@ export async function runAdvancedAction(action:AdvancedAction,ctx:Context):Promi
         await resultDialog(ctx,code,stdout);
       });
     }else{
-      const plan=await prepareAuthorizationMatrix(root,path,Date.now());
+      const selection=await vscode.window.showInputBox({prompt:l.matrixSelection,ignoreFocusOut:true});
+      if(selection===undefined||!ctx.current())return;
+      const filter=matrixSelectionInput(selection);
+      const plan=await prepareAuthorizationMatrix(root,path,Date.now(),filter);
       if(!ctx.current())return;
-      const detail=l.planHash+': '+plan.sha256+'\n\n'+plan.steps.map(step=>step.kind+' · '+step.item.expect+' · '+step.item.owner+'\n'+reviewPlan(l,step.plan)).join('\n\n');
+      const detail=l.planHash+': '+plan.sha256+'\n'+l.scenarioOmitted+': '+(plan.omitted.join(', ')||l.none)+'\n\n'+plan.steps.map(step=>step.index+' · '+step.kind+' · '+step.item.expect+' · '+step.item.owner+'\n'+reviewPlan(l,step.plan)).join('\n\n');
       if(!await confirm(ctx,l.matrixWarning,detail,l.runStart))return;
       await ctx.progress(l.matrixReview,async signal=>{
         const values=new Map([['config',path],['created-at',String(plan.createdAt)],['approve',plan.sha256],['allow-network','true'],['allow-identities','true'],['json','true']]);
+        if(filter.role!==undefined)values.set('role',filter.role);
+        if(filter.tenant!==undefined)values.set('tenant',filter.tenant);
+        if(filter.identity!==undefined)values.set('identity',filter.identity);
         let stdout='';const code=await matrixCommand('matrix-run',values,root,{stdout:value=>{stdout+=value;},stderr:()=>{}},signal,Date.now,
           async alias=>ctx.current()?await ctx.secrets.get(identityKey(ctx.root,alias)):undefined,ctx.current);
         await resultDialog(ctx,code,stdout);
