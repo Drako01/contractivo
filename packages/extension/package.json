@@ -2,7 +2,7 @@
   "name": "contractivo",
   "displayName": "Contractivo",
   "description": "%extension.description%",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "publisher": "armotusitio",
   "author": {
     "name": "Alejandro Daniel Di Stefano",
@@ -59,6 +59,17 @@
           "name": "%view.launcher%"
         }
       ]
+    }
+  },
+  "armotusitio": {
+    "mcp": {
+      "protocol": 1,
+      "command": "node",
+      "args": [
+        "dist/mcp.mjs",
+        "mcp"
+      ],
+      "tools": "dist/mcp-tools.json"
     }
   },
   "type": "module"

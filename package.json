@@ -19,6 +19,7 @@
     "package:vsix": "node scripts/package-vsix.mjs"
   },
   "devDependencies": {
+    "@armotusitio/mcp-kit": "0.1.1",
     "@types/node": "22.15.30",
     "prettier": "3.5.3",
     "typescript": "5.8.3",

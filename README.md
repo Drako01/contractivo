@@ -30,6 +30,7 @@ The Control Center opens in the main editor from the Activity Bar. It groups con
 | Authorization | Review read-only synthetic role, tenant and ownership matrices with explicit test identities. |
 | Regression evidence | Compare compatible results and export redacted JSON, Markdown or JUnit. |
 | Headless execution | Use the shared engine through the CLI and CI. |
+| AI agents (MCP) | `contractivo_analyze_contract` gives Lola in the ArmotuSitio IDE, Claude Code, Codex and any MCP client the offline inventory of a project contract: operations, parameters, media, security and diagnostics. It only reads; no request is sent. Start it with `node dist/mcp.mjs mcp` from the extension folder. |
 
 Current execution targets are explicitly authorized disposable loopback HTTP APIs; mutating fixtures require additional consent. Contractivo is not a generic HTTP client, penetration-testing tool or load-testing engine.
 

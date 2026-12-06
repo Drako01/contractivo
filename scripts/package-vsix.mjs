@@ -18,6 +18,8 @@ try{
   await writeFile(join(stage,ICON_PATH),marketplaceIcon);
   await copyFile(join(extension,'assets/activity-bar.svg'),join(stage,'assets/activity-bar.svg'));
   await copyFile(join(extension,'dist/extension.cjs'),join(stage,'dist/extension.cjs'));
+  // MCP server for Lola (ArmotuSitio IDE) and its static tool manifest, built by scripts/build.mjs.
+  for(const name of ['mcp.mjs','mcp-tools.json'])await copyFile(join(extension,'dist',name),join(stage,'dist',name));
   await copyFile(join(root,'LICENSE'),join(stage,'LICENSE'));
   await copyFile(join(root,'CHANGELOG.md'),join(stage,'changelog.md'));
   const productReadme=await readFile(join(root,'README.md'),'utf8');
