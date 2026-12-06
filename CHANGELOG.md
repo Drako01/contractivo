@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 — 2026-12-06
+
+- Read-only MCP server (`dist/mcp.mjs`, built with `@armotusitio/mcp-kit`): `contractivo_analyze_contract` reads one OpenAPI 3.0/3.1 contract of the project with the same offline importer as the Control Center and returns its operations, parameters, media types, declared security and diagnostics. No request is sent, so Lola in the ArmotuSitio IDE runs it without asking. The extension declares it under `armotusitio.mcp`, with its tool manifest in `dist/mcp-tools.json`.
+
 ## 0.1.2 — 2026-11-30
 
 - Fix Windows workspace file identity checks and preserve security validation.

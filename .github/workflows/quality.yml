@@ -36,6 +36,8 @@ jobs:
           unzip -Z1 "$VSIX" > /tmp/contractivo-vsix-files.txt
           grep -Fix 'extension/readme.md' /tmp/contractivo-vsix-files.txt
           grep -Fix 'extension/changelog.md' /tmp/contractivo-vsix-files.txt
+          grep -Fx 'extension/dist/mcp.mjs' /tmp/contractivo-vsix-files.txt
+          grep -Fx 'extension/dist/mcp-tools.json' /tmp/contractivo-vsix-files.txt
           grep -Fx 'extension/assets/contractivo-icon-256.png' /tmp/contractivo-vsix-files.txt
           unzip -p "$VSIX" extension/assets/contractivo-icon-256.png | cmp - branding/assets/contractivo-icon-256.png
           unzip -p "$VSIX" extension/readme.md > /tmp/contractivo-vsix-readme.md
